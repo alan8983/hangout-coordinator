@@ -157,6 +157,8 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 - 2026-12-11：Alan 決定在 17:38:49 CST 停掉每小時排程（Muse 回報，inbox 任務 2935f971bf9a），因為兩條回覆路徑（要去、略過）都驗證過了，再跑只會每小時推一樣的假提案。connector `custom.hangout-spike` 仍保留註冊。伺服器紀錄最後一次排程呼叫是 16:50:29，之後沒有 Muse 的呼叫。
 - 2026-12-11：spike 結論。排程共跑 3 次，分鐘數 :50、:50、:50，間隔都在 60 分 ±4 秒，沒有漏掉的小時，也沒有集中在整點。每小時的新 proposal_id 都有推播，Alan 回了 2 次。Muse 沒回報過重複推播，但也一直沒明確說「沒有重複」。沒有跑滿 24 小時，所以長時間的準時率和漏跑率還沒驗證，正式版上線初期要從伺服器紀錄繼續觀察。
 
+- 2026-12-12：**Muse 的自訂 connector 支援 MCP 標準 OAuth。** Alan 只填網址、API key 留空，Muse 自己完成整個流程：先用 curl 探索授權伺服器資訊（根目錄和 /hangout 底下的 .well-known 都試了）→ 動態註冊 client（User-Agent `Muse/1.0`，名稱 Muse，redirect URI `https://agent.meta.ai/api/hatch/oauth/callback`）→ 在 Alan 的瀏覽器開授權頁（帶 `resource`、`state`、PKCE S256）→ 填暱稱同意 → Muse 用 code 換 token → 呼叫 `get_my_circles` 正常。結論：**使用者不需要碰 API key**，onboarding 改走 OAuth。之前「Muse 只支援 API key」是 spike 伺服器沒提供 OAuth 造成的誤判。
+
 ## 進度
 
 | 段 | 狀態 |
