@@ -1,0 +1,90 @@
+import { DatabaseSync } from 'node:sqlite';
+import { config } from './config.ts';
+
+// ponytail: single-file SQLite, one process. Move to Postgres when running more than one instance.
+export const db = new DatabaseSync(config.dbPath);
+
+// Privacy by schema: no calendar content anywhere. availability holds only free coarse slots;
+// memberships / proposal_members are internal and never serialized whole to any client.
+db.exec(`
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  google_sub TEXT UNIQUE,
+  display_name TEXT NOT NULL,
+  email TEXT,
+  api_key_hash TEXT UNIQUE,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS circles (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  invite_token TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS memberships (
+  circle_id TEXT NOT NULL REFERENCES circles(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  PRIMARY KEY (circle_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS anchors (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  kind TEXT NOT NULL CHECK (kind IN ('home','work','other')),
+  label TEXT NOT NULL,
+  PRIMARY KEY (user_id, kind)
+);
+CREATE TABLE IF NOT EXISTS availability (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  date TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  level TEXT NOT NULL CHECK (level IN ('active','passive')),
+  PRIMARY KEY (user_id, date, slot)
+);
+CREATE TABLE IF NOT EXISTS wishes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  circle_id TEXT REFERENCES circles(id),
+  text TEXT NOT NULL,
+  place TEXT,
+  min_people INTEGER NOT NULL,
+  max_people INTEGER NOT NULL,
+  level TEXT NOT NULL CHECK (level IN ('active','passive')),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS proposals (
+  id TEXT PRIMARY KEY,
+  circle_id TEXT NOT NULL REFERENCES circles(id),
+  wish_id TEXT REFERENCES wishes(id),
+  activity TEXT NOT NULL,
+  date TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  place TEXT,
+  min_people INTEGER NOT NULL,
+  max_people INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('open','cooling','confirmed','expired','cancelled')),
+  deadline_at TEXT NOT NULL,
+  cooling_until TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS proposal_members (
+  proposal_id TEXT NOT NULL REFERENCES proposals(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  is_seed INTEGER NOT NULL DEFAULT 0,
+  state TEXT NOT NULL CHECK (state IN ('invited','accepted','withdrawn','cut')),
+  hidden INTEGER NOT NULL DEFAULT 0,
+  score REAL NOT NULL DEFAULT 0,
+  pushed_at TEXT,
+  PRIMARY KEY (proposal_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  proposal_id TEXT REFERENCES proposals(id),
+  kind TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS events_user_time ON events (user_id, created_at);
+`);

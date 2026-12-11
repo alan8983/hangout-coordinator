@@ -1,0 +1,29 @@
+// All tunable values. Alpha compresses the time ones via env vars (see PLAN.md).
+function num(key: string, fallback: number): number {
+  const v = Number(process.env[key] ?? fallback);
+  if (!Number.isFinite(v)) throw new Error(`${key} must be a number`);
+  return v;
+}
+
+export const config = {
+  port: num('PORT', 3000),
+  dbPath: process.env.DB_PATH ?? 'data.db',
+  publicUrl: process.env.PUBLIC_URL ?? 'http://localhost:3000',
+
+  leadMinHours: num('LEAD_MIN_HOURS', 24),
+  leadMaxDays: num('LEAD_MAX_DAYS', 14),
+  replyWindowHours: num('REPLY_WINDOW_HOURS', 24),
+  replyBeforeEventHours: num('REPLY_BEFORE_EVENT_HOURS', 12),
+  cooldownMinutes: num('COOLDOWN_MINUTES', 60),
+  refillBeforeEventHours: num('REFILL_BEFORE_EVENT_HOURS', 24),
+  weeklyPushCap: num('WEEKLY_PUSH_CAP', 2),
+  minCircleSize: num('MIN_CIRCLE_SIZE', 3),
+  tickSeconds: num('TICK_SECONDS', 60),
+  updatesLookbackHours: num('UPDATES_LOOKBACK_HOURS', 48),
+};
+
+// Seven daily slots, start hour in Asia/Taipei.
+export const SLOTS = {
+  breakfast: 7, morning: 9, lunch: 12, afternoon: 14, dinner: 18, night: 21, late_night: 0,
+} as const;
+export type Slot = keyof typeof SLOTS;

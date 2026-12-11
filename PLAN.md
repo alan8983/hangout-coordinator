@@ -1,0 +1,153 @@
+# Alpha 技術選型與實作計畫（草案，待 Alan 同意）
+
+範圍以 SCOPE.md「Alpha」6 個流程步驟為準。
+
+## 技術選型
+
+| 項目 | 選擇 | 理由 |
+|---|---|---|
+| 語言 | TypeScript，Node 22 直接跑 `.ts`（內建 type stripping，不用 build） | 官方 MCP SDK 是 TS 最完整；免編譯步驟 |
+| MCP | `@modelcontextprotocol/sdk` 1.32，streamable HTTP，**stateless**（每個請求新建 server） | 跟 spike 同一套；不用管 session |
+| 資料庫 | SQLite，用 Node 內建 `node:sqlite`，放 Railway volume | 3～5 人、單一程序，零依賴。`ponytail:` 要多台機器時換 Postgres |
+| 部署 | Alpha：Oracle VM，單一常駐程序，Caddy 掛在 `tac-vm.duckdns.org/hangout/` 底下（Muse 已確認接受這個網域）。Open Beta 前再評估搬到 Railway | 常駐程序可以用 `setInterval` 每分鐘跑一次「tick」（冷卻結束、期限到期、補人）。Vercel Hobby 的 cron 一天只能跑一次，還要另外接資料庫 |
+| 登入 | Google OAuth，用 `fetch` 手寫 authorization code flow，不裝套件 | 只有 onboarding 頁用得到 |
+| 協調站內的 AI | **不用 LLM**。自然語言（「想看沙丘 3」、推斷人數上下限）全交給 Muse，協調站只收結構化資料 | 少一個依賴和成本；配對規則是確定性的，好測 |
+| 外部依賴總數 | `@modelcontextprotocol/sdk`、`zod` | |
+
+## 隱私規則落在哪裡（設計階段就做）
+
+1. **行事曆**：`upload_availability` 的 schema 只收 `{date, slot, level}`，zod `strict()` 拒絕多餘欄位。資料庫只存「有空的粗時段」；沒上傳的時段一律當成沒空，所以連「哪裡有排事」都不存。
+2. **名單**：沒有任何 tool 回傳圈子成員或人數。`get_my_circles` 只回圈子名稱和「已開始配對／還在等人加入」。
+3. **提案輸出只有一個出口**：所有提案都經過 `viewFor(userId, proposal)` 轉成給該使用者看的樣子。這個函式只輸出：活動、時段、地點、自己的回覆狀態；成團後才加上「確定要去的人的顯示名稱」。`is_seed`、別人的回覆狀態、人數、配對分數永遠不輸出。
+4. **略過＝沒回覆**：資料上兩者同一個狀態（`invited`），只另外記「這個人不想再看到這個提案」，配對和補人邏輯都不看它。
+5. **訊息文案固定**：沒成團、被刷掉都回「這次時間沒對上」；取消回「這次行程有變，下次再約」；退出只說「人數有變動，現在是你和 B」。文案集中在一個常數表。
+6. **API key** 只存 sha256 雜湊。
+7. **一支隱私檢查腳本**（流程 6）：模擬 4 人跑完整輪，斷言每個 tool 的回傳裡找不到別人的 user id、`seed`、`skip`、成員人數等字樣。
+
+## 資料模型（SQLite）
+
+```
+users(id, google_sub, display_name, email, api_key_hash, created_at)
+circles(id, name, invite_token, created_at)
+memberships(circle_id, user_id)                       -- 永不對外輸出
+anchors(user_id, kind[home|work|other], label)        -- 據點，Alpha 先存文字
+availability(user_id, date, slot, level[active|passive])   -- 只存有空的格子
+wishes(id, user_id, circle_id NULL=全部圈子, text, place NULL, min, max, level, active)
+proposals(id, circle_id, wish_id, date, slot, place, min, max,
+          status[open|cooling|confirmed|expired|cancelled],
+          deadline_at, cooling_until, created_at)
+proposal_members(proposal_id, user_id, is_seed, state[invited|accepted|withdrawn|cut],
+                 hidden, score, pushed_at)            -- 永不整列對外輸出
+events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知事件，id 穩定不變
+```
+
+**`get_updates` 必須是純讀取。** Muse 規範：同時讀和寫的 tool 一律算 Write，而 Write 在無人值守的排程裡可能要批准。所以 `get_updates` 不在伺服器端標「已送出」，只回傳最近 N 小時的事件，每筆有穩定的 id，由 Muse 記住哪些通知過（spike 會驗證 Muse 做不做得到）。Email 兜底需要的「已讀」訊號，Open Beta 再用回覆動作推斷。
+
+## MCP tools（Alpha）
+
+| tool | 用途 | 對應流程 |
+|---|---|---|
+| `create_circle(name)` | 回傳邀請連結 | 1 |
+| `get_my_circles()` | 名稱＋是否已開始配對 | 1 |
+| `set_anchors(...)` | 2～3 個據點 | 1 |
+| `upload_availability(slots[])` | 覆寫某段日期的粗時段 | 2 |
+| `add_wish` / `list_my_wishes` / `remove_wish` | 願望 | 2 |
+| `get_updates()` | **排程每小時呼叫**：新提案、成團名單、人數變動、沒對上 | 3、4、5 |
+| `respond_to_proposal(id, join\|skip)` | 回覆 | 4 |
+| `withdraw(id)` | 退出 | 5 |
+| `browse_options()` | 「最近有什麼可以約嗎？」即時算被動配對，選了就變成正式提案 | 3 |
+
+讀寫分類（送審要附）：`get_my_circles`、`list_my_wishes`、`get_updates`、`browse_options` 是 Read；其他是 Write。沒有 Sensitive write（不碰付款），所以使用者可以設 Always allow。
+
+加入圈子不是 tool，是 onboarding 頁：`/join/:token` → Google 登入 → 加入圈子 → 發 key（已有帳號就沿用）→ 顯示貼給 Muse 的設定文字。
+成團時 `get_updates` 回傳活動資訊，並附指示請 Muse 寫一筆**私人事件、不加來賓**；退出或取消時請 Muse 刪掉。
+
+## 配對規則 v0（每次 tick 跑）
+
+1. 只看人數 ≥ `MIN_CIRCLE_SIZE` 的圈子。
+2. **種子願望**：願望主人有空的時段裡，找同圈子也有空的人；人數（含主人）≥ 願望下限就開提案，挑「主動等級的人最多、最早」的那個時段。一個願望同時只有一個進行中的提案。
+3. **種子空檔**（很閒但沒指定活動）：從同圈子其他人的願望裡挑一個，條件是願望主人那個時段也有空。
+4. **只有被動**：不推，`browse_options` 被問到時才算。
+5. 限制：每人每週推播上限（自己是種子不算）、同一人同一時段只有一個待回覆提案（種子優先）、提前量在設定範圍內。
+6. 結案：接受人數到下限 → 進冷卻 → 冷卻結束成團；超過上限依分數取前幾名，其餘標 `cut`；期限到了沒成團 → `expired`。
+7. 退出：活動前 `REFILL_BEFORE_EVENT_HOURS` 以上 → 從同提案 `invited` 的人裡補（補進來的人收到的是一般提案）→ 補不到就從圈子願望裡找適合剩下人數的改提案 → 再不行就取消。
+
+## 可調參數（環境變數，括號內是 Alpha 建議值）
+
+| 參數 | 正式值 | Alpha |
+|---|---|---|
+| `LEAD_MIN_HOURS` 最早提前多久推 | 24 | 2 |
+| `LEAD_MAX_DAYS` 最晚提前多久推 | 14 | 7 |
+| `REPLY_WINDOW_HOURS` 推出後回覆期限 | 24 | 2 |
+| `REPLY_BEFORE_EVENT_HOURS` 活動前截止 | 12 | 1 |
+| `COOLDOWN_MINUTES` 成團冷卻 | 60 | 10 |
+| `REFILL_BEFORE_EVENT_HOURS` 補人截止 | 24 | 1 |
+| `WEEKLY_PUSH_CAP` | 2 | 2 |
+| `MIN_CIRCLE_SIZE` | 3 | 3 |
+| `TICK_SECONDS` | 60 | 60 |
+
+時段對應時間（台北時區）：早餐 07、上午 09、午餐 12、下午 14、晚餐 18、夜間 21、凌晨 00 點開始。
+注意：Muse 每小時才拉一次，回覆期限最少要留 1 小時以上。
+
+## 實作切分（每段結束都有一支可跑的檢查）
+
+| 段 | 內容 | 驗收 |
+|---|---|---|
+| S1 | 骨架：config、SQLite schema、API key 驗證、MCP server、部署 Railway | `check` 腳本對線上跑通 |
+| S2 | 建圈、onboarding 頁（Google 登入、發 key、設定文字）、據點 | 流程 1 |
+| S3 | 空檔上傳、願望 CRUD | 流程 2 |
+| S4 | 配對、`get_updates`、回覆、tick（冷卻／成團／過期）、`viewFor` | 流程 3、4 |
+| S5 | 退出 → 補人／改提案／取消 | 流程 5 |
+| S6 | 隱私檢查腳本、Alpha 操作手冊、Connector Platform 送審資料（隱私權政策頁、服務條款頁、產品網站都掛在 onboarding 站上；tool 文件含讀寫分類、rate limit、錯誤處理；資料處理問卷草稿） | 流程 6 |
+
+預估 S1～S6 共 4～5 個工作天，留 1～2 天給真實圈子跑。
+
+## 流量與擴充路線
+
+**流量估算**：每人的 Muse 每小時拉一次，stateless 模式下一次拉約 4 個 HTTP 請求（initialize、initialized、tools/list、tools/call），加上對話中的呼叫，每人每天約 100 個請求。
+
+| 使用者數 | 平均 | 如果 Muse 全部在整點同一分鐘觸發 |
+|---|---|---|
+| 1,000 | ~1 req/s | ~70 req/s |
+| 10,000 | ~12 req/s | ~670 req/s |
+| 100,000 | ~120 req/s | ~6,700 req/s |
+
+**真正的壓力是整點尖峰，不是平均量。** Muse 的排程是對齊整點，還是對齊每個人建立排程的時間，目前不知道；spike 的 `/calls` 時間戳可以看出來。
+
+**設計上已經避開的瓶頸**：
+- 請求路徑只做便宜的讀取（`get_updates` 是一個「user_id＋時間」的索引查詢），而且 stateless，任何一台都能接任何請求。
+- 重的工作（配對）在背景 tick 裡跑，以圈子為單位（每圈 3～30 人），跟請求量無關，可以平行。
+
+**升級路線（照實際量觸發，不預先做）**：
+
+| 觸發條件 | 動作 |
+|---|---|
+| 約 5,000 人，或整點 p95 > 300ms | SQLite 換 Postgres；API 開多台 replica；tick 改成只在一台跑（環境變數開關） |
+| 約 50,000 人 | `get_updates` 的結果預先算好放快取，請求只讀快取 |
+| 整點尖峰打不住 | API 層搬到 Cloudflare Workers 這類按請求計費、沒有冷啟動的平台 |
+
+**即時性**：使用者看到提案的延遲由 Muse 每小時拉一次決定（最多約 60 分鐘），伺服器 50ms 或 300ms 都不影響體感。所以 Alpha 不需要為延遲優化。
+
+**成本（概估，以官方最新報價為準）**：運算很便宜，Alpha 每月約 5 美元，1 萬人等級每月數十美元。會變貴的是 **Google Maps 交通 API**：按次計費，每個提案要算每個人的交通時間，量大時會是最大開銷，SCOPE 已經寫好到時改用站點時間矩陣快取。
+
+## Alpha 刻意不做
+
+- **Email 兜底**：不在 Alpha 6 步驟裡；Open Beta 前補（需要寄件網域）。
+- **交通時間過濾（Google Maps Routes API）**：Alpha 對象是 3～5 個熟朋友，先不過濾；地點用願望自帶的地點，沒有就用「最遠那人」的直覺挑法交給 Muse 建議。要在 Alpha 就驗 Maps 再說，約多半天。
+- 多機部署、rate limit、管理後台。
+
+## 需要 Alan 準備的
+
+1. Google Cloud OAuth client（Web 類型），redirect URI 等 S1 部署後給。
+2. （已決定：Alpha 放 Oracle VM，2026-12-11）
+3. Alpha 一開始送審 Muse Connector Platform。審查要求提供一組不需要簡訊或 email 驗證碼的測試帳號；我們用 API key 驗證，給審查員一把預先建好的測試 key 和測試圈子就行。送審表單要登入 platform.muse.ai 才看得到，MCP 的技術規格（header 名稱等）公開頁面都沒寫。
+
+## Spike 發現（持續更新）
+
+- 2026-12-11：Muse 的 connector 註冊拒絕 sslip.io 網域（說它「不是公開 DNS 主機名」），duckdns.org 可以。正式站要用一般網域，Railway 的 `*.up.railway.app` 或自有網域，註冊前先試。
+- 2026-12-11：Muse 測試呼叫時用 `?key=` 帶 key，協定版本 `2025-06-18`，User-Agent 是 `Python-urllib/3.12`，沒有開 GET 的 SSE 串流。
+- 2026-12-11：改用 duckdns 網址後 connector 註冊成功。註冊畫面只要求 API key 一個欄位，Muse 自動設成 query 參數 `key`。Alan 只按了 **1 次批准**：在 Muse 的安全頁面輸入 key 送出，對話裡沒有其他批准卡。
+- 2026-12-11：每小時排程建好了。執行時間**不是整點**，由 Muse 的 runtime 自己挑（第一次 14:50 CST），之後每小時一次。可見排程分散在各個分鐘，整點尖峰的風險比預估低，但只有一個樣本。
+- 2026-12-11：Muse 用自己的檔案 `seen_proposals.json` 記住通知過的 proposal_id 來去重複，所以 `get_updates` 做成純讀取＋穩定 id 是可行的。
+- 2026-12-11：協定版本不固定。註冊時用 `2025-11-25`，前一次測試用 `2025-06-18`。SDK 兩種都支援。
+- 2026-12-11：伺服器紀錄證實第一次排程呼叫在 14:50:29 CST（分鐘 :50）。排程執行只送 initialize → get_pending_proposals，不呼叫 tools/list。截至 15:02 只有這 1 次排程呼叫，準時率和漏掉的小時還要等之後幾次才看得出來。
