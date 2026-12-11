@@ -103,11 +103,13 @@ try {
   assert.equal((await callA('remove_wish', { wish_id: wish.data.wish.id })).error, null);
   assert.equal((await callA('list_my_wishes')).data.wishes.length, 0);
 
-  // S4 tools are wired (lifecycle itself is covered by engine.test.ts).
+  // S4/S5 tools are wired (lifecycle itself is covered by engine.test.ts).
   assert.deepEqual((await callA('get_updates')).data.updates, []);
   assert.ok(Array.isArray((await callC('browse_options')).data.options));
   assert.ok((await callA('respond_to_proposal', { proposal_id: 'nope', answer: 'join' })).error);
   assert.ok((await callA('start_option', { option_id: 'bogus' })).error);
+  assert.deepEqual((await callA('list_my_plans')).data.plans, []);
+  assert.ok((await callA('withdraw_from_plan', { proposal_id: 'nope' })).error);
 
   // --- Privacy sweep over everything any tool returned ---
   const all = seen.join('\n');

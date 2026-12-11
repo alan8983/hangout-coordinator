@@ -16,7 +16,7 @@ const E = await import('./engine.ts');
 
 const MIN = 60e3;
 const T0 = Date.parse('2026-12-14T10:00:00+08:00'); // Monday 10:00 Taipei
-const NAMES = ['Alan', 'Bella', 'Chris', 'Dora', 'Evan', 'Fay', 'Gus'];
+const NAMES = ['Alan', 'Bella', 'Chris', 'Dora', 'Evan', 'Fay', 'Gus', 'Hana', 'Ivan', 'Jade', 'Kai', 'Leo'];
 const u = Object.fromEntries(NAMES.map((n) => [n, createUser(n).id]));
 const outputs: string[] = []; // everything shown to users, for the privacy sweep
 
@@ -144,9 +144,70 @@ assert.equal(updates('Gus', tC + 3 * MIN).length, 0, 'Gus is not free then');
 assert.ok(E.startOption(u.Gus, opt.option_id, tC + 3 * MIN).error, 'cannot start an option for a slot you are not free');
 assert.ok(E.startOption(u.Alan, opt.option_id, tC + 3 * MIN).error, 'cannot use another circle\'s option');
 
+// --- Flow 5: drop out -> refill -> re-propose -> cancel ---
+circle('Hana', 'Ivan', 'Jade', 'Kai', 'Leo');
+const tS = T0 + 24 * 60 * MIN; // 12/15 10:00
+const last = (who: string, now: number, pid: string) => forProposal(who, now, pid).at(-1)!;
+const confirm = (pid: string, people: string[], t: number) => {
+  for (const p of people) join_(p, pid, t);
+  E.tick(t + 11 * MIN);
+  assert.equal(last(people[0], t + 11 * MIN, pid).kind, 'confirmed');
+};
+
+// A. Refill from people on the same proposal who didn't make it in.
+for (const p of ['Hana', 'Ivan', 'Jade', 'Kai']) free(p, '2026-12-20', 'dinner');
+wish('Hana', '打保齡球', 3, 3, 'active');
+E.tick(tS);
+const [pA] = proposalsAt('2026-12-20', 'dinner');
+confirm(pA.id, ['Ivan', 'Jade', 'Hana'], tS + MIN); // Kai never replies
+assert.equal(last('Kai', tS + 12 * MIN, pA.id).kind, 'no_match');
+assert.ok(E.withdraw(u.Kai, pA.id, tS + 13 * MIN), 'only people going can drop out');
+assert.ok(E.respond(u.Hana, pA.id, 'skip', tS + 13 * MIN), 'confirmed people drop out via withdraw, not skip');
+
+const jadeSeen = new Set(forProposal('Jade', tS + 19 * MIN, pA.id).map((x) => x.update_id));
+assert.equal(E.withdraw(u.Jade, pA.id, tS + 20 * MIN), null);
+const tA = tS + 20 * MIN;
+assert.equal(last('Hana', tA, pA.id).message, '「打保齡球」人數有變動，現在是你和 Ivan。', 'no word on who left or why');
+assert.ok(forProposal('Jade', tA, pA.id).every((x) => jadeSeen.has(x.update_id)), 'nothing new for the person who left');
+const kaiNew = last('Kai', tA, pA.id);
+assert.equal(kaiNew.kind, 'proposal', 'refill looks like an ordinary proposal');
+assert.equal(kaiNew.proposal.status, 'awaiting_reply');
+assert.deepEqual(Object.keys(kaiNew.proposal).sort(), ['activity', 'date', 'proposal_id', 'reply_by', 'slot', 'status', 'when']);
+assert.equal(E.plansFor(u.Hana, tA).length, 1, 'still on the plan while refilling');
+join_('Kai', pA.id, tA + MIN);
+assert.deepEqual(last('Hana', tA + 2 * MIN, pA.id).proposal.going_with, ['Ivan'], 'a newcomer stays unnamed until the plan is confirmed again');
+E.tick(tA + 12 * MIN);
+assert.deepEqual(last('Hana', tA + 12 * MIN, pA.id).proposal.going_with, ['Ivan', 'Kai']);
+assert.deepEqual(last('Kai', tA + 12 * MIN, pA.id).proposal.going_with, ['Hana', 'Ivan']);
+assert.ok(!JSON.stringify(updates('Jade', tA + 12 * MIN)).includes('Kai'), 'the person who left never learns who replaced them');
+
+// B. Nobody to refill -> re-propose something that fits the people left, same time.
+for (const p of ['Hana', 'Ivan', 'Jade']) free(p, '2026-12-21', 'dinner');
+wish('Ivan', '密室逃脫', 3, 4, 'active');
+wish('Hana', '吃燒肉', 2, 4, 'passive');
+const tB = tS + 60 * MIN;
+E.tick(tB);
+const [pB] = proposalsAt('2026-12-21', 'dinner');
+confirm(pB.id, ['Hana', 'Ivan', 'Jade'], tB + MIN);
+assert.equal(E.withdraw(u.Jade, pB.id, tB + 20 * MIN), null);
+assert.equal(last('Hana', tB + 20 * MIN, pB.id).message, '「密室逃脫」這次行程有變，下次再約。請刪掉行事曆上這筆私人事件。');
+const pB2 = proposalsAt('2026-12-21', 'dinner').find((p) => p.status === 'open')!;
+assert.ok(pB2, 're-proposed');
+for (const n of ['Hana', 'Ivan']) assert.match(last(n, tB + 20 * MIN, pB2.id).message, /吃燒肉/);
+assert.equal(forProposal('Jade', tB + 20 * MIN, pB2.id).length, 0);
+
+// C. Too close to the event and too few left -> cancel.
+confirm(pB2.id, ['Hana', 'Ivan'], tB + 21 * MIN);
+const tLate = Date.parse('2026-12-21T17:30:00+08:00');
+assert.equal(E.withdraw(u.Ivan, pB2.id, tLate), null);
+const hanaC = forProposal('Hana', tLate, pB2.id);
+assert.deepEqual(hanaC.map((x) => x.kind), ['cancelled'], 'superseded confirmation/change notes are hidden (the proposal itself is past the lookback)');
+assert.equal(hanaC.at(-1)!.message, '「吃燒肉」這次行程有變，下次再約。請刪掉行事曆上這筆私人事件。');
+assert.equal(proposalsAt('2026-12-21', 'dinner').filter((p) => p.status === 'open').length, 0, 'one person left: nothing to re-propose');
+
 // --- Privacy sweep over everything any user was shown ---
 const all = outputs.join('\n');
-for (const w of ['seed', 'score', 'count', 'member', 'skip"', 'hidden', 'user_id']) assert.ok(!all.includes(w), `nothing shows "${w}"`);
+for (const w of ['seed', 'score', 'count', 'member', 'skip"', 'hidden', 'user_id', 'withdrawn'])assert.ok(!all.includes(w), `nothing shows "${w}"`);
 const preConfirm = outputs.filter((o) => !o.includes('"status":"confirmed"')).join('\n');
 for (const n of NAMES) assert.ok(!preConfirm.includes(n), `no names before confirmation (${n})`);
 

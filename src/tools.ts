@@ -9,7 +9,7 @@ import { config, SLOTS } from './config.ts';
 import { db } from './db.ts';
 import type { User } from './auth.ts';
 import { daysBetween, isDate, taipeiDate } from './time.ts';
-import { browse, respond, startOption, updatesFor, viewFor } from './engine.ts';
+import { browse, plansFor, respond, startOption, updatesFor, viewFor, withdraw } from './engine.ts';
 
 const ok = (data: Record<string, unknown>) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
@@ -172,7 +172,7 @@ function registerProposalTools(server: McpServer, user: User) {
     'get_updates',
     {
       title: '檢查新消息',
-      description: 'Read-only. Call this from the hourly scheduled task. Returns recent updates for the user (new proposals, confirmed plans, plans that did not work out), each with a stable update_id. Notify the user only about update_ids you have not shown them before, using the message text as written. For a proposal, ask whether they want to go or skip. For kind "confirmed", write a PRIVATE event in the user\'s own calendar with no guests.',
+      description: 'Read-only. Call this from the hourly scheduled task. Returns recent updates for the user (new proposals, confirmed plans, plans that did not work out), each with a stable update_id. Notify the user only about update_ids you have not shown them before, using the message text as written. For a proposal, ask whether they want to go or skip. For kind "confirmed", write a PRIVATE event in the user\'s own calendar with no guests (if one already exists for that proposal_id, update it). When a message says to delete the calendar event, delete the private event you wrote for that proposal_id.',
       annotations: { readOnlyHint: true },
     },
     async () => ok({ updates: updatesFor(user.id, Date.now()) }),
@@ -188,6 +188,29 @@ function registerProposalTools(server: McpServer, user: User) {
     async ({ proposal_id, answer }) => {
       const err = respond(user.id, proposal_id, answer, Date.now());
       return err ? fail(err) : ok({ proposal: viewFor(user.id, proposal_id, Date.now())! });
+    },
+  );
+
+  server.registerTool(
+    'list_my_plans',
+    {
+      title: '我的行程',
+      description: 'Read-only. Lists upcoming confirmed plans the user is going to, with who else is going. Use it to find the proposal_id when the user says they cannot make a plan (e.g. "週五去不了").',
+      annotations: { readOnlyHint: true },
+    },
+    async () => ok({ plans: plansFor(user.id, Date.now()) }),
+  );
+
+  server.registerTool(
+    'withdraw_from_plan',
+    {
+      title: '退出行程',
+      description: 'Write. Takes the user out of a confirmed plan. The user does not need to explain: the others are only told the head count changed, and the system tries to fill the spot or suggest something else. Confirm which plan with the user first, then delete the private calendar event you wrote for it.',
+      inputSchema: { proposal_id: z.string() },
+    },
+    async ({ proposal_id }) => {
+      const err = withdraw(user.id, proposal_id, Date.now());
+      return err ? fail(err) : ok({ withdrawn: proposal_id, next: 'Delete the private calendar event for this plan.' });
     },
   );
 

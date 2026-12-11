@@ -14,6 +14,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const SLOT_ORDER = (Object.keys(SLOTS) as Slot[]).sort((a, b) => SLOTS[a] - SLOTS[b]);
 const MEALS: Partial<Record<Slot, string>> = { breakfast: '一起吃早餐', lunch: '一起吃午餐', dinner: '一起吃晚餐' };
 const SEED_SCORE = 3; // the seed is never the one cut when over max
+const KEEP_SCORE = SEED_SCORE + 1; // people already confirmed keep their seat when a plan is refilled
 const WEEKDAYS = '日一二三四五六';
 
 type Proposal = {
@@ -38,6 +39,23 @@ const fromWish = (w: Wish): Activity => ({ wish_id: w.id, text: w.text, place: w
 function addEvent(userId: string, proposalId: string, kind: string, now: number) {
   db.prepare('INSERT INTO events (id, user_id, proposal_id, kind, created_at) VALUES (?, ?, ?, ?, ?)')
     .run(randomUUID(), userId, proposalId, kind, iso(now));
+}
+const lastEvent = (userId: string, pid: string) =>
+  (db.prepare('SELECT kind FROM events WHERE user_id = ? AND proposal_id = ? ORDER BY rowid DESC LIMIT 1').get(userId, pid) as
+    { kind: string } | undefined)?.kind;
+
+/** People who were told the plan is on and are still going. Only they ever see names. */
+function revealed(pid: string): string[] {
+  return (db.prepare(`
+    SELECT pm.user_id FROM proposal_members pm JOIN proposals p ON p.id = pm.proposal_id
+    WHERE pm.proposal_id = ? AND pm.state = 'accepted' AND p.status IN ('open','cooling','confirmed')
+      AND EXISTS (SELECT 1 FROM events e WHERE e.proposal_id = pm.proposal_id AND e.user_id = pm.user_id AND e.kind = 'confirmed')`)
+    .all(pid) as { user_id: string }[]).map((r) => r.user_id);
+}
+
+/** Anyone whose last word on this proposal was an unanswered push hears it didn't work out. */
+function closeOut(pid: string, now: number) {
+  for (const m of membersOf(pid)) if (lastEvent(m.user_id, pid) === 'proposal') addEvent(m.user_id, pid, 'no_match', now);
 }
 
 // --- eligibility ------------------------------------------------------------
@@ -178,9 +196,11 @@ function pickPlace(p: Proposal, going: Member[]): string | null {
   return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-function expire(p: Proposal, now: number) {
+/** Deadline passed without enough people. A refill that failed falls back; a fresh proposal just expires. */
+function lapse(p: Proposal, now: number) {
+  if (revealed(p.id).length) return fallback(p, now);
   db.prepare("UPDATE proposals SET status = 'expired' WHERE id = ?").run(p.id);
-  for (const m of membersOf(p.id)) addEvent(m.user_id, p.id, 'no_match', now);
+  closeOut(p.id, now);
 }
 
 /** Moves one proposal forward: open -> cooling -> confirmed, or -> expired. */
@@ -192,7 +212,7 @@ export function advance(id: string, now: number) {
   if (p.status === 'open') {
     if (accepted.length >= p.min_people) {
       db.prepare("UPDATE proposals SET status = 'cooling', cooling_until = ? WHERE id = ?").run(iso(now + config.cooldownMinutes * 60e3), id);
-    } else if (now >= Date.parse(p.deadline_at)) expire(p, now);
+    } else if (now >= Date.parse(p.deadline_at)) lapse(p, now);
     return;
   }
 
@@ -200,7 +220,7 @@ export function advance(id: string, now: number) {
     if (accepted.length < p.min_people) {
       // Someone changed their mind during cooling.
       if (now < Date.parse(p.deadline_at)) db.prepare("UPDATE proposals SET status = 'open', cooling_until = NULL WHERE id = ?").run(id);
-      else expire(p, now);
+      else lapse(p, now);
       return;
     }
     const going = accepted.slice(0, p.max_people);
@@ -211,14 +231,67 @@ export function advance(id: string, now: number) {
       if (p.wish_id) db.prepare('UPDATE wishes SET active = 0 WHERE id = ?').run(p.wish_id);
       for (const m of membersOf(id)) {
         if (goingIds.has(m.user_id)) addEvent(m.user_id, id, 'confirmed', now);
-        else {
-          if (m.state === 'accepted') db.prepare("UPDATE proposal_members SET state = 'cut' WHERE proposal_id = ? AND user_id = ?").run(id, m.user_id);
+        else if (m.state === 'accepted') {
+          db.prepare("UPDATE proposal_members SET state = 'cut' WHERE proposal_id = ? AND user_id = ?").run(id, m.user_id);
           addEvent(m.user_id, id, 'no_match', now); // over max, or never replied: same message
-        }
+        } else if (lastEvent(m.user_id, id) === 'proposal') addEvent(m.user_id, id, 'no_match', now);
       }
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }
   }
+}
+
+// --- dropping out (SCOPE.md 流程 4) ------------------------------------------
+
+/** "週五去不了". Others hear only that the head count changed; then refill -> re-propose -> cancel. */
+export function withdraw(userId: string, pid: string, now: number): string | null {
+  const p = getProposal(pid);
+  if (!p || !revealed(pid).includes(userId)) return 'no confirmed plan with this id; use list_my_plans';
+  if (slotStart(p.date, p.slot) <= now) return 'this plan has already started';
+  db.exec('BEGIN');
+  try {
+    db.prepare("UPDATE proposal_members SET state = 'withdrawn' WHERE proposal_id = ? AND user_id = ?").run(pid, userId);
+    const left = revealed(pid);
+    for (const id of left) addEvent(id, pid, 'changed', now);
+    // Mid-refill (open/cooling) the deadline or cooling check in advance() takes it from here.
+    if (p.status === 'confirmed' && left.length < p.min_people) refill(p, now);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  return null;
+}
+
+/** Re-asks people from the same proposal who didn't make it in. They get an ordinary proposal. */
+function refill(p: Proposal, now: number) {
+  const start = slotStart(p.date, p.slot);
+  const deadline = deadlineFor(now, start);
+  const pool = start - now >= config.refillBeforeEventHours * H && deadline > now
+    ? membersOf(p.id).filter((m) => (m.state === 'invited' || m.state === 'cut') && freeLevel(m.user_id, p.date, p.slot) && !busy(m.user_id, p.date, p.slot))
+    : [];
+  if (!pool.length) return fallback(p, now);
+  db.prepare("UPDATE proposals SET status = 'open', deadline_at = ?, cooling_until = NULL WHERE id = ?").run(iso(deadline), p.id);
+  db.prepare("UPDATE proposal_members SET score = ? WHERE proposal_id = ? AND state = 'accepted'").run(KEEP_SCORE, p.id);
+  for (const m of pool) {
+    db.prepare("UPDATE proposal_members SET state = 'invited', hidden = 0, responded_at = NULL WHERE proposal_id = ? AND user_id = ?").run(p.id, m.user_id);
+    addEvent(m.user_id, p.id, 'proposal', now);
+  }
+}
+
+/** No refill possible: cancel, then suggest something that fits the people left (same time). */
+function fallback(p: Proposal, now: number) {
+  const left = revealed(p.id);
+  db.prepare("UPDATE proposals SET status = 'cancelled' WHERE id = ?").run(p.id);
+  if (p.wish_id) db.prepare('UPDATE wishes SET active = 1 WHERE id = ?').run(p.wish_id); // not fulfilled after all
+  for (const id of left) addEvent(id, p.id, 'cancelled', now);
+  closeOut(p.id, now);
+  if (left.length < 2 || deadlineFor(now, slotStart(p.date, p.slot)) <= now) return;
+  const n = left.length;
+  const fit = circleWishes(p.circle_id)
+    .find((w) => w.id !== p.wish_id && left.includes(w.user_id) && w.min_people <= n && n <= w.max_people);
+  const meal = MEALS[p.slot];
+  const act = fit ? fromWish(fit) : meal && meal !== p.activity ? { wish_id: null, text: meal, place: null, min: 2, max: 6 } : null;
+  if (!act) return;
+  const seed = fit?.user_id ?? left[0];
+  createProposal(p.circle_id, act, p.date, p.slot, seed, left.filter((id) => id !== seed).map((user_id) => ({ user_id, score: 1 })), now);
 }
 
 export function tick(now: number) {
@@ -245,9 +318,11 @@ export function viewFor(userId: string, proposalId: string, now: number) {
   const me = p && (db.prepare('SELECT * FROM proposal_members WHERE proposal_id = ? AND user_id = ?').get(p.id, userId) as Member | undefined);
   if (!p || !me) return null;
 
+  const shown = revealed(p.id);
   let status: 'awaiting_reply' | 'going' | 'skipped' | 'confirmed' | 'closed';
-  if (canReply(p, now)) status = me.state === 'accepted' ? 'going' : me.hidden ? 'skipped' : 'awaiting_reply';
-  else status = p.status === 'confirmed' && me.state === 'accepted' ? 'confirmed' : 'closed';
+  if (shown.includes(userId)) status = 'confirmed';
+  else if (canReply(p, now) && me.state !== 'withdrawn') status = me.state === 'accepted' ? 'going' : me.hidden ? 'skipped' : 'awaiting_reply';
+  else status = 'closed';
 
   const view: Record<string, unknown> = {
     proposal_id: p.id,
@@ -260,10 +335,11 @@ export function viewFor(userId: string, proposalId: string, now: number) {
   if (p.place && (p.wish_id || status === 'confirmed')) view.place = p.place;
   if (status === 'awaiting_reply' || status === 'skipped' || status === 'going') view.reply_by = fmtTime(replyBy(p));
   if (status === 'confirmed') {
-    view.going_with = (db.prepare(`
-      SELECT u.display_name FROM proposal_members pm JOIN users u ON u.id = pm.user_id
-      WHERE pm.proposal_id = ? AND pm.state = 'accepted' AND pm.user_id != ? ORDER BY u.display_name`)
-      .all(p.id, userId) as { display_name: string }[]).map((r) => r.display_name);
+    const others = shown.filter((id) => id !== userId);
+    view.going_with = others.length
+      ? (db.prepare(`SELECT display_name FROM users WHERE id IN (${others.map(() => '?').join(',')}) ORDER BY display_name`)
+        .all(...others) as { display_name: string }[]).map((r) => r.display_name)
+      : [];
   }
   return view;
 }
@@ -272,8 +348,9 @@ function message(kind: string, v: Record<string, any>): string {
   const where = v.place ? `，地點：${v.place}` : '';
   if (kind === 'proposal' && v.status === 'closed') return `「${v.activity}」這次時間沒對上。`;
   if (kind === 'proposal') return `${v.when}有個提案：${v.activity}${where}。要去還是略過？請在 ${v.reply_by} 前回覆。`;
-  if (kind === 'confirmed') {
-    if (v.status !== 'confirmed') return `「${v.activity}」這次行程有變，下次再約。`;
+  if (kind === 'confirmed' || kind === 'changed' || kind === 'cancelled') {
+    if (v.status !== 'confirmed') return `「${v.activity}」這次行程有變，下次再約。請刪掉行事曆上這筆私人事件。`;
+    if (kind === 'changed') return `「${v.activity}」人數有變動，現在${v.going_with.length ? `是你和 ${v.going_with.join('、')}` : '只剩你'}。`;
     return `成團了！${v.when}${v.activity}${where || '，地點可以在群組再討論'}，一起去的有：${v.going_with.join('、')}。請在主人的行事曆寫一筆私人事件，不要加來賓。`;
   }
   return `「${v.activity}」這次時間沒對上。`;
@@ -281,11 +358,12 @@ function message(kind: string, v: Record<string, any>): string {
 
 /** Pure read: recent updates with stable ids. The caller (Muse) remembers which ids it already showed. */
 export function updatesFor(userId: string, now: number) {
-  const events = db.prepare('SELECT id, kind, proposal_id FROM events WHERE user_id = ? AND created_at > ? ORDER BY created_at')
+  const events = db.prepare('SELECT id, kind, proposal_id FROM events WHERE user_id = ? AND created_at > ? ORDER BY created_at, rowid')
     .all(userId, iso(now - config.updatesLookbackHours * H)) as { id: string; kind: string; proposal_id: string }[];
   return events.flatMap((e) => {
     const v = viewFor(userId, e.proposal_id, now);
-    return v ? [{ update_id: e.id, kind: e.kind, message: message(e.kind, v), proposal: v }] : [];
+    if (!v || ((e.kind === 'confirmed' || e.kind === 'changed') && v.status !== 'confirmed')) return []; // superseded by 'cancelled'
+    return [{ update_id: e.id, kind: e.kind, message: message(e.kind, v), proposal: v }];
   });
 }
 
@@ -293,7 +371,8 @@ export function respond(userId: string, proposalId: string, answer: 'join' | 'sk
   const p = getProposal(proposalId);
   const me = p && db.prepare('SELECT state FROM proposal_members WHERE proposal_id = ? AND user_id = ?').get(p.id, userId);
   if (!p || !me) return 'no such proposal';
-  if (!canReply(p, now)) return 'this proposal is closed';
+  if (revealed(p.id).includes(userId)) return 'you are already going; to drop out use withdraw_from_plan';
+  if ((me as { state: string }).state === 'withdrawn' || !canReply(p, now)) return 'this proposal is closed';
   if (answer === 'join') {
     db.prepare("UPDATE proposal_members SET state = 'accepted', hidden = 0, responded_at = ? WHERE proposal_id = ? AND user_id = ?")
       .run(iso(now), p.id, userId);
@@ -304,6 +383,16 @@ export function respond(userId: string, proposalId: string, answer: 'join' | 'sk
   }
   advance(p.id, now);
   return null;
+}
+
+/** Upcoming plans the user is going to (for "週五去不了" -> which one). */
+export function plansFor(userId: string, now: number) {
+  const rows = db.prepare(`
+    SELECT p.id, p.date, p.slot FROM proposals p JOIN proposal_members pm ON pm.proposal_id = p.id
+    WHERE pm.user_id = ? AND pm.state = 'accepted' AND p.status IN ('open','cooling','confirmed') ORDER BY p.date`)
+    .all(userId) as { id: string; date: string; slot: Slot }[];
+  return rows.filter((r) => slotStart(r.date, r.slot) > now)
+    .map((r) => viewFor(userId, r.id, now)!).filter((v) => v.status === 'confirmed');
 }
 
 // --- passive matches, on request --------------------------------------------
