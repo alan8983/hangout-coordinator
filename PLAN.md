@@ -138,7 +138,7 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 
 ## 需要 Alan 準備的
 
-1. Google Cloud OAuth client（Web 類型），redirect URI 等 S1 部署後給。
+1. Google Cloud OAuth client（Web 類型）。Authorized redirect URI 填 `https://tac-vm.duckdns.org/hangout/auth/callback`。拿到的 client ID 和 secret 寫進 VM 的 `~/hangout-data/env`，再執行 `systemctl --user restart hangout`。
 2. （已決定：Alpha 放 Oracle VM，2026-12-11）
 3. Alpha 一開始送審 Muse Connector Platform。審查要求提供一組不需要簡訊或 email 驗證碼的測試帳號；我們用 API key 驗證，給審查員一把預先建好的測試 key 和測試圈子就行。送審表單要登入 platform.muse.ai 才看得到，MCP 的技術規格（header 名稱等）公開頁面都沒寫。
 
@@ -151,3 +151,16 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 - 2026-12-11：Muse 用自己的檔案 `seen_proposals.json` 記住通知過的 proposal_id 來去重複，所以 `get_updates` 做成純讀取＋穩定 id 是可行的。
 - 2026-12-11：協定版本不固定。註冊時用 `2025-11-25`，前一次測試用 `2025-06-18`。SDK 兩種都支援。
 - 2026-12-11：伺服器紀錄證實第一次排程呼叫在 14:50:29 CST（分鐘 :50）。排程執行只送 initialize → get_pending_proposals，不呼叫 tools/list。截至 15:02 只有這 1 次排程呼叫，準時率和漏掉的小時還要等之後幾次才看得出來。
+
+## 進度
+
+| 段 | 狀態 |
+|---|---|
+| S1 骨架 | 完成 |
+| S2 建圈、onboarding、據點 | 完成，Google 登入等 OAuth client |
+| S3 空檔、願望 | 完成 |
+| S4～S6 | 未開始 |
+
+- 正式站（Alpha）：`https://tac-vm.duckdns.org/hangout/`。VM 上用 systemd 使用者服務 `hangout` 跑，開機自動啟動、當掉自動重啟。Caddy 路由寫在 `/opt/floorplan/caddy/Caddyfile`，改之前的備份是 `Caddyfile.bak-before-hangout`。
+- 部署：commit 後執行 `sh deploy/deploy.sh`。設定只放在 VM 的 `~/hangout-data/env`，不進 repo。
+- 測試：`npm test` 在暫存資料庫上跑流程 1～2，加上隱私掃描。`npm run check -- <網址> <key>` 是線上 smoke test。
