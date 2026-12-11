@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.ts';
 
 // ponytail: single-file SQLite, one process. Move to Postgres when running more than one instance.
+// ponytail: no migrations; schema changes before real data = delete the DB file.
 export const db = new DatabaseSync(config.dbPath);
 
 // Privacy by schema: no calendar content anywhere. availability holds only free coarse slots;
@@ -77,6 +78,7 @@ CREATE TABLE IF NOT EXISTS proposal_members (
   hidden INTEGER NOT NULL DEFAULT 0,
   score REAL NOT NULL DEFAULT 0,
   pushed_at TEXT,
+  responded_at TEXT,
   PRIMARY KEY (proposal_id, user_id)
 );
 CREATE TABLE IF NOT EXISTS events (
@@ -87,4 +89,6 @@ CREATE TABLE IF NOT EXISTS events (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS events_user_time ON events (user_id, created_at);
+CREATE INDEX IF NOT EXISTS pm_user ON proposal_members (user_id);
+CREATE INDEX IF NOT EXISTS proposals_status ON proposals (status);
 `);

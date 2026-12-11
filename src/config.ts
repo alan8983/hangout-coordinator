@@ -31,3 +31,6 @@ export const SLOTS = {
   breakfast: 7, morning: 9, lunch: 12, afternoon: 14, dinner: 18, night: 21, late_night: 0,
 } as const;
 export type Slot = keyof typeof SLOTS;
+export const SLOT_LABELS: Record<Slot, string> = {
+  breakfast: '早餐', morning: '上午', lunch: '午餐', afternoon: '下午', dinner: '晚餐', night: '夜間', late_night: '凌晨',
+};

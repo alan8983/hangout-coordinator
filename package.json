@@ -6,7 +6,7 @@
     "typecheck": "tsc",
     "add-user": "node --disable-warning=ExperimentalWarning src/admin.ts add-user",
     "check": "node src/check.ts",
-    "test": "node --disable-warning=ExperimentalWarning src/test.ts"
+    "test": "node --disable-warning=ExperimentalWarning src/engine.test.ts && node --disable-warning=ExperimentalWarning src/test.ts"
   },
   "license": "ISC",
   "private": "true",

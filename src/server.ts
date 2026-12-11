@@ -5,6 +5,7 @@ import { config } from './config.ts';
 import { authenticate } from './auth.ts';
 import { registerTools } from './tools.ts';
 import { handleWeb } from './web.ts';
+import { tick } from './engine.ts';
 
 const MAX_BODY = 1_000_000;
 
@@ -50,3 +51,8 @@ http
     }
   })
   .listen(config.port, () => console.log(`listening on ${config.port}`));
+
+// ponytail: in-process timer, so only one instance may run. Gate it behind an env flag when scaling out.
+setInterval(() => {
+  try { tick(Date.now()); } catch (e) { console.error('tick failed', e); }
+}, config.tickSeconds * 1000);
