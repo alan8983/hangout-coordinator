@@ -47,6 +47,22 @@ export function registerTools(server: McpServer, user: User) {
   );
 
   server.registerTool(
+    'join_circle',
+    {
+      title: '加入圈子',
+      description: 'Write. Joins a circle from an invite link or invite code a friend shared. Returns only the circle name.',
+      inputSchema: { invite: z.string().trim().min(1).max(300) },
+    },
+    async ({ invite }) => {
+      const token = invite.match(/([\w-]{16})\/?$/)?.[1];
+      const circle = token && (db.prepare('SELECT id, name FROM circles WHERE invite_token = ?').get(token) as { id: string; name: string } | undefined);
+      if (!circle) return fail('invite not found; ask your friend for the link again');
+      db.prepare('INSERT OR IGNORE INTO memberships (circle_id, user_id) VALUES (?, ?)').run(circle.id, user.id);
+      return ok({ joined: circle.name });
+    },
+  );
+
+  server.registerTool(
     'get_my_circles',
     {
       title: '我的圈子',

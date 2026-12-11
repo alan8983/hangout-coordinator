@@ -2,6 +2,7 @@
 // npm test
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -110,6 +111,48 @@ try {
   assert.ok((await callA('start_option', { option_id: 'bogus' })).error);
   assert.deepEqual((await callA('list_my_plans')).data.plans, []);
   assert.ok((await callA('withdraw_from_plan', { proposal_id: 'nope' })).error);
+
+  // --- OAuth (MCP auth spec): add only the URL, get sent to /oauth/authorize, come back with a token ---
+  const unauth = await fetch(`${BASE}/mcp`, { method: 'POST' });
+  assert.match(unauth.headers.get('www-authenticate') ?? '', /resource_metadata="http:\/\/localhost:\d+\/\.well-known\/oauth-protected-resource"/);
+  const prm = await (await fetch(`${BASE}/.well-known/oauth-protected-resource/mcp`)).json();
+  const asMeta = await (await fetch(`${prm.authorization_servers[0]}/.well-known/oauth-authorization-server`)).json();
+  const reg = await (await fetch(asMeta.registration_endpoint, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ client_name: 'test', redirect_uris: ['https://client.example/cb'] }),
+  })).json();
+  const verifier = randomBytes(32).toString('base64url');
+  const authParams = {
+    client_id: reg.client_id, redirect_uri: 'https://client.example/cb', response_type: 'code', state: 's1',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
+  };
+  const consent = await (await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams(authParams)}`)).text();
+  assert.match(consent, /同意並連接/);
+  assert.equal((await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams({ ...authParams, redirect_uri: 'https://evil.example/cb' })}`, { redirect: 'manual' })).status, 400, 'unregistered redirect_uri is never followed');
+  const granted = await fetch(asMeta.authorization_endpoint, {
+    method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...authParams, name: 'Dana' }),
+  });
+  const cb = new URL(granted.headers.get('location')!);
+  assert.equal(cb.origin + cb.pathname, 'https://client.example/cb');
+  assert.equal(cb.searchParams.get('state'), 's1');
+  const tokenReq = (v: string) => fetch(asMeta.token_endpoint, {
+    method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: cb.searchParams.get('code')!, client_id: reg.client_id, redirect_uri: authParams.redirect_uri, code_verifier: v }),
+  });
+  assert.equal((await tokenReq('wrong-verifier')).status, 400, 'PKCE enforced');
+  assert.equal((await tokenReq(verifier)).status, 400, 'a code is single use, even after a failed try');
+  // Fresh code, right verifier.
+  const granted2 = await fetch(asMeta.authorization_endpoint, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...authParams, name: 'Dana' }) });
+  const code2 = new URL(granted2.headers.get('location')!).searchParams.get('code')!;
+  const tok = await (await fetch(asMeta.token_endpoint, {
+    method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: code2, client_id: reg.client_id, code_verifier: verifier }),
+  })).json();
+  assert.equal(tok.token_type, 'Bearer');
+  const d = new Client({ name: 'oauth-test', version: '0' });
+  await d.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${tok.access_token}` } } }));
+  const joined = await d.callTool({ name: 'join_circle', arguments: { invite: created.data.invite_url } });
+  assert.equal((joined.structuredContent as any).joined, '週末吃飯團', 'join by invite link through Muse');
+  assert.ok((await d.callTool({ name: 'join_circle', arguments: { invite: 'nope' } })).isError);
+  await d.close();
 
   // --- Privacy sweep over everything any tool returned ---
   const all = seen.join('\n');

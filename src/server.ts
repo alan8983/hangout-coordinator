@@ -5,6 +5,7 @@ import { config } from './config.ts';
 import { authenticate } from './auth.ts';
 import { registerTools } from './tools.ts';
 import { handleWeb } from './web.ts';
+import { handleOAuth, resourceMetadataUrl } from './oauth.ts';
 import { tick } from './engine.ts';
 
 const MAX_BODY = 1_000_000;
@@ -31,10 +32,14 @@ http
     const url = new URL(req.url ?? '/', 'http://x');
     try {
       if (url.pathname === '/healthz') return send(res, 200, '{"ok":true}');
-      if (url.pathname !== '/mcp') return (await handleWeb(req, res, url)) || send(res, 404);
+      if (url.pathname !== '/mcp') return (await handleOAuth(req, res, url)) || (await handleWeb(req, res, url)) || send(res, 404);
 
       const user = authenticate(req, url);
-      if (!user) return send(res, 401, '{"error":"unauthorized"}');
+      if (!user) {
+        // Points OAuth-capable clients at our authorization server (MCP auth spec).
+        res.setHeader('www-authenticate', `Bearer resource_metadata="${resourceMetadataUrl()}"`);
+        return send(res, 401, '{"error":"unauthorized"}');
+      }
 
       const body = req.method === 'POST' ? await readJson(req) : undefined;
       // Stateless: fresh server + transport per request, so any instance can serve any request.
