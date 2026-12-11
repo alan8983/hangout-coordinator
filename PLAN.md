@@ -10,7 +10,7 @@
 | MCP | `@modelcontextprotocol/sdk` 1.32，streamable HTTP，**stateless**（每個請求新建 server） | 跟 spike 同一套；不用管 session |
 | 資料庫 | SQLite，用 Node 內建 `node:sqlite`，放 Railway volume | 3～5 人、單一程序，零依賴。`ponytail:` 要多台機器時換 Postgres |
 | 部署 | Alpha：Oracle VM，單一常駐程序，Caddy 掛在 `tac-vm.duckdns.org/hangout/` 底下（Muse 已確認接受這個網域）。Open Beta 前再評估搬到 Railway | 常駐程序可以用 `setInterval` 每分鐘跑一次「tick」（冷卻結束、期限到期、補人）。Vercel Hobby 的 cron 一天只能跑一次，還要另外接資料庫 |
-| 登入 | Google OAuth，用 `fetch` 手寫 authorization code flow，不裝套件 | 只有 onboarding 頁用得到 |
+| 登入 | **Alpha 不登入**（2026-12-12 決定）：點邀請連結、填暱稱、發 key。key 就是身分，Muse 呼叫時也不帶其他身分。正式上架改用官方 connector 的 OAuth，登入方式（傾向 Meta 帳號）到時再定 | Muse 使用者不一定有 Google 帳號；Google 的 Testing 模式還要逐一加測試使用者 |
 | 協調站內的 AI | **不用 LLM**。自然語言（「想看沙丘 3」、推斷人數上下限）全交給 Muse，協調站只收結構化資料 | 少一個依賴和成本；配對規則是確定性的，好測 |
 | 外部依賴總數 | `@modelcontextprotocol/sdk`、`zod` | |
 
@@ -57,9 +57,9 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 | `withdraw(id)` | 退出 | 5 |
 | `browse_options()` | 「最近有什麼可以約嗎？」即時算被動配對，選了就變成正式提案 | 3 |
 
-讀寫分類（送審要附）：`get_my_circles`、`list_my_wishes`、`get_updates`、`browse_options` 是 Read；其他是 Write。沒有 Sensitive write（不碰付款），所以使用者可以設 Always allow。
+讀寫分類（送審要附）：見 `docs/SUBMISSION.md`。會通知到別人的 `start_option`、`withdraw_from_plan` 應報 Sensitive write（每次都要批准，不能設 Always allow）。
 
-加入圈子不是 tool，是 onboarding 頁：`/join/:token` → Google 登入 → 加入圈子 → 發 key（已有帳號就沿用）→ 顯示貼給 Muse 的設定文字。
+加入圈子不是 tool，是 onboarding 頁：`/join/:token` 顯示暱稱表單（GET 不建任何東西，避免聊天軟體的連結預覽建出帳號）→ 送出後建帳號、加入圈子、發 key → 顯示貼給 Muse 的設定文字。
 成團時 `get_updates` 回傳活動資訊，並附指示請 Muse 寫一筆**私人事件、不加來賓**；退出或取消時請 Muse 刪掉。
 
 ## 配對規則 v0（每次 tick 跑）
@@ -94,7 +94,7 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 | 段 | 內容 | 驗收 |
 |---|---|---|
 | S1 | 骨架：config、SQLite schema、API key 驗證、MCP server、部署 Railway | `check` 腳本對線上跑通 |
-| S2 | 建圈、onboarding 頁（Google 登入、發 key、設定文字）、據點 | 流程 1 |
+| S2 | 建圈、onboarding 頁（暱稱、發 key、設定文字）、據點 | 流程 1 |
 | S3 | 空檔上傳、願望 CRUD | 流程 2 |
 | S4 | 配對、`get_updates`、回覆、tick（冷卻／成團／過期）、`viewFor` | 流程 3、4 |
 | S5 | 退出 → 補人／改提案／取消 | 流程 5 |
@@ -138,9 +138,9 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 
 ## 需要 Alan 準備的
 
-1. Google Cloud OAuth client（Web 類型）。Authorized redirect URI 填 `https://tac-vm.duckdns.org/hangout/auth/callback`。拿到的 client ID 和 secret 寫進 VM 的 `~/hangout-data/env`，再執行 `systemctl --user restart hangout`。
+1. 在 VM 的 `~/hangout-data/env` 填 `CONTACT_EMAIL`，再執行 `systemctl --user restart hangout`。（原本的 Google OAuth client 不需要了，2026-12-12）
 2. （已決定：Alpha 放 Oracle VM，2026-12-11）
-3. Alpha 一開始送審 Muse Connector Platform。審查要求提供一組不需要簡訊或 email 驗證碼的測試帳號；我們用 API key 驗證，給審查員一把預先建好的測試 key 和測試圈子就行。送審表單要登入 platform.muse.ai 才看得到，MCP 的技術規格（header 名稱等）公開頁面都沒寫。
+3. Alpha 一開始送審 Muse Connector Platform。送審要求整理在 `docs/SUBMISSION.md`（2026-12-12 讀過 platform.muse.ai 的 /docs、/policies、/terms）。你要準備商業驗證資料（商業資訊、客服和資安聯絡人、維護的開發者）。
 
 ## Spike 發現（持續更新）
 
@@ -162,7 +162,7 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 | 段 | 狀態 |
 |---|---|
 | S1 骨架 | 完成 |
-| S2 建圈、onboarding、據點 | 完成，Google 登入等 OAuth client |
+| S2 建圈、onboarding、據點 | 完成。2026-12-12 拿掉 Google 登入，改填暱稱 |
 | S3 空檔、願望 | 完成 |
 | S4 配對、提案、回覆、冷卻、成團 | 完成 |
 | S5 退出、補人、改提案、取消 | 完成。新增 `list_my_plans`、`withdraw_from_plan` |

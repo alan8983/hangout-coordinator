@@ -9,10 +9,6 @@ export const config = {
   port: num('PORT', 3000),
   dbPath: process.env.DB_PATH ?? 'data.db',
   publicUrl: (process.env.PUBLIC_URL ?? 'http://localhost:3000').replace(/\/$/, ''),
-  googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
-  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
-  // Local testing only: /auth/dev logs in without Google. Never set in production.
-  devLogin: process.env.DEV_LOGIN === '1',
   // Shown on /privacy and /terms. Kept out of the repo; set it in the VM env file.
   contactEmail: process.env.CONTACT_EMAIL ?? '',
 

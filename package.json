@@ -7,7 +7,8 @@
     "add-user": "node --disable-warning=ExperimentalWarning src/admin.ts add-user",
     "check": "node src/check.ts",
     "test": "node --disable-warning=ExperimentalWarning src/engine.test.ts && node --disable-warning=ExperimentalWarning src/test.ts",
-    "privacy-check": "node --disable-warning=ExperimentalWarning src/privacy-check.ts"
+    "privacy-check": "node --disable-warning=ExperimentalWarning src/privacy-check.ts",
+    "rekey": "node --disable-warning=ExperimentalWarning src/admin.ts rekey"
   },
   "license": "ISC",
   "private": "true",

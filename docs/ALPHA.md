@@ -4,18 +4,17 @@
 
 ## 開跑前（一次性）
 
-1. **Google OAuth client**：Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → Web application。
-   - Authorized redirect URI：`https://tac-vm.duckdns.org/hangout/auth/callback`
-   - OAuth consent screen 選 External，狀態維持 Testing，把 Alpha 朋友的 Gmail 加進 Test users（最多 100 人，不用送 Google 審核）。
-2. 把設定寫進 VM（key 不要貼進聊天或 repo）：
+Alpha 不用登入：點連結 → 填暱稱 → 複製設定文字貼給 Muse。每個人的 API key 就是這個人的身分。
+
+1. 在 VM 填聯絡信箱（會顯示在隱私權政策和服務條款頁，送審也需要）：
    ```sh
    ssh oci
-   nano ~/hangout-data/env     # 填 GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET、CONTACT_EMAIL
+   nano ~/hangout-data/env     # 填 CONTACT_EMAIL=
    systemctl --user restart hangout
    ```
-   `CONTACT_EMAIL` 會顯示在隱私權政策和服務條款頁，送審也需要。
-3. Alan 自己先走一次：開 `https://tac-vm.duckdns.org/hangout/` → Google 登入 → 把設定文字貼給 Muse → 跟 Muse 說「建一個 OO 的圈子」→ 拿到邀請連結。
-4. 把邀請連結貼到朋友群組。圈子滿 3 人才開始配對。
+2. Alan 自己先走一次：開 `https://tac-vm.duckdns.org/hangout/` → 填暱稱 → 把設定文字貼給 Muse → 跟 Muse 說「建一個 OO 的圈子」→ 拿到邀請連結。
+3. 把邀請連結貼到朋友群組。圈子滿 3 人才開始配對。
+4. 先跟朋友講兩件事：設定文字只出現一次，貼完就好；同一個連結不要按兩次，按兩次會變成兩個帳號。
 
 ## 每輪要記下的事（過關標準用）
 
@@ -43,7 +42,8 @@ export PATH=~/opt/node-v22.22.1-linux-arm64/bin:$PATH
 | 看 log（tick 錯誤、500） | `journalctl --user -u hangout -n 100 --no-pager` |
 | **隱私檢查（流程 6）** | `npm run -s privacy-check` → 要看到 `PRIVACY OK` |
 | 線上 smoke test | `npm run check -- https://tac-vm.duckdns.org/hangout <key>` |
-| 手動建使用者（不經 Google，例如送審用的測試帳號） | `npm run add-user -- "名字"`，印出一次性的 key |
+| 手動建使用者（例如送審用的測試帳號） | `npm run add-user -- "名字"`，印出一次性的 key |
+| 有人 key 弄丟或外流 | `npm run rekey -- "暱稱"`，印出新 key，舊的立刻失效。把新 key 私訊給本人，請他在 Muse 的 connector 設定換掉 |
 | 部署新版（在筆電 repo 根目錄） | commit 後 `sh deploy/deploy.sh` |
 
 ## 看流程進度（SQL）
@@ -88,7 +88,8 @@ Muse 每小時才拉一次，所以回覆期限低於 2 小時的話，朋友可
 | 狀況 | 處理 |
 |---|---|
 | 網站打不開 | `systemctl --user restart hangout`，再看 log。Caddy 在 Docker 容器 `caddy` 裡，路由寫在 `/opt/floorplan/caddy/Caddyfile` |
-| 有人的 key 外流 | 本人到首頁重新登入，點「重新產生設定文字」，舊 key 立刻失效 |
+| 有人的 key 外流 | `npm run rekey -- "暱稱"`（見上方常用指令） |
+| 有人按了兩次連結，變成兩個帳號 | 先問我（Claude），刪掉沒在用的那個 |
 | 要刪某人的資料 | 先問我（Claude）。目前沒有刪除指令，要手動 SQL，牽涉多張表 |
 | 改了資料表結構 | Alpha 沒有 migration：確認沒有要留的資料後，停服務、刪 `~/hangout-data/hc.db*`、重啟 |
 

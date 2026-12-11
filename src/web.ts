@@ -1,16 +1,14 @@
-// Onboarding: the only web page. Google login -> (join circle) -> API key -> text to paste into Muse.
+// Onboarding: the only web page. Invite link -> nickname -> API key -> text to paste into Muse.
+// Alpha has no login: the per-person key is the identity (Muse sends nothing else). Official connector = OAuth later.
 // Privacy: pages show the circle name only. Never members, counts, or who sent the invite.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { randomBytes } from 'node:crypto';
 import { config } from './config.ts';
 import { db } from './db.ts';
 import { createUser, issueKey } from './auth.ts';
 
-type Profile = { sub: string; name: string; email: string | null };
 type Circle = { id: string; name: string };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const secure = config.publicUrl.startsWith('https://');
 
 function page(res: ServerResponse, status: number, title: string, body: string) {
   res.writeHead(status, {
@@ -35,15 +33,6 @@ textarea{width:100%;box-sizing:border-box;height:340px;background:var(--box);col
 const circleByToken = (token: string) =>
   db.prepare('SELECT id, name FROM circles WHERE invite_token = ?').get(token) as Circle | undefined;
 
-function cookie(req: IncomingMessage, name: string): string | undefined {
-  return req.headers.cookie?.split(/;\s*/).find((c) => c.startsWith(name + '='))?.slice(name.length + 1);
-}
-
-function redirect(res: ServerResponse, location: string, setCookie?: string) {
-  res.writeHead(302, { location, ...(setCookie ? { 'set-cookie': setCookie } : {}) });
-  res.end();
-}
-
 export function setupText(key: string): string {
   return `請幫我接上「聚會協調站」，照順序做：
 
@@ -63,116 +52,51 @@ export function setupText(key: string): string {
 5. 我說某個行程去不了（例如「週五去不了」），用 list_my_plans 找出是哪一個，跟我確認後呼叫 withdraw_from_plan，再刪掉行事曆上那筆事件。不用幫我跟朋友解釋。`;
 }
 
-// Creates or finds the user, joins the circle, and shows the right page.
-function finish(res: ServerResponse, profile: Profile, inviteToken: string, rekey: boolean) {
-  const circle = inviteToken ? circleByToken(inviteToken) : undefined;
-  if (inviteToken && !circle) return page(res, 404, '連結失效', '<h1>這個邀請連結已經失效</h1>');
-
-  let user = db.prepare('SELECT id, display_name, api_key_hash FROM users WHERE google_sub = ?').get(profile.sub) as
-    | { id: string; display_name: string; api_key_hash: string | null }
-    | undefined;
-  if (!user) user = { ...createUser(profile.name, profile.sub, profile.email), api_key_hash: null };
-  if (circle) db.prepare('INSERT OR IGNORE INTO memberships (circle_id, user_id) VALUES (?, ?)').run(circle.id, user.id);
-
-  const heading = circle ? `已加入「${esc(circle.name)}」` : '帳號已建立';
-  if (user.api_key_hash && !rekey) {
-    const again = `${config.publicUrl}/auth/start?rekey=1`;
-    return page(res, 200, '聚會協調站', `<h1>${heading}</h1>
-<p>你的 Muse 已經接好了，新的圈子會自動出現。</p>
-<p><a href="${esc(again)}">重新產生設定文字</a>（舊的 key 會失效，要重新貼給 Muse）</p>`);
-  }
-  const key = issueKey(user.id);
-  return page(res, 200, '聚會協調站', `<h1>${heading}</h1>
-<p>把下面整段複製，貼給你的 Muse。這段文字只會出現這一次。</p>
-<textarea id="t" readonly>${esc(setupText(key))}</textarea>
-<p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>`);
+// GET only shows a form: chat apps fetch links for previews, and that must not create anyone.
+function joinForm(res: ServerResponse, heading: string, action: string) {
+  page(res, 200, '聚會協調站', `<h1>${heading}</h1>
+<form method="post" action="${esc(action)}">
+<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" autocomplete="nickname"
+ style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"></p>
+<p><button class="btn">取得設定文字</button></p>
+</form>
+<p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
 }
 
-async function googleProfile(code: string): Promise<Profile> {
-  const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      code,
-      client_id: config.googleClientId,
-      client_secret: config.googleClientSecret,
-      redirect_uri: `${config.publicUrl}/auth/callback`,
-      grant_type: 'authorization_code',
-    }),
-  });
-  if (!r.ok) throw new Error(`google token exchange failed: ${r.status}`);
-  const { id_token } = (await r.json()) as { id_token: string };
-  // The id_token came straight from Google's token endpoint over TLS, so the signature check can be skipped
-  // (per Google's OpenID Connect docs). Still check who it was issued for.
-  const claims = JSON.parse(Buffer.from(id_token.split('.')[1], 'base64url').toString());
-  if (claims.aud !== config.googleClientId) throw new Error('id_token audience mismatch');
-  return { sub: `google:${claims.sub}`, name: claims.name ?? claims.email ?? '朋友', email: claims.email ?? null };
+async function formBody(req: IncomingMessage): Promise<URLSearchParams> {
+  let raw = '';
+  for await (const c of req) { raw += c; if (raw.length > 10_000) break; }
+  return new URLSearchParams(raw);
 }
 
 /** Returns true if the request was a web route. */
 export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const path = url.pathname;
-  if (req.method !== 'GET') return false;
-
-  if (path === '/') {
-    page(res, 200, '聚會協調站', `<h1>聚會協調站</h1>
-<p>把「跟朋友約時間」交給你的 AI 助理。它會幫你配出「什麼時候、跟誰、做什麼」，你只要決定要不要去。</p>
-<p><a class="btn" href="${esc(config.publicUrl)}/auth/start">用 Google 帳號開始</a></p>
-<p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
-    return true;
-  }
-
-  if (path === '/privacy') { page(res, 200, '隱私權政策', PRIVACY); return true; }
-  if (path === '/terms') { page(res, 200, '服務條款', TERMS); return true; }
-
   const join = path.match(/^\/join\/([\w-]+)$/);
-  if (join) {
-    const circle = circleByToken(join[1]);
-    if (!circle) page(res, 404, '連結失效', '<h1>這個邀請連結已經失效</h1>');
-    else page(res, 200, circle.name, `<h1>加入「${esc(circle.name)}」</h1>
-<p><a class="btn" href="${esc(config.publicUrl)}/auth/start?invite=${esc(join[1])}">用 Google 帳號加入</a></p>`);
+  const circle = join ? circleByToken(join[1]) : undefined;
+  if (join && !circle) { page(res, 404, '連結失效', '<h1>這個邀請連結已經失效</h1>'); return true; }
+
+  if (req.method === 'GET') {
+    if (path === '/') joinForm(res, '聚會協調站', `${config.publicUrl}/`);
+    else if (circle) joinForm(res, `加入「${esc(circle.name)}」`, `${config.publicUrl}/join/${join![1]}`);
+    else if (path === '/privacy') page(res, 200, '隱私權政策', PRIVACY);
+    else if (path === '/terms') page(res, 200, '服務條款', TERMS);
+    else return false;
     return true;
   }
 
-  if (path === '/auth/start') {
-    const invite = url.searchParams.get('invite') ?? '';
-    if (!/^[\w-]*$/.test(invite)) { page(res, 400, '錯誤', '<h1>連結格式不對</h1>'); return true; }
-    // state = nonce.invite.rekey, mirrored in an HttpOnly cookie to block login CSRF.
-    const state = `${randomBytes(16).toString('base64url')}.${invite}.${url.searchParams.get('rekey') === '1' ? 1 : 0}`;
-    const setCookie = `oauth_state=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure ? '; Secure' : ''}`;
-    const google = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-    google.search = new URLSearchParams({
-      client_id: config.googleClientId,
-      redirect_uri: `${config.publicUrl}/auth/callback`,
-      response_type: 'code',
-      scope: 'openid email profile',
-      state,
-      prompt: 'select_account',
-    }).toString();
-    redirect(res, google.toString(), setCookie);
+  if (req.method === 'POST' && (path === '/' || circle)) {
+    const name = ((await formBody(req)).get('name') ?? '').trim().slice(0, 20);
+    if (!name) { page(res, 400, '錯誤', '<h1>請填一個暱稱</h1>'); return true; }
+    // ponytail: no login, so opening the link twice makes a second account. Alpha friends get told; OAuth fixes it.
+    const user = createUser(name);
+    if (circle) db.prepare('INSERT INTO memberships (circle_id, user_id) VALUES (?, ?)').run(circle.id, user.id);
+    page(res, 200, '聚會協調站', `<h1>${circle ? `已加入「${esc(circle.name)}」` : '帳號已建立'}</h1>
+<p>把下面整段複製，貼給你的 Muse。這段文字只會出現這一次，不要分享給別人。</p>
+<textarea id="t" readonly>${esc(setupText(issueKey(user.id)))}</textarea>
+<p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>`);
     return true;
   }
-
-  if (path === '/auth/callback') {
-    const state = url.searchParams.get('state');
-    const code = url.searchParams.get('code');
-    if (!state || !code || state !== cookie(req, 'oauth_state')) {
-      page(res, 400, '登入失敗', '<h1>登入失敗，請重新點一次邀請連結</h1>');
-      return true;
-    }
-    const [, invite, rekey] = state.split('.');
-    const profile = await googleProfile(code);
-    res.setHeader('set-cookie', `oauth_state=; Path=/; Max-Age=0${secure ? '; Secure' : ''}`);
-    finish(res, profile, invite, rekey === '1');
-    return true;
-  }
-
-  if (path === '/auth/dev' && config.devLogin) {
-    const name = url.searchParams.get('name') ?? 'dev';
-    finish(res, { sub: `dev:${name}`, name, email: null }, url.searchParams.get('invite') ?? '', url.searchParams.get('rekey') === '1');
-    return true;
-  }
-
   return false;
 }
 
@@ -185,7 +109,7 @@ const PRIVACY = `<h1>隱私權政策</h1>
 <p>最後更新：2026-12-11。聚會協調站目前是 Alpha 測試版，只開放受邀的朋友圈使用。</p>
 <h2>我們收集什麼</h2>
 <ul>
-<li><b>帳號</b>：Google 帳號的識別碼、名字、Email。名字只會在成團後，讓一起去的人看到。</li>
+<li><b>暱稱</b>：你加入時填的稱呼。只會在成團後，讓一起去的人看到。我們不需要你的真名、Email 或電話。</li>
 <li><b>空檔</b>：你的 AI 助理換算後的粗時段（例如「12/20 晚餐有空」）。<b>不收行事曆內容</b>：事件標題、地點、參與者都不會離開你的助理，系統也沒有欄位可以存。</li>
 <li><b>據點</b>：你提供的 2～3 個區域或捷運站，用來挑見面地點。不需要詳細地址。</li>
 <li><b>願望</b>：你想做的事和人數範圍。</li>

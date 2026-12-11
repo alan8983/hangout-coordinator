@@ -20,12 +20,16 @@ async function startServer(port: number, env: Record<string, string>) {
 
 const PORT = 3911;
 const BASE = `http://localhost:${PORT}`;
-const server = await startServer(PORT, { DEV_LOGIN: '1', MIN_CIRCLE_SIZE: '3' });
+const server = await startServer(PORT, { MIN_CIRCLE_SIZE: '3' });
 const seen: string[] = []; // every tool output, for the privacy sweep
 
-async function login(name: string, invite = '', rekey = false) {
-  const html = await (await fetch(`${BASE}/auth/dev?name=${encodeURIComponent(name)}&invite=${invite}&rekey=${rekey ? 1 : 0}`)).text();
-  return { html, key: html.match(/hc_[\w-]+/)?.[0] };
+/** Submits the nickname form on the home page or an invite page. */
+async function login(name: string, invite = '') {
+  const r = await fetch(invite ? `${BASE}/join/${invite}` : `${BASE}/`, {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ name }),
+  });
+  const html = await r.text();
+  return { status: r.status, html, key: html.match(/hc_[\w-]+/)?.[0] };
 }
 
 async function mcp(key: string) {
@@ -51,6 +55,7 @@ try {
   const joinPage = await (await fetch(created.data.invite_url)).text();
   assert.match(joinPage, /週末吃飯團/);
   assert.doesNotMatch(joinPage, /Alan/, 'join page must not reveal who is in the circle');
+  assert.doesNotMatch(joinPage, /hc_/, 'opening the link (e.g. a chat link preview) issues nothing');
 
   assert.equal((await callA('get_my_circles')).data.circles[0].matching_started, false);
   const b = await login('Bella', invite);
@@ -60,19 +65,13 @@ try {
   const c = await login('Chris', invite);
   assert.equal((await callA('get_my_circles')).data.circles[0].matching_started, true, '3 people: matching starts');
 
-  // Re-login keeps the existing key (does not break the connector already in Muse).
-  const bAgain = await login('Bella', invite);
-  assert.equal(bAgain.key, undefined);
   const callB = await mcp(b.key!);
   assert.equal((await callB('get_my_circles')).data.circles.length, 1);
-  // Rekey on request: old key stops working.
-  const bNew = await login('Bella', '', true);
-  assert.ok(bNew.key && bNew.key !== b.key);
-  assert.equal((await fetch(`${BASE}/mcp?key=${b.key}`, { method: 'POST' })).status, 401, 'old key revoked');
+  assert.equal((await login('   ', invite)).status, 400, 'nickname required');
+  assert.equal((await login('X', 'nope')).status, 404);
 
   assert.equal((await fetch(`${BASE}/join/nope`)).status, 404);
   for (const p of ['privacy', 'terms']) assert.match(await (await fetch(`${BASE}/${p}`)).text(), /最後更新/);
-  assert.equal((await fetch(`${BASE}/auth/callback?state=x.y.0&code=z`)).status, 400, 'state without matching cookie is rejected');
   assert.equal((await fetch(`${BASE}/mcp?key=hc_wrong`, { method: 'POST' })).status, 401);
 
   // Anchors
@@ -117,11 +116,6 @@ try {
   for (const name of ['Alan', 'Bella', 'Chris']) assert.ok(!all.includes(name), `no tool output contains a member name (${name})`);
   for (const word of ['member', 'count', 'seed', 'skip']) assert.ok(!all.toLowerCase().includes(word), `no output mentions "${word}"`);
   assert.ok(!/"n"\s*:/.test(all), 'raw member count never leaves');
-
-  // Dev login is off unless DEV_LOGIN=1.
-  const prod = await startServer(PORT + 1, {});
-  assert.equal((await fetch(`http://localhost:${PORT + 1}/auth/dev?name=x`)).status, 404);
-  prod.kill();
 
   console.log('ALL OK');
 } finally {
