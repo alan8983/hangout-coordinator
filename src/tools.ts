@@ -1,30 +1,173 @@
+// MCP tools. Privacy rules (SCOPE.md) enforced here:
+// - nothing returns circle members, member counts, or other users' data;
+// - availability accepts only {date, slot, level}: no calendar content can be stored;
+// - every read/write is scoped to the calling user.
+import { randomBytes, randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { config } from './config.ts';
+import { config, SLOTS } from './config.ts';
 import { db } from './db.ts';
 import type { User } from './auth.ts';
+import { daysBetween, isDate, taipeiDate } from './time.ts';
 
-const reply = (data: Record<string, unknown>) => ({
+const ok = (data: Record<string, unknown>) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
   structuredContent: data,
 });
+const fail = (message: string) => ({ content: [{ type: 'text' as const, text: message }], isError: true });
+
+const slotNames = Object.keys(SLOTS) as [keyof typeof SLOTS, ...(keyof typeof SLOTS)[]];
+const SLOT_HELP =
+  'Slots (Asia/Taipei): breakfast 07-09, morning 09-12, lunch 12-14, afternoon 14-18, dinner 18-21, night 21-24, late_night 00-07.';
+const date = z.string().refine(isDate, 'must be a real date, YYYY-MM-DD');
+
+type WishRow = { id: string; text: string; place: string | null; min_people: number; max_people: number; level: string; circle: string | null };
+const wishView = (w: WishRow) => ({ ...w, circle: w.circle ?? 'all my circles' });
+
+function inCircle(userId: string, circleId: string): boolean {
+  return !!db.prepare('SELECT 1 FROM memberships WHERE user_id = ? AND circle_id = ?').get(userId, circleId);
+}
 
 export function registerTools(server: McpServer, user: User) {
+  server.registerTool(
+    'create_circle',
+    {
+      title: '建立圈子',
+      description: 'Write. Creates a circle (a group of friends) and returns an invite link to paste into the existing group chat. The user joins it automatically. Matching starts once enough people have joined.',
+      inputSchema: { name: z.string().trim().min(1).max(30) },
+    },
+    async ({ name }) => {
+      const id = randomUUID();
+      const token = randomBytes(12).toString('base64url');
+      db.prepare('INSERT INTO circles (id, name, invite_token) VALUES (?, ?, ?)').run(id, name, token);
+      db.prepare('INSERT INTO memberships (circle_id, user_id) VALUES (?, ?)').run(id, user.id);
+      return ok({ circle_id: id, name, invite_url: `${config.publicUrl}/join/${token}` });
+    },
+  );
+
   server.registerTool(
     'get_my_circles',
     {
       title: '我的圈子',
-      description: 'Read-only. Lists the circles the user belongs to and whether each has started matching. Never reveals members or member counts.',
+      description: 'Read-only. Lists the circles the user belongs to and whether each has started matching. If matching has not started, tell the user the circle is still waiting for people to join. Never reveals members or member counts.',
       annotations: { readOnlyHint: true },
     },
     async () => {
       const rows = db.prepare(`
-        SELECT c.name, (SELECT COUNT(*) FROM memberships m2 WHERE m2.circle_id = c.id) AS n
+        SELECT c.id, c.name, (SELECT COUNT(*) FROM memberships m2 WHERE m2.circle_id = c.id) AS n
         FROM circles c JOIN memberships m ON m.circle_id = c.id
-        WHERE m.user_id = ?`).all(user.id) as { name: string; n: number }[];
+        WHERE m.user_id = ? ORDER BY c.created_at`).all(user.id) as { id: string; name: string; n: number }[];
       // The count stays server-side; only a boolean leaves.
-      return reply({
-        circles: rows.map((r) => ({ name: r.name, matching_started: r.n >= config.minCircleSize })),
+      return ok({
+        circles: rows.map((r) => ({ circle_id: r.id, name: r.name, matching_started: r.n >= config.minCircleSize })),
       });
     },
   );
+
+  server.registerTool(
+    'set_anchors',
+    {
+      title: '設定據點',
+      description: 'Write. Saves the user\'s 2-3 home bases used to pick meeting areas: home (required), work, and one optional frequent place. District or MRT station level is enough; do not send exact addresses. Weekday breakfast-afternoon uses work, dinner onward and weekends use home. Replaces previous anchors.',
+      inputSchema: {
+        home: z.string().trim().min(1).max(50),
+        work: z.string().trim().min(1).max(50).optional(),
+        other: z.string().trim().min(1).max(50).optional(),
+      },
+    },
+    async (anchors) => {
+      db.exec('BEGIN');
+      try {
+        db.prepare('DELETE FROM anchors WHERE user_id = ?').run(user.id);
+        const ins = db.prepare('INSERT INTO anchors (user_id, kind, label) VALUES (?, ?, ?)');
+        for (const [kind, label] of Object.entries(anchors)) if (label) ins.run(user.id, kind, label);
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return ok({ anchors });
+    },
+  );
+
+  server.registerTool(
+    'upload_availability',
+    {
+      title: '上傳空檔',
+      description: `Write. Replaces the user's free time slots for the dates from..to (inclusive, at most ${config.leadMaxDays + 1} days, starting today or later). Read the user's calendar yourself and send ONLY coarse free slots: a slot with any calendar event is busy, so leave it out. Never send event titles, places or attendees. Free slots default to level "passive" (could make it work); use "active" only when the user said they are very free and want plans. ${SLOT_HELP}`,
+      inputSchema: {
+        from: date,
+        to: date,
+        slots: z.array(z.object({ date, slot: z.enum(slotNames), level: z.enum(['active', 'passive']) }).strict()).max(200),
+      },
+    },
+    async ({ from, to, slots }) => {
+      const today = taipeiDate();
+      if (from < today) return fail(`from must be today (${today}) or later`);
+      if (daysBetween(from, to) < 0 || daysBetween(today, to) > config.leadMaxDays) return fail(`need from <= to <= ${config.leadMaxDays} days from today`);
+      const outside = slots.find((s) => s.date < from || s.date > to);
+      if (outside) return fail(`slot date ${outside.date} is outside ${from}..${to}`);
+
+      db.exec('BEGIN');
+      try {
+        db.prepare('DELETE FROM availability WHERE user_id = ? AND date BETWEEN ? AND ?').run(user.id, from, to);
+        const ins = db.prepare('INSERT OR REPLACE INTO availability (user_id, date, slot, level) VALUES (?, ?, ?, ?)');
+        for (const s of slots) ins.run(user.id, s.date, s.slot, s.level);
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return ok({ from, to, free_slots_saved: slots.length });
+    },
+  );
+
+  server.registerTool(
+    'add_wish',
+    {
+      title: '登記願望',
+      description: 'Write. Registers something the user wants to do (a movie, a restaurant, an activity) with anyone from their circle. Infer min/max people from the activity and confirm with the user. level "active" = eager, may trigger proposals to others; "passive" = happy to go if it comes up. Open to all the user\'s circles unless circle_id (from get_my_circles) is given. Do not name specific people: picking who to invite is not supported.',
+      inputSchema: {
+        text: z.string().trim().min(1).max(200),
+        place: z.string().trim().min(1).max(100).optional(),
+        min_people: z.number().int().min(2).max(20),
+        max_people: z.number().int().min(2).max(20),
+        level: z.enum(['active', 'passive']),
+        circle_id: z.string().optional(),
+      },
+    },
+    async (w) => {
+      if (w.min_people > w.max_people) return fail('min_people must be <= max_people');
+      if (w.circle_id && !inCircle(user.id, w.circle_id)) return fail('unknown circle_id; use get_my_circles');
+      const id = randomUUID();
+      db.prepare(`INSERT INTO wishes (id, user_id, circle_id, text, place, min_people, max_people, level)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, user.id, w.circle_id ?? null, w.text, w.place ?? null, w.min_people, w.max_people, w.level);
+      return ok({ wish: wishView(myWishes(user.id, id)[0]) });
+    },
+  );
+
+  server.registerTool(
+    'list_my_wishes',
+    {
+      title: '我的願望',
+      description: 'Read-only. Lists the user\'s own active wishes. To change one, remove it and add it again.',
+      annotations: { readOnlyHint: true },
+    },
+    async () => ok({ wishes: myWishes(user.id).map(wishView) }),
+  );
+
+  server.registerTool(
+    'remove_wish',
+    {
+      title: '刪除願望',
+      description: 'Write. Removes one of the user\'s own wishes.',
+      inputSchema: { wish_id: z.string() },
+    },
+    async ({ wish_id }) => {
+      const r = db.prepare('UPDATE wishes SET active = 0 WHERE id = ? AND user_id = ? AND active = 1').run(wish_id, user.id);
+      return r.changes ? ok({ removed: wish_id }) : fail('no such wish; use list_my_wishes');
+    },
+  );
+}
+
+function myWishes(userId: string, onlyId?: string): WishRow[] {
+  return db.prepare(`
+    SELECT w.id, w.text, w.place, w.min_people, w.max_people, w.level, c.name AS circle
+    FROM wishes w LEFT JOIN circles c ON c.id = w.circle_id
+    WHERE w.user_id = ? AND w.active = 1 AND (? IS NULL OR w.id = ?)
+    ORDER BY w.created_at`).all(userId, onlyId ?? null, onlyId ?? null) as WishRow[];
 }

@@ -5,7 +5,8 @@
     "start": "node --disable-warning=ExperimentalWarning src/server.ts",
     "typecheck": "tsc",
     "add-user": "node --disable-warning=ExperimentalWarning src/admin.ts add-user",
-    "check": "node src/check.ts"
+    "check": "node src/check.ts",
+    "test": "node --disable-warning=ExperimentalWarning src/test.ts"
   },
   "license": "ISC",
   "private": "true",

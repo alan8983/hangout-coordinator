@@ -4,6 +4,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { config } from './config.ts';
 import { authenticate } from './auth.ts';
 import { registerTools } from './tools.ts';
+import { handleWeb } from './web.ts';
 
 const MAX_BODY = 1_000_000;
 
@@ -29,7 +30,7 @@ http
     const url = new URL(req.url ?? '/', 'http://x');
     try {
       if (url.pathname === '/healthz') return send(res, 200, '{"ok":true}');
-      if (url.pathname !== '/mcp') return send(res, 404);
+      if (url.pathname !== '/mcp') return (await handleWeb(req, res, url)) || send(res, 404);
 
       const user = authenticate(req, url);
       if (!user) return send(res, 401, '{"error":"unauthorized"}');

@@ -1,0 +1,12 @@
+[Unit]
+Description=hangout-coordinator (Alpha)
+
+[Service]
+WorkingDirectory=%h/hangout-coordinator
+EnvironmentFile=%h/hangout-data/env
+ExecStart=%h/opt/node-v22.22.1-linux-arm64/bin/node --disable-warning=ExperimentalWarning src/server.ts
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -13,9 +13,10 @@ export function issueKey(userId: string): string {
   return key;
 }
 
-export function createUser(displayName: string): User {
+export function createUser(displayName: string, googleSub: string | null = null, email: string | null = null): User {
   const user = { id: randomUUID(), display_name: displayName };
-  db.prepare('INSERT INTO users (id, display_name) VALUES (?, ?)').run(user.id, user.display_name);
+  db.prepare('INSERT INTO users (id, display_name, google_sub, email) VALUES (?, ?, ?, ?)')
+    .run(user.id, user.display_name, googleSub, email);
   return user;
 }
 
