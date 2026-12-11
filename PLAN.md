@@ -168,6 +168,6 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 | S5 退出、補人、改提案、取消 | 完成。新增 `list_my_plans`、`withdraw_from_plan` |
 | S6 隱私檢查、操作手冊、送審資料 | 完成：`npm run privacy-check`、`docs/ALPHA.md`、`docs/SUBMISSION.md`、`/privacy`、`/terms`。送審用的示範圈子腳本還沒做 |
 
-- 正式站（Alpha）：`https://tac-vm.duckdns.org/hangout/`。VM 上用 systemd 使用者服務 `hangout` 跑，開機自動啟動、當掉自動重啟。Caddy 路由寫在 `/opt/floorplan/caddy/Caddyfile`，改之前的備份是 `Caddyfile.bak-before-hangout`。
+- 正式站（Alpha）：`https://tac-vm.duckdns.org/hangout/`。VM 上用 systemd 使用者服務 `hangout` 跑，開機自動啟動、當掉自動重啟。Caddy 路由寫在 `/opt/floorplan/caddy/Caddyfile`，改之前的備份是 `Caddyfile.bak-before-hangout`。2026-12-12 加了 `/hangout` → `/hangout/` 轉址，以及 OAuth 探索用的根目錄路徑（`/.well-known/oauth-*/hangout*`、`/.well-known/openid-configuration/hangout*`），備份在 VM 家目錄 `Caddyfile.bak-before-hangout-redir`、`Caddyfile.bak-before-hangout-oauth`。
 - 部署：commit 後執行 `sh deploy/deploy.sh`。設定只放在 VM 的 `~/hangout-data/env`，不進 repo。
 - 測試：`npm test` 在暫存資料庫上跑流程 1～5，加上隱私掃描。`npm run check -- <網址> <key>` 是線上 smoke test。
