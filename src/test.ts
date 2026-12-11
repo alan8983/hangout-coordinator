@@ -71,6 +71,7 @@ try {
   assert.equal((await fetch(`${BASE}/mcp?key=${b.key}`, { method: 'POST' })).status, 401, 'old key revoked');
 
   assert.equal((await fetch(`${BASE}/join/nope`)).status, 404);
+  for (const p of ['privacy', 'terms']) assert.match(await (await fetch(`${BASE}/${p}`)).text(), /最後更新/);
   assert.equal((await fetch(`${BASE}/auth/callback?state=x.y.0&code=z`)).status, 400, 'state without matching cookie is rejected');
   assert.equal((await fetch(`${BASE}/mcp?key=hc_wrong`, { method: 'POST' })).status, 401);
 

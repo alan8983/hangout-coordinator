@@ -116,9 +116,14 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
 
   if (path === '/') {
     page(res, 200, '聚會協調站', `<h1>聚會協調站</h1>
-<p><a class="btn" href="${esc(config.publicUrl)}/auth/start">用 Google 帳號開始</a></p>`);
+<p>把「跟朋友約時間」交給你的 AI 助理。它會幫你配出「什麼時候、跟誰、做什麼」，你只要決定要不要去。</p>
+<p><a class="btn" href="${esc(config.publicUrl)}/auth/start">用 Google 帳號開始</a></p>
+<p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
     return true;
   }
+
+  if (path === '/privacy') { page(res, 200, '隱私權政策', PRIVACY); return true; }
+  if (path === '/terms') { page(res, 200, '服務條款', TERMS); return true; }
 
   const join = path.match(/^\/join\/([\w-]+)$/);
   if (join) {
@@ -170,3 +175,42 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
 
   return false;
 }
+
+// --- policy pages (also used for the Muse Connector Platform submission) ---
+const contact = config.contactEmail
+  ? `<a href="mailto:${esc(config.contactEmail)}">${esc(config.contactEmail)}</a>`
+  : '邀請你加入的朋友（Alpha 期間由營運者直接處理）';
+
+const PRIVACY = `<h1>隱私權政策</h1>
+<p>最後更新：2026-12-11。聚會協調站目前是 Alpha 測試版，只開放受邀的朋友圈使用。</p>
+<h2>我們收集什麼</h2>
+<ul>
+<li><b>帳號</b>：Google 帳號的識別碼、名字、Email。名字只會在成團後，讓一起去的人看到。</li>
+<li><b>空檔</b>：你的 AI 助理換算後的粗時段（例如「12/20 晚餐有空」）。<b>不收行事曆內容</b>：事件標題、地點、參與者都不會離開你的助理，系統也沒有欄位可以存。</li>
+<li><b>據點</b>：你提供的 2～3 個區域或捷運站，用來挑見面地點。不需要詳細地址。</li>
+<li><b>願望</b>：你想做的事和人數範圍。</li>
+<li><b>提案紀錄</b>：你收到哪些提案、要去或略過。</li>
+<li><b>API key</b>：只存雜湊值，我們看不到原文。</li>
+</ul>
+<h2>誰看得到什麼</h2>
+<ul>
+<li>圈子成員名單不公開，連人數都不顯示。</li>
+<li>提案成團前，沒有人看得到誰收到、誰要去、誰略過。成團後，名單只揭露給一起去的人。</li>
+<li>永遠不揭露：誰發起的、誰略過或沒回覆。有人退出時，系統也不點名是誰。</li>
+<li>我們不讀你的聊天群組，也不把資料賣給或分享給廣告商或其他第三方。</li>
+</ul>
+<h2>資料存在哪裡、存多久</h2>
+<p>資料存在營運者管理的伺服器上。空檔只保留未來幾天，過期的不再使用。Alpha 結束後，或你要求時，我們會刪除你的全部資料。</p>
+<h2>你的權利</h2>
+<p>你可以隨時要求查看、更正或刪除你的資料，或停用你的 API key。聯絡：${contact}。</p>`;
+
+const TERMS = `<h1>服務條款</h1>
+<p>最後更新：2026-12-11。</p>
+<ul>
+<li>聚會協調站是 Alpha 測試版，免費提供，可能隨時變更、中斷或結束，不保證提案一定成功。</li>
+<li>你透過自己的 AI 助理（例如 Meta Muse）使用本服務。助理代表你做的回覆，視為你的回覆。</li>
+<li>見面的安排、交通和費用由參加者自己負責。本服務只協調時間和活動，不是活動主辦方。</li>
+<li>請不要上傳他人的個人資料，或用本服務騷擾別人。違反的話，我們可以停用你的帳號。</li>
+<li>你的 API key 等同你的帳號，請不要外流。外流時請重新產生，舊的會立即失效。</li>
+<li>資料怎麼處理，請看<a href="${esc(config.publicUrl)}/privacy">隱私權政策</a>。問題請聯絡：${contact}。</li>
+</ul>`;

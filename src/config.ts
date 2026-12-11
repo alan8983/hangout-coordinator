@@ -13,6 +13,8 @@ export const config = {
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
   // Local testing only: /auth/dev logs in without Google. Never set in production.
   devLogin: process.env.DEV_LOGIN === '1',
+  // Shown on /privacy and /terms. Kept out of the repo; set it in the VM env file.
+  contactEmail: process.env.CONTACT_EMAIL ?? '',
 
   leadMinHours: num('LEAD_MIN_HOURS', 24),
   leadMaxDays: num('LEAD_MAX_DAYS', 14),

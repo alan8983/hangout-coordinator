@@ -165,8 +165,9 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 | S2 建圈、onboarding、據點 | 完成，Google 登入等 OAuth client |
 | S3 空檔、願望 | 完成 |
 | S4 配對、提案、回覆、冷卻、成團 | 完成 |
-| S5～S6 | 未開始 |
+| S5 退出、補人、改提案、取消 | 完成。新增 `list_my_plans`、`withdraw_from_plan` |
+| S6 隱私檢查、操作手冊、送審資料 | 完成：`npm run privacy-check`、`docs/ALPHA.md`、`docs/SUBMISSION.md`、`/privacy`、`/terms`。送審用的示範圈子腳本還沒做 |
 
 - 正式站（Alpha）：`https://tac-vm.duckdns.org/hangout/`。VM 上用 systemd 使用者服務 `hangout` 跑，開機自動啟動、當掉自動重啟。Caddy 路由寫在 `/opt/floorplan/caddy/Caddyfile`，改之前的備份是 `Caddyfile.bak-before-hangout`。
 - 部署：commit 後執行 `sh deploy/deploy.sh`。設定只放在 VM 的 `~/hangout-data/env`，不進 repo。
-- 測試：`npm test` 在暫存資料庫上跑流程 1～2，加上隱私掃描。`npm run check -- <網址> <key>` 是線上 smoke test。
+- 測試：`npm test` 在暫存資料庫上跑流程 1～5，加上隱私掃描。`npm run check -- <網址> <key>` 是線上 smoke test。
