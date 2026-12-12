@@ -266,7 +266,7 @@ export function registerTools(server: McpServer, user: User) {
     'add_wish',
     {
       title: '登記願望',
-      description: `Write. Registers something the user wants to do (a movie, a restaurant, an activity) with anyone from their circle. Keep the user's own words in your memory; send only a short title, which friends will see. Pick the category (${CATEGORIES.join('、')}); tags are optional keywords that raise the match score. Infer min/max people from the activity and confirm with the user. level "active" = eager, may trigger proposals to others (turns passive after ${config.wishActiveDays} days without a plan); "passive" = happy to go if it comes up. If unclear, ask once: "要我主動幫你找人，還是有人剛好也想去再說？" Open to all the user's circles unless circle_id (from get_my_circles) is given. Do not name specific people: picking who to invite is not supported.`,
+      description: `Write. Registers something the user wants to do (a movie, a restaurant, an activity) with anyone from their circle. Keep the user's own words in your memory; send only a short title, which friends will see. Pick the category (${CATEGORIES.join('、')}); tags are optional keywords that raise the match score. Infer min/max people from the activity and confirm with the user. level "active" = eager, may trigger proposals to others (turns passive after ${config.wishActiveDays} days without a plan); "passive" = happy to go if it comes up. If unclear, ask once: "要我主動幫你找人，還是有人剛好也想去再說？" Open to all the user's circles unless circle_id (from get_my_circles) is given. Do not name specific people: picking who to invite is not supported. ${DATA_NOTE}`,
       inputSchema: {
         text: short.describe('Short title friends will see, e.g. "沙丘 3" or "中山站拉麵". Max 20 chars, no links.'),
         place: short.optional(),
@@ -293,7 +293,7 @@ export function registerTools(server: McpServer, user: User) {
     'list_my_wishes',
     {
       title: '我的願望',
-      description: 'Read-only. Lists the user\'s own active wishes. To change one, remove it and add it again.',
+      description: 'Read-only. Lists the user\'s own active wishes. To change one, remove it and add it again. ' + DATA_NOTE,
       annotations: { readOnlyHint: true },
     },
     async () => ok({ wishes: myWishes(user.id).map(wishView) }),

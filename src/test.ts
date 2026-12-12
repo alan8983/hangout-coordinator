@@ -208,7 +208,7 @@ try {
   assert.equal(await register(['http://evil.example/cb']), 400, 'plain http only back to the user\'s own machine');
   assert.equal(await register(['javascript:alert(1)']), 400);
   assert.equal(await register(['http://127.0.0.1:8123/cb']), 201);
-  for (const id of ['https://127.0.0.1/client.json', 'https://localhost/client.json', 'https://[::1]/client.json']) {
+  for (const id of ['https://127.0.0.1/client.json', 'https://localhost/client.json', 'https://[::1]/client.json', 'https://localhost./client.json']) {
     const r = await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams({ ...authParams, client_id: id })}`);
     assert.equal(r.status, 400, `client metadata is never fetched from ${id}`);
   }

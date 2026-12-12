@@ -54,8 +54,9 @@ const formOrJson = (raw: string, type = '') =>
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
 /** A redirect URI we will send codes to: https, or http only back to the user's own machine (native apps). */
 const goodRedirect = (u: unknown) => {
+  if (typeof u !== 'string') return false;
   try {
-    const x = new URL(String(u));
+    const x = new URL(u);
     return x.protocol === 'https:' || (x.protocol === 'http:' && LOOPBACK.includes(x.hostname));
   } catch { return false; }
 };
@@ -65,7 +66,8 @@ async function redirectUris(clientId: string): Promise<string[] | null> {
   const row = db.prepare('SELECT redirect_uris FROM oauth_clients WHERE client_id = ?').get(clientId) as { redirect_uris: string } | undefined;
   if (row) return JSON.parse(row.redirect_uris);
   let host: string;
-  try { const u = new URL(clientId); if (u.protocol !== 'https:') return null; host = u.hostname; } catch { return null; }
+  // "localhost." with a trailing dot is still localhost.
+  try { const u = new URL(clientId); if (u.protocol !== 'https:') return null; host = u.hostname.replace(/\.+$/, ''); } catch { return null; }
   // Never fetch our own machine or a private address by IP. ponytail: a public name resolving to a private IP (DNS
   // rebinding) still gets through; pin the resolved address with a custom lookup if that ever matters.
   if (LOOPBACK.includes(host) || host.endsWith('.localhost') || isIP(host.replace(/^\[|\]$/g, ''))) return null;

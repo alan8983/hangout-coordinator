@@ -22,9 +22,10 @@ type Proposal = {
   id: string; circle_id: string; wish_id: string | null; activity: string; date: string; slot: Slot;
   place: string | null; min_people: number; max_people: number;
   status: 'open' | 'cooling' | 'confirmed' | 'expired' | 'cancelled'; deadline_at: string; cooling_until: string | null;
+  round: number; // bumped by each refill
 };
 // reply_until is per person: a refill gives a new deadline only to the people it asks again.
-type Member = { user_id: string; is_seed: number; state: string; hidden: number; score: number; responded_at: string | null; reply_until: string };
+type Member = { user_id: string; is_seed: number; state: string; hidden: number; score: number; responded_at: string | null; reply_until: string; round: number };
 type Wish = {
   id: string; user_id: string; text: string; place: string | null; category: Category; tags: string;
   min_people: number; max_people: number; level: string;
@@ -69,7 +70,7 @@ function revealed(pid: string): string[] {
 /** Anyone whose last word on this proposal was an unanswered push hears it didn't work out (onlyDue: once their own deadline passed). */
 function closeOut(pid: string, now: number, onlyDue = false) {
   for (const m of membersOf(pid)) {
-    if (onlyDue && (m.state === 'accepted' || Date.parse(m.reply_until) > now)) continue; // accepted: the plan itself answers them
+    if (onlyDue && Date.parse(m.reply_until) > now) continue;
     if (lastEvent(m.user_id, pid) === 'proposal') addEvent(m.user_id, pid, 'no_match', now);
   }
 }
@@ -84,7 +85,8 @@ function busy(userId: string, date: string, slot: Slot, now: number, exceptPid =
   return !!db.prepare(`
     SELECT 1 FROM proposal_members pm JOIN proposals p ON p.id = pm.proposal_id
     WHERE pm.user_id = ? AND p.date = ? AND p.slot = ? AND p.id != ? AND pm.hidden = 0 AND pm.state != 'withdrawn'
-      AND p.status IN ('open','cooling','confirmed') AND (pm.state = 'accepted' OR pm.reply_until > ?)`)
+      AND p.status IN ('open','cooling','confirmed','cancelled')
+      AND (pm.state = 'accepted' AND p.status != 'cancelled' OR pm.state != 'accepted' AND pm.reply_until > ?)`)
     .get(userId, date, slot, exceptPid, iso(now));
 }
 
@@ -267,14 +269,17 @@ function pickPlace(p: Proposal, going: Member[]): string | null {
   return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
+/** The plan fell through after it had retired its wish (the owner went): the wish goes back to its owner. */
+function restoreWish(p: Proposal) {
+  if (p.wish_id && has(`SELECT 1 FROM events e JOIN wishes w ON w.id = ? AND w.user_id = e.user_id
+    WHERE e.proposal_id = ? AND e.kind = 'confirmed'`, p.wish_id, p.id)) db.prepare('UPDATE wishes SET active = 1 WHERE id = ?').run(p.wish_id);
+}
+
 /** Deadline passed without enough people. A refill that failed falls back; a fresh proposal just expires. */
 function lapse(p: Proposal, now: number) {
   if (revealed(p.id).length) return fallback(p, now);
   db.prepare("UPDATE proposals SET status = 'expired' WHERE id = ?").run(p.id);
-  // A refill where everyone dropped: the wish retired at the first confirmation goes back to its owner.
-  if (p.wish_id && has("SELECT 1 FROM events WHERE proposal_id = ? AND kind = 'confirmed'", p.id)) {
-    db.prepare('UPDATE wishes SET active = 1 WHERE id = ?').run(p.wish_id);
-  }
+  restoreWish(p);
   closeOut(p.id, now);
 }
 
@@ -343,11 +348,13 @@ function refill(p: Proposal, now: number) {
         && freeLevel(m.user_id, p.date, p.slot, now) && !busy(m.user_id, p.date, p.slot, now, p.id))
     : [];
   if (!pool.length) return fallback(p, now);
-  db.prepare("UPDATE proposals SET status = 'open', deadline_at = ?, cooling_until = NULL WHERE id = ?").run(iso(deadline), p.id);
-  db.prepare("UPDATE proposal_members SET score = ?, reply_until = ? WHERE proposal_id = ? AND state = 'accepted'").run(KEEP_SCORE, iso(deadline), p.id);
+  const round = p.round + 1; // the deadline alone can't tell rounds apart: it may come out the same
+  db.prepare("UPDATE proposals SET status = 'open', deadline_at = ?, cooling_until = NULL, round = ? WHERE id = ?").run(iso(deadline), round, p.id);
+  db.prepare("UPDATE proposal_members SET score = ?, reply_until = ?, round = ? WHERE proposal_id = ? AND state = 'accepted'")
+    .run(KEEP_SCORE, iso(deadline), round, p.id);
   for (const m of pool) { // asked again: only an explicit "join" brings them in, and only they get the new deadline
-    db.prepare("UPDATE proposal_members SET state = 'invited', responded_at = NULL, reply_until = ? WHERE proposal_id = ? AND user_id = ?")
-      .run(iso(deadline), p.id, m.user_id);
+    db.prepare("UPDATE proposal_members SET state = 'invited', responded_at = NULL, reply_until = ?, round = ? WHERE proposal_id = ? AND user_id = ?")
+      .run(iso(deadline), round, p.id, m.user_id);
     addEvent(m.user_id, p.id, 'proposal', now);
   }
 }
@@ -355,10 +362,14 @@ function refill(p: Proposal, now: number) {
 /** No refill possible: cancel, then suggest something that fits the people left (same time). */
 function fallback(p: Proposal, now: number) {
   const left = revealed(p.id);
+  // People who joined the refill round but were never confirmed are treated like anyone cut.
+  db.prepare(`UPDATE proposal_members SET state = 'cut' WHERE proposal_id = ? AND state = 'accepted'
+    AND user_id NOT IN (${left.map(() => '?').join(',') || "''"})`).run(p.id, ...left);
   db.prepare("UPDATE proposals SET status = 'cancelled' WHERE id = ?").run(p.id);
-  if (p.wish_id) db.prepare('UPDATE wishes SET active = 1 WHERE id = ?').run(p.wish_id); // not fulfilled after all
+  restoreWish(p);
   for (const id of left) addEvent(id, p.id, 'cancelled', now);
-  closeOut(p.id, now);
+  // Everyone else hears "沒對上" at their own deadline, as if nothing happened in between.
+  closeOut(p.id, now, true);
   if (left.length < 2 || deadlineFor(now, slotStart(p.date, p.slot)) <= now) return;
   const n = left.length;
   // With 2 left, one person's wish would tell the other whose wish it is: meal only.
@@ -378,13 +389,14 @@ export function tick(now: number) {
   db.prepare('DELETE FROM very_free WHERE date < ?').run(today);
   db.prepare("UPDATE wishes SET level = 'passive' WHERE active = 1 AND level = 'active' AND created_at < ?")
     .run(iso(now - config.wishActiveDays * 24 * H));
-  // People not going hear "沒對上" once their own deadline passes (confirmed plans, or plans being refilled).
-  const due = db.prepare(`SELECT DISTINCT p.id FROM proposals p JOIN proposal_members pm ON pm.proposal_id = p.id
-    WHERE p.status IN ('open','cooling','confirmed') AND pm.reply_until <= ? AND p.date >= ?`)
-    .all(iso(now), taipeiDate(new Date(now - 24 * H))) as { id: string }[];
-  for (const { id } of due) closeOut(id, now, true);
   const live = db.prepare("SELECT id FROM proposals WHERE status IN ('open','cooling')").all() as { id: string }[];
   for (const { id } of live) advance(id, now);
+  // Then (after plans at their deadline were settled) people not going hear "沒對上" once their own deadline passes,
+  // before match() may offer them the same slot again.
+  const due = db.prepare(`SELECT DISTINCT p.id FROM proposals p JOIN proposal_members pm ON pm.proposal_id = p.id
+    WHERE pm.reply_until <= ? AND p.date >= ?`)
+    .all(iso(now), taipeiDate(new Date(now - 24 * H))) as { id: string }[];
+  for (const { id } of due) closeOut(id, now, true);
   match(now);
 }
 
@@ -398,10 +410,12 @@ const whenLabel = (date: string, slot: Slot) =>
   `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}（${WEEKDAYS[new Date(date).getUTCDay()]}）${SLOT_LABELS[slot]}`;
 
 /** Replies are taken until the person's own deadline, even after the plan formed (a late "join" is taken silently). */
+// A plan that fell through still looks open to the people not told yet (they hear at their own deadline).
 const canReply = (p: Proposal, me: Member, now: number) =>
-  (p.status === 'open' || p.status === 'cooling' || p.status === 'confirmed') && now < Date.parse(me.reply_until);
+  (p.status === 'open' || p.status === 'cooling' || p.status === 'confirmed' || (p.status === 'cancelled' && me.state !== 'accepted'))
+  && now < Date.parse(me.reply_until);
 /** Counts toward the plan: a reply in the round currently asking this person. Anything else is taken silently. */
-const inRound = (p: Proposal, me: Member) => (p.status === 'open' || p.status === 'cooling') && me.reply_until === p.deadline_at;
+const inRound = (p: Proposal, me: Member) => (p.status === 'open' || p.status === 'cooling') && me.round === p.round;
 
 /** The single exit point for proposal data. Returns null if the user is not part of it. */
 export function viewFor(userId: string, proposalId: string, now: number) {
