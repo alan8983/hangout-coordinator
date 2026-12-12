@@ -1,7 +1,7 @@
 # SCOPE 改版提案 v2：人、事、時
 
 > 2026-12-12。綜合三份獨立提案：[Opus](proposals/opus.md)（主 session）、[Fable](proposals/fable.md)、[Neon](proposals/neon.md)。三份是分開寫的，互相沒看過。
-> 狀態：**Alan 已拍板（2026-12-13），見文末「Alan 的決定」**。SCOPE.md 和程式還沒改。
+> 狀態：**Alan 已拍板（2026-12-13），已寫進 SCOPE.md v2**。程式還沒改。
 
 ## 一句話
 
