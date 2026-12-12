@@ -8,6 +8,8 @@ function num(key: string, fallback: number): number {
 export const config = {
   port: num('PORT', 3000),
   dbPath: process.env.DB_PATH ?? 'data.db',
+  // The whole database file is encrypted with this key. Lives only in the VM env file: not in the repo, the DB, or backups.
+  dbKey: process.env.DB_KEY ?? '',
   publicUrl: (process.env.PUBLIC_URL ?? 'http://localhost:3000').replace(/\/$/, ''),
   // Shown on /privacy and /terms. Kept out of the repo; set it in the VM env file.
   contactEmail: process.env.CONTACT_EMAIL ?? '',

@@ -1,12 +1,12 @@
 // Engine test with a controllable clock: flows 3-4 of SCOPE.md Alpha + privacy rules.
 // Runs in-process on a temp DB with Alpha timings.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 Object.assign(process.env, {
-  DB_PATH: join(mkdtempSync(join(tmpdir(), 'hc-engine-')), 't.db'),
+  DB_PATH: join(mkdtempSync(join(tmpdir(), 'hc-engine-')), 't.db'), DB_KEY: 'ab'.repeat(32),
   MIN_CIRCLE_SIZE: '3', LEAD_MIN_HOURS: '2', LEAD_MAX_DAYS: '7', REPLY_WINDOW_HOURS: '2',
   REPLY_BEFORE_EVENT_HOURS: '1', COOLDOWN_MINUTES: '10', WEEKLY_PUSH_CAP: '2',
 });
@@ -131,7 +131,10 @@ assert.equal(proposalsAt('2026-12-19', 'afternoon').length, 0, 'passive-only mat
 assert.equal(updates('Fay', tC + 2 * MIN).length, 0);
 free('Evan', '2026-12-13', 'dinner'); // a past day
 E.tick(tC + 2 * MIN);
-assert.equal(db.prepare("SELECT COUNT(*) n FROM availability WHERE date < '2026-12-14'").get()!.n, 0, 'past free time is deleted');
+assert.equal((db.prepare("SELECT COUNT(*) n FROM availability WHERE date < '2026-12-14'").get() as { n: number }).n, 0, 'past free time is deleted');
+for (const f of [process.env.DB_PATH!, process.env.DB_PATH + '-wal']) {
+  if (existsSync(f)) assert.ok(!readFileSync(f).includes('Evan'), `${f} is encrypted at rest`);
+}
 
 // --- Flow 5: drop out -> refill -> re-propose -> cancel ---
 circle('Hana', 'Ivan', 'Jade', 'Kai', 'Leo');

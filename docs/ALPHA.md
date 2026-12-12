@@ -48,13 +48,16 @@ export PATH=~/opt/node-v22.22.1-linux-arm64/bin:$PATH
 
 ## 看流程進度（SQL）
 
-只讀。`sqlite3` 沒裝的話用 `node -e`：
+只讀。資料庫整個檔案是加密的（金鑰是 env 裡的 `DB_KEY`），一般的 `sqlite3` 打不開，用 `node -e`：
 
 ```sh
-node --disable-warning=ExperimentalWarning -e "
-const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(process.env.DB_PATH,{readOnly:true});
+node -e "
+const D=require('better-sqlite3-multiple-ciphers');const db=new D(process.env.DB_PATH,{readonly:true});
+db.pragma(\"cipher='sqlcipher'\");db.pragma('key=\"x''+process.env.DB_KEY+''\"');
 console.table(db.prepare(process.argv[1]).all())" "<SQL>"
 ```
+
+只查數量，不要查空檔、願望、暱稱的內容。
 
 | 流程 | SQL |
 |---|---|

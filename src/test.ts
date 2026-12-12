@@ -12,7 +12,7 @@ import { taipeiDate } from './time.ts';
 
 async function startServer(port: number, env: Record<string, string>) {
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.ts'], {
-    env: { ...process.env, PORT: String(port), DB_PATH: join(mkdtempSync(join(tmpdir(), 'hc-')), 't.db'), PUBLIC_URL: `http://localhost:${port}`, ...env },
+    env: { ...process.env, PORT: String(port), DB_PATH: join(mkdtempSync(join(tmpdir(), 'hc-')), 't.db'), PUBLIC_URL: `http://localhost:${port}`, DB_KEY: 'cd'.repeat(32), ...env },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise<void>((ok) => child.stdout!.on('data', (d) => String(d).includes('listening') && ok()));

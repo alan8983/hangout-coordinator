@@ -1,9 +1,13 @@
-import { DatabaseSync } from 'node:sqlite';
+import Database from 'better-sqlite3-multiple-ciphers';
 import { config } from './config.ts';
 
 // ponytail: single-file SQLite, one process. Move to Postgres when running more than one instance.
 // ponytail: no migrations; schema changes before real data = delete the DB file.
-export const db = new DatabaseSync(config.dbPath);
+// Encrypted at rest (SQLCipher format): a leaked DB file or backup is useless without DB_KEY.
+if (!/^[0-9a-f]{64}$/.test(config.dbKey)) throw new Error('DB_KEY must be 64 hex chars (openssl rand -hex 32)');
+export const db = new Database(config.dbPath);
+db.pragma("cipher='sqlcipher'");
+db.pragma(`key="x'${config.dbKey}'"`); // raw 256-bit key; a wrong key fails on the first read below
 
 // Privacy by schema: no calendar content anywhere. availability holds only free coarse slots;
 // memberships / proposal_members are internal and never serialized whole to any client.
