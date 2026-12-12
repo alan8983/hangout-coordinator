@@ -151,7 +151,7 @@ function matchAt(circleId: string, seedId: string, date: string, slot: Slot, wis
   return null;
 }
 
-/** Seeds push proposals. Passive-only matches wait for browse_options. */
+/** Seeds push proposals. Without a seed nothing is proposed: no forced plans, and no way to probe who is free. */
 export function match(now: number) {
   const circles = db.prepare('SELECT circle_id FROM memberships GROUP BY circle_id HAVING COUNT(*) >= ?')
     .all(config.minCircleSize) as { circle_id: string }[];
@@ -295,6 +295,8 @@ function fallback(p: Proposal, now: number) {
 }
 
 export function tick(now: number) {
+  // Free time is the most private data: past days are deleted, not kept.
+  db.prepare('DELETE FROM availability WHERE date < ?').run(taipeiDate(new Date(now)));
   const live = db.prepare("SELECT id FROM proposals WHERE status IN ('open','cooling')").all() as { id: string }[];
   for (const { id } of live) advance(id, now);
   match(now);
@@ -393,46 +395,4 @@ export function plansFor(userId: string, now: number) {
     .all(userId) as { id: string; date: string; slot: Slot }[];
   return rows.filter((r) => slotStart(r.date, r.slot) > now)
     .map((r) => viewFor(userId, r.id, now)!).filter((v) => v.status === 'confirmed');
-}
-
-// --- passive matches, on request --------------------------------------------
-
-const encodeOption = (o: { c: string; w: string | null; d: string; s: Slot }) => Buffer.from(JSON.stringify(o)).toString('base64url');
-function decodeOption(id: string): { c: string; w: string | null; d: string; s: Slot } | null {
-  try {
-    const o = JSON.parse(Buffer.from(id, 'base64url').toString());
-    return typeof o.c === 'string' && typeof o.d === 'string' && o.s in SLOTS ? o : null;
-  } catch { return null; }
-}
-
-/** "最近有什麼可以約嗎？" Possible plans for this user, computed now, never pushed. */
-export function browse(userId: string, now: number) {
-  const circles = db.prepare(`
-    SELECT m.circle_id FROM memberships m WHERE m.user_id = ?
-      AND (SELECT COUNT(*) FROM memberships m2 WHERE m2.circle_id = m.circle_id) >= ?`).all(userId, config.minCircleSize) as { circle_id: string }[];
-  const out: Record<string, string>[] = [];
-  for (const s of upcomingSlots(now)) {
-    for (const { circle_id } of circles) {
-      const m = matchAt(circle_id, userId, s.date, s.slot, circleWishes(circle_id), now);
-      if (m) out.push({
-        option_id: encodeOption({ c: circle_id, w: m.act.wish_id, d: s.date, s: s.slot }),
-        activity: m.act.text,
-        when: whenLabel(s.date, s.slot),
-        ...(m.act.place ? { place: m.act.place } : {}),
-      });
-      if (out.length >= 5) return out;
-    }
-  }
-  return out;
-}
-
-/** Turns a browsed option into a real proposal with this user as the (hidden) seed. */
-export function startOption(userId: string, optionId: string, now: number): { proposal_id?: string; error?: string } {
-  const o = decodeOption(optionId);
-  if (!o || !db.prepare('SELECT 1 FROM memberships WHERE user_id = ? AND circle_id = ?').get(userId, o.c)) return { error: 'unknown option' };
-  if (!upcomingSlots(now).some((s) => s.date === o.d && s.slot === o.s)) return { error: 'this time has passed; browse again' };
-  const wishes = circleWishes(o.c).filter((w) => w.id === o.w);
-  const m = matchAt(o.c, userId, o.d, o.s, wishes, now);
-  if (!m || m.act.wish_id !== o.w) return { error: 'this option is no longer available; browse again' };
-  return { proposal_id: createProposal(o.c, m.act, o.d, o.s, userId, m.others, now) };
 }

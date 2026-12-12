@@ -55,9 +55,8 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 | `get_updates()` | **排程每小時呼叫**：新提案、成團名單、人數變動、沒對上 | 3、4、5 |
 | `respond_to_proposal(id, join\|skip)` | 回覆 | 4 |
 | `withdraw(id)` | 退出 | 5 |
-| `browse_options()` | 「最近有什麼可以約嗎？」即時算被動配對，選了就變成正式提案 | 3 |
 
-讀寫分類（送審要附）：見 `docs/SUBMISSION.md`。會通知到別人的 `start_option`、`withdraw_from_plan` 應報 Sensitive write（每次都要批准，不能設 Always allow）。
+讀寫分類（送審要附）：見 `docs/SUBMISSION.md`。會通知到別人的 `withdraw_from_plan` 應報 Sensitive write（每次都要批准，不能設 Always allow）。
 
 加入圈子不是 tool，是 onboarding 頁：`/join/:token` 顯示暱稱表單（GET 不建任何東西，避免聊天軟體的連結預覽建出帳號）→ 送出後建帳號、加入圈子、發 key → 顯示貼給 Muse 的設定文字。
 成團時 `get_updates` 回傳活動資訊，並附指示請 Muse 寫一筆**私人事件、不加來賓**；退出或取消時請 Muse 刪掉。
@@ -67,7 +66,7 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 1. 只看人數 ≥ `MIN_CIRCLE_SIZE` 的圈子。
 2. **種子願望**：願望主人有空的時段裡，找同圈子也有空的人；人數（含主人）≥ 願望下限就開提案，挑「主動等級的人最多、最早」的那個時段。一個願望同時只有一個進行中的提案。
 3. **種子空檔**（很閒但沒指定活動）：從同圈子其他人的願望裡挑一個，條件是願望主人那個時段也有空。
-4. **只有被動**：不推，`browse_options` 被問到時才算。
+4. **只有被動**：不提案，留空。2026-12-13 拿掉 `browse_options`／`start_option`：反覆查就能拼出朋友哪些時段有空（SCOPE v2 核心原則 4）。
 5. 限制：每人每週推播上限（自己是種子不算）、同一人同一時段只有一個待回覆提案（種子優先）、提前量在設定範圍內。
 6. 結案：接受人數到下限 → 進冷卻 → 冷卻結束成團；超過上限依分數取前幾名，其餘標 `cut`；期限到了沒成團 → `expired`。
 7. 退出：活動前 `REFILL_BEFORE_EVENT_HOURS` 以上 → 從同提案 `invited` 的人裡補（補進來的人收到的是一般提案）→ 補不到就從圈子願望裡找適合剩下人數的改提案 → 再不行就取消。

@@ -9,7 +9,7 @@ import { config, SLOTS } from './config.ts';
 import { db } from './db.ts';
 import type { User } from './auth.ts';
 import { daysBetween, isDate, taipeiDate } from './time.ts';
-import { browse, plansFor, respond, startOption, updatesFor, viewFor, withdraw } from './engine.ts';
+import { plansFor, respond, updatesFor, viewFor, withdraw } from './engine.ts';
 
 const ok = (data: Record<string, unknown>) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
@@ -227,29 +227,6 @@ function registerProposalTools(server: McpServer, user: User) {
     async ({ proposal_id }) => {
       const err = withdraw(user.id, proposal_id, Date.now());
       return err ? fail(err) : ok({ withdrawn: proposal_id, next: 'Delete the private calendar event for this plan.' });
-    },
-  );
-
-  server.registerTool(
-    'browse_options',
-    {
-      title: '最近有什麼可以約',
-      description: 'Read-only. Use when the user asks something like "anything I could do with friends soon?". Lists up to 5 possible plans that fit the user\'s free time. Nothing is sent to anyone until the user picks one with start_option.',
-      annotations: { readOnlyHint: true },
-    },
-    async () => ok({ options: browse(user.id, Date.now()) }),
-  );
-
-  server.registerTool(
-    'start_option',
-    {
-      title: '發起選項',
-      description: 'Write. Turns an option from browse_options into a proposal sent to people in the circle who are free. Nobody is told who started it; the user also receives the same proposal and should answer it.',
-      inputSchema: { option_id: z.string() },
-    },
-    async ({ option_id }) => {
-      const r = startOption(user.id, option_id, Date.now());
-      return r.error ? fail(r.error) : ok({ proposal: viewFor(user.id, r.proposal_id!, Date.now())! });
     },
   );
 }

@@ -48,13 +48,11 @@
 | `get_my_circles` | Read | 我的圈子，以及是否已開始配對（只有布林值，不給人數） |
 | `list_my_wishes` | Read | 我的願望 |
 | `list_my_plans` | Read | 我接下來確定要去的行程 |
-| `browse_options` | Read | 「最近有什麼可以約」，最多 5 個選項，不會通知任何人 |
 | `create_circle` | Write | 建圈子，回傳邀請連結 |
 | `set_anchors` | Write | 存 2～3 個據點（區或捷運站） |
 | `upload_availability` | Write | 上傳粗時段空檔。schema 嚴格限制只有 `{date, slot, level}`，多一個欄位就拒收 |
 | `add_wish` / `remove_wish` | Write | 登記或刪除願望 |
 | `respond_to_proposal` | Write（待定） | 回覆「要去」或「略過」。按「要去」可能讓提案成團、通知同行的人 |
-| `start_option` | Sensitive write | 把選項變成提案，**會通知圈子裡其他人** |
 | `withdraw_from_plan` | Sensitive write | 退出已成團的行程，**會通知同行的人人數變動** |
 
 `respond_to_proposal` 要不要報 Sensitive 是取捨。報了，每次回覆提案都要多按一張批准卡；不報，審查可能認為「要去」會觸發通知別人。建議報 Write，並在文件說明：回覆本身只記錄使用者自己的意願，成團通知是協調站依規則發出的。

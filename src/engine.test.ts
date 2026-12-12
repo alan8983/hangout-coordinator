@@ -121,28 +121,17 @@ wish('Dora', '唱歌', 2, 4, 'active');
 E.tick(tC + MIN);
 assert.equal(proposalsAt('2026-12-17', 'dinner').length, 1, 'Dora is already holding that slot');
 
-// --- Passive only: never pushed, shown on request, then started by the asker ---
+// --- Passive only: never proposed (no seed, no plan; nothing to probe) ---
 circle('Evan', 'Fay', 'Gus');
 free('Evan', '2026-12-19', 'afternoon');
 free('Fay', '2026-12-19', 'afternoon');
 wish('Evan', '看展', 2, 4, 'passive');
 E.tick(tC + 2 * MIN);
-assert.equal(proposalsAt('2026-12-19', 'afternoon').length, 0, 'passive-only match waits');
-const options = E.browse(u.Fay, tC + 2 * MIN);
-outputs.push(JSON.stringify(options));
-const opt = options.find((o) => o.activity === '看展')!;
-assert.ok(opt, 'browse finds it');
-const started = E.startOption(u.Fay, opt.option_id, tC + 3 * MIN);
-assert.ok(started.proposal_id);
-assert.equal(forProposal('Evan', tC + 3 * MIN, started.proposal_id!).length, 1);
-assert.deepEqual(
-  { ...forProposal('Fay', tC + 3 * MIN, started.proposal_id!)[0], update_id: 'x' },
-  { ...forProposal('Evan', tC + 3 * MIN, started.proposal_id!)[0], update_id: 'x' },
-  'whoever started it is not visible',
-);
-assert.equal(updates('Gus', tC + 3 * MIN).length, 0, 'Gus is not free then');
-assert.ok(E.startOption(u.Gus, opt.option_id, tC + 3 * MIN).error, 'cannot start an option for a slot you are not free');
-assert.ok(E.startOption(u.Alan, opt.option_id, tC + 3 * MIN).error, 'cannot use another circle\'s option');
+assert.equal(proposalsAt('2026-12-19', 'afternoon').length, 0, 'passive-only match is left empty');
+assert.equal(updates('Fay', tC + 2 * MIN).length, 0);
+free('Evan', '2026-12-13', 'dinner'); // a past day
+E.tick(tC + 2 * MIN);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM availability WHERE date < '2026-12-14'").get()!.n, 0, 'past free time is deleted');
 
 // --- Flow 5: drop out -> refill -> re-propose -> cancel ---
 circle('Hana', 'Ivan', 'Jade', 'Kai', 'Leo');
