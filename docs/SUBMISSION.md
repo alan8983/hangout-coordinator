@@ -50,7 +50,11 @@
 | `list_my_plans` | Read | 我接下來確定要去的行程 |
 | `create_circle` | Write | 建圈子，回傳邀請連結 |
 | `set_anchors` | Write | 存 2～3 個據點（區或捷運站） |
-| `upload_availability` | Write | 上傳粗時段空檔。schema 嚴格限制只有 `{date, slot, level}`，多一個欄位就拒收 |
+| `set_weekly_pattern` | Write | 存每週固定可以約的時段 |
+| `report_calendar` | Write | 上傳行事曆上「有事」的粗時段和檢查到哪一天。schema 嚴格限制只有 `{date, slot}`，多一個欄位就拒收 |
+| `set_very_free` | Write | 標記特別想找人的時段 |
+| `set_interests` | Write | 存各類活動的喜好和自訂標籤 |
+| `get_my_settings` | Read | 自己的週模板、很閒、興趣、據點 |
 | `add_wish` / `remove_wish` | Write | 登記或刪除願望 |
 | `respond_to_proposal` | Write（待定） | 回覆「要去」或「略過」。按「要去」可能讓提案成團、通知同行的人 |
 | `withdraw_from_plan` | Sensitive write | 退出已成團的行程，**會通知同行的人人數變動** |
@@ -59,7 +63,7 @@
 
 ## Rate limit 與錯誤處理
 
-- 預期用量：每位使用者每小時 1 次排程（initialize＋`get_updates`，偶爾加 `upload_availability`），加上對話中的零星呼叫。
+- 預期用量：每位使用者每小時 1 次排程（initialize＋`get_updates`，每天 1～2 次 `report_calendar`），加上對話中的零星呼叫。
 - **還沒做 rate limit。** 送審前要補：每把 key 每分鐘 60 次，超過回 HTTP 429。請求內容上限 1MB，超過回 413。
 - key 錯誤或缺少：HTTP 401 `{"error":"unauthorized"}`。
 - 參數錯誤或業務錯誤（例如提案已截止）：MCP 標準回應 `isError: true`，`content` 是給 AI 看的英文說明，例如 `this proposal is closed`、`unknown circle_id; use get_my_circles`。

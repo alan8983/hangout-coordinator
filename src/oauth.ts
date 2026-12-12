@@ -3,6 +3,7 @@
 // /oauth/authorize, then trades the code (PKCE S256) for an access token. The token is the user's API key,
 // so /mcp auth is unchanged.
 // Alpha: the authorize page asks only for a nickname, no account login. Official launch: real login here.
+// A cookie (random token, only its hash stored) lets the same browser reuse its account when authorizing again.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { config } from './config.ts';
@@ -17,6 +18,23 @@ CREATE TABLE IF NOT EXISTS oauth_codes (code TEXT PRIMARY KEY, client_id TEXT NO
 `);
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const COOKIE = 'hc_browser';
+
+function browserUser(req: IncomingMessage): { id: string; display_name: string } | undefined {
+  const token = (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
+  if (!token) return;
+  return db.prepare('SELECT id, display_name FROM users WHERE browser_hash = ?').get(sha(token)) as { id: string; display_name: string } | undefined;
+}
+
+/** Remembers this browser's account. Scoped to our OAuth path so other apps on the host never see it. */
+function rememberBrowser(res: ServerResponse, userId: string) {
+  const token = randomBytes(24).toString('base64url');
+  db.prepare('UPDATE users SET browser_hash = ? WHERE id = ?').run(sha(token), userId);
+  const base = new URL(config.publicUrl);
+  const secure = base.protocol === 'https:' ? '; Secure' : '';
+  res.setHeader('set-cookie', `${COOKIE}=${token}; Path=${base.pathname.replace(/[/]$/, '')}/oauth; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`);
+}
 export const resourceMetadataUrl = () => `${config.publicUrl}/.well-known/oauth-protected-resource`;
 
 function json(res: ServerResponse, status: number, body: unknown) {
@@ -98,20 +116,27 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
       return true;
     }
 
+    const known = p.get('new') ? undefined : browserUser(req);
     const name = shortText(p.get('name') ?? '');
-    if (req.method !== 'POST' || !name) {
-      const hidden = [...p].filter(([k]) => k !== 'name').map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+    if (req.method !== 'POST' || (!name && !(known && p.get('reuse')))) {
+      const hidden = [...p].filter(([k]) => k !== 'name' && k !== 'reuse').map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+      const again = new URLSearchParams([...p].filter(([k]) => k !== 'name' && k !== 'reuse'));
+      again.set('new', '1');
+      const who = known
+        ? `<p>你之前在這個瀏覽器用「${esc(known.display_name)}」連接過，這次沿用同一個身分。</p><input type="hidden" name="reuse" value="1">`
+        : `<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" autocomplete="nickname"
+ style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"></p>`;
       page(res, 200, '連接聚會協調站', `<h1>連接聚會協調站</h1>
-<p>你的 Muse 想連接聚會協調站，替你配對跟朋友的聚會時間。協調站只會收到你的粗時段空檔，不會看到行事曆內容。</p>
-<form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}
-<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" autocomplete="nickname"
- style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"></p>
+<p>你的 AI 助理想連接聚會協調站，替你配對跟朋友的聚會時間。協調站只會收到你哪些時段有事，不會看到行事曆內容。</p>
+<form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}${who}
 <p><button class="btn">同意並連接</button></p></form>
+${known ? `<p><a href="${esc(config.publicUrl)}/oauth/authorize?${esc(again.toString())}">不是我，用新的暱稱</a></p>` : ''}
 <p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
       return true;
     }
-    // ponytail: no login, so every authorization is a new account. A real login (Meta) replaces this before launch.
-    const user = createUser(name);
+    // ponytail: no login; a new browser is a new account. A real login replaces this before Open Beta.
+    const user = known && p.get('reuse') ? known : createUser(name!);
+    rememberBrowser(res, user.id);
     const code = randomBytes(24).toString('base64url');
     db.prepare('INSERT INTO oauth_codes (code, client_id, user_id, redirect_uri, challenge, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(code, clientId, user.id, redirectUri, challenge, Date.now() + 10 * 60e3);

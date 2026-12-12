@@ -21,10 +21,18 @@ export const config = {
   cooldownMinutes: num('COOLDOWN_MINUTES', 60),
   refillBeforeEventHours: num('REFILL_BEFORE_EVENT_HOURS', 24),
   weeklyPushCap: num('WEEKLY_PUSH_CAP', 2),
-  minCircleSize: num('MIN_CIRCLE_SIZE', 3),
+  weeklySeedCap: num('WEEKLY_SEED_CAP', 3), // proposals one person can trigger as seed per 7 days
+  minCircleSize: num('MIN_CIRCLE_SIZE', 3), // people with a weekly template set
+  matchDelayMaxMinutes: num('MATCH_DELAY_MAX_MINUTES', 360), // random delay after the circle is ready, so the creator can't time who joined
+  offlineHours: num('OFFLINE_HOURS', 3), // an Agent that hasn't pulled updates this long is left out of matching
+  wishActiveDays: num('WISH_ACTIVE_DAYS', 14), // active wishes turn passive after this
   tickSeconds: num('TICK_SECONDS', 60),
   updatesLookbackHours: num('UPDATES_LOOKBACK_HOURS', 48),
 };
+
+// Activity categories (SCOPE 興趣). "其他" is never filtered on.
+export const CATEGORIES = ['吃飯', '咖啡甜點', '喝一杯', '電影', 'KTV', '運動', '戶外', '展覽演出', '桌遊密室', '其他'] as const;
+export type Category = (typeof CATEGORIES)[number];
 
 // Seven daily slots, start hour in Asia/Taipei.
 export const SLOTS = {

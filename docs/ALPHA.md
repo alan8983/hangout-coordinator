@@ -62,7 +62,7 @@ console.table(db.prepare(process.argv[1]).all())" "<SQL>"
 | 流程 | SQL |
 |---|---|
 | 1 加入 | `SELECT COUNT(*) users FROM users` |
-| 2 空檔、願望 | `SELECT (SELECT COUNT(DISTINCT user_id) FROM availability) uploaded, (SELECT COUNT(*) FROM wishes) wishes` |
+| 2 空檔、願望 | `SELECT (SELECT COUNT(DISTINCT user_id) FROM templates) templated, (SELECT COUNT(*) FROM users WHERE checked_through IS NOT NULL) calendar, (SELECT COUNT(*) FROM wishes) wishes` |
 | 3～5 提案狀態 | `SELECT status, COUNT(*) n FROM proposals GROUP BY status` |
 | 3 排程有沒有在拉 | 看 log 裡的 `/mcp` 請求時間（目前沒記 access log，要的話在 Caddy 開） |
 | 5 退出 | `SELECT COUNT(*) FROM proposal_members WHERE state = 'withdrawn'` |

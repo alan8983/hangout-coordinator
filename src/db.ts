@@ -9,7 +9,9 @@ export const db = new Database(config.dbPath);
 db.pragma("cipher='sqlcipher'");
 db.pragma(`key="x'${config.dbKey}'"`); // raw 256-bit key; a wrong key fails on the first read below
 
-// Privacy by schema: no calendar content anywhere. availability holds only free coarse slots;
+// Privacy by schema: no calendar content anywhere. Free time is computed, never stored as such:
+// weekly template (open cells) minus busy marks, only up to users.checked_through.
+// busy / very_free hold coarse {date, slot} only and past days are deleted.
 // memberships / proposal_members are internal and never serialized whole to any client.
 db.exec(`
 PRAGMA journal_mode = WAL;
@@ -21,12 +23,17 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT NOT NULL,
   email TEXT,
   api_key_hash TEXT UNIQUE,
+  checked_through TEXT,
+  last_polled_at TEXT,
+  interests_set INTEGER NOT NULL DEFAULT 0,
+  browser_hash TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS circles (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   invite_token TEXT NOT NULL UNIQUE,
+  matching_at TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS memberships (
@@ -40,12 +47,35 @@ CREATE TABLE IF NOT EXISTS anchors (
   label TEXT NOT NULL,
   PRIMARY KEY (user_id, kind)
 );
-CREATE TABLE IF NOT EXISTS availability (
+DROP TABLE IF EXISTS availability;
+CREATE TABLE IF NOT EXISTS templates (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  slot TEXT NOT NULL,
+  PRIMARY KEY (user_id, weekday, slot)
+);
+CREATE TABLE IF NOT EXISTS busy (
   user_id TEXT NOT NULL REFERENCES users(id),
   date TEXT NOT NULL,
   slot TEXT NOT NULL,
-  level TEXT NOT NULL CHECK (level IN ('active','passive')),
   PRIMARY KEY (user_id, date, slot)
+);
+CREATE TABLE IF NOT EXISTS very_free (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  date TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  PRIMARY KEY (user_id, date, slot)
+);
+CREATE TABLE IF NOT EXISTS interests (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  category TEXT NOT NULL,
+  level TEXT NOT NULL CHECK (level IN ('like','no')),
+  PRIMARY KEY (user_id, category)
+);
+CREATE TABLE IF NOT EXISTS tags (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  tag TEXT NOT NULL,
+  PRIMARY KEY (user_id, tag)
 );
 CREATE TABLE IF NOT EXISTS wishes (
   id TEXT PRIMARY KEY,
@@ -53,6 +83,8 @@ CREATE TABLE IF NOT EXISTS wishes (
   circle_id TEXT REFERENCES circles(id),
   text TEXT NOT NULL,
   place TEXT,
+  category TEXT NOT NULL DEFAULT '其他',
+  tags TEXT NOT NULL DEFAULT '[]',
   min_people INTEGER NOT NULL,
   max_people INTEGER NOT NULL,
   level TEXT NOT NULL CHECK (level IN ('active','passive')),
@@ -96,3 +128,13 @@ CREATE INDEX IF NOT EXISTS events_user_time ON events (user_id, created_at);
 CREATE INDEX IF NOT EXISTS pm_user ON proposal_members (user_id);
 CREATE INDEX IF NOT EXISTS proposals_status ON proposals (status);
 `);
+
+// ponytail: add-column-if-missing instead of migrations; enough for the one Alpha DB.
+for (const [table, col, def] of [
+  ['users', 'checked_through', 'TEXT'], ['users', 'last_polled_at', 'TEXT'], ['users', 'interests_set', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'browser_hash', 'TEXT'],
+  ['circles', 'matching_at', 'TEXT'],
+  ['wishes', 'category', "TEXT NOT NULL DEFAULT '其他'"], ['wishes', 'tags', "TEXT NOT NULL DEFAULT '[]'"],
+]) {
+  const cols = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+}

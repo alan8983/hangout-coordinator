@@ -16,7 +16,7 @@
 
 ## 隱私規則落在哪裡（設計階段就做）
 
-1. **行事曆**：`upload_availability` 的 schema 只收 `{date, slot, level}`，zod `strict()` 拒絕多餘欄位。資料庫只存「有空的粗時段」；沒上傳的時段一律當成沒空，所以連「哪裡有排事」都不存。
+1. **行事曆**：`report_calendar` 只收 `{date, slot}` 的「有事」標記和「檢查到哪一天」，zod `strict()` 拒絕多餘欄位。有沒有空由協調站用週模板減掉有事的時段算出來，不存、也不回傳給任何人。過去日期的有事和很閒標記每分鐘刪除。
 2. **名單**：沒有任何 tool 回傳圈子成員或人數。`get_my_circles` 只回圈子名稱和「已開始配對／還在等人加入」。
 3. **提案輸出只有一個出口**：所有提案都經過 `viewFor(userId, proposal)` 轉成給該使用者看的樣子。這個函式只輸出：活動、時段、地點、自己的回覆狀態；成團後才加上「確定要去的人的顯示名稱」。`is_seed`、別人的回覆狀態、人數、配對分數永遠不輸出。
 4. **略過＝沒回覆**：資料上兩者同一個狀態（`invited`），只另外記「這個人不想再看到這個提案」，配對和補人邏輯都不看它。
@@ -31,7 +31,10 @@ users(id, google_sub, display_name, email, api_key_hash, created_at)
 circles(id, name, invite_token, created_at)
 memberships(circle_id, user_id)                       -- 永不對外輸出
 anchors(user_id, kind[home|work|other], label)        -- 據點，Alpha 先存文字
-availability(user_id, date, slot, level[active|passive])   -- 只存有空的格子
+templates(user_id, weekday, slot)                     -- 週模板：每週固定可以約的格子
+busy(user_id, date, slot)                             -- 行事曆上有事的格子，過去的刪除
+very_free(user_id, date, slot)                        -- 主人說特別想找人的格子（種子），過去的刪除
+interests(user_id, category, level[like|no]), tags(user_id, tag)
 wishes(id, user_id, circle_id NULL=全部圈子, text, place NULL, min, max, level, active)
 proposals(id, circle_id, wish_id, date, slot, place, min, max,
           status[open|cooling|confirmed|expired|cancelled],
@@ -50,7 +53,7 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 | `create_circle(name)` | 回傳邀請連結 | 1 |
 | `get_my_circles()` | 名稱＋是否已開始配對 | 1 |
 | `set_anchors(...)` | 2～3 個據點 | 1 |
-| `upload_availability(slots[])` | 覆寫某段日期的粗時段 | 2 |
+| `set_weekly_pattern` / `report_calendar` / `set_very_free` / `set_interests` / `get_my_settings` | 週模板、行事曆有事標記、很閒、興趣 | 2 |
 | `add_wish` / `list_my_wishes` / `remove_wish` | 願望 | 2 |
 | `get_updates()` | **排程每小時呼叫**：新提案、成團名單、人數變動、沒對上 | 3、4、5 |
 | `respond_to_proposal(id, join\|skip)` | 回覆 | 4 |

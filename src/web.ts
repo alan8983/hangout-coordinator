@@ -1,5 +1,6 @@
-// Onboarding: the only web page. Invite link -> nickname -> API key -> text to paste into Muse.
-// Alpha has no login: the per-person key is the identity (Muse sends nothing else). Official connector = OAuth later.
+// Onboarding. The invite page shows one sentence to paste into any Agent; the Agent connects over OAuth
+// (oauth.ts asks for the nickname) and calls join_circle, which returns the setup steps.
+// ponytail: the nickname -> API key form (POST) stays for Agents without OAuth and for the tests; drop it once unused.
 // Privacy: pages show the circle name only. Never members, counts, or who sent the invite.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from './config.ts';
@@ -34,22 +35,31 @@ const circleByToken = (token: string) =>
   db.prepare('SELECT id, name FROM circles WHERE invite_token = ?').get(token) as Circle | undefined;
 
 export function setupText(key: string): string {
-  return `請幫我接上「聚會協調站」，照順序做：
+  return `請幫我接上「聚會協調站」：
 
 1. 新增自訂 connector
    - 名稱：聚會協調站
    - 網址：${config.publicUrl}/mcp
    - API key：${key}
 
-2. 建立一個每小時執行一次的排程任務，名稱「聚會協調站：檢查新消息」，內容是：
-   a. 呼叫聚會協調站的 get_updates。回傳的每一筆都有 id。有你之前沒通知過我的 id，就推播給我，照它的 message 寫；如果是提案，問我「要去」還是「略過」。成團了就在我的行事曆寫一筆私人事件，不要加來賓；訊息說要刪掉事件的，就把那筆刪掉。沒有新的就不要通知我。
-   b. 如果距離上次上傳空檔已經超過 6 小時，讀我從今天起未來 ${config.leadMaxDays} 天的行事曆，換算成時段後呼叫 upload_availability。只傳有空的時段，不要傳任何事件的標題、地點或參與者。
+2. 接好後呼叫 get_my_circles，照它回傳的 next_steps 一步一步問我。`;
+}
 
-3. 問我 2～3 個據點：家、公司，還有一個常去的地方（選填）。寫到區或捷運站就好，呼叫 set_anchors 存起來。
+/** The one sentence a friend pastes into their own Agent. */
+const inviteSentence = (inviteUrl: string) =>
+  `請幫我接上「聚會協調站」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`;
 
-4. 之後我說想做什麼（例如「想看沙丘 3」），就用 add_wish 幫我登記，人數上下限你先推斷，再跟我確認。我說某個時段很閒，就把那個時段改成 active 重新上傳。
-
-5. 我說某個行程去不了（例如「週五去不了」），用 list_my_plans 找出是哪一個，跟我確認後呼叫 withdraw_from_plan，再刪掉行事曆上那筆事件。不用幫我跟朋友解釋。`;
+function invitePage(res: ServerResponse, circle: Circle, inviteUrl: string) {
+  const mcp = esc(`${config.publicUrl}/mcp`);
+  page(res, 200, '聚會協調站', `<h1>加入「${esc(circle.name)}」</h1>
+<p>把這句話貼給你的 AI 助理：</p>
+<textarea id="t" readonly style="height:120px">${esc(inviteSentence(inviteUrl))}</textarea>
+<p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>
+<details name="agent" open><summary>Muse</summary><p>直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。</p></details>
+<details name="agent"><summary>Claude</summary><p>先到「設定 → Connectors」新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。</p></details>
+<details name="agent"><summary>ChatGPT</summary><p>先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${mcp}，再把這句話貼到對話裡。</p></details>
+<p>不想去的提案按略過就好，沒有人會知道。</p>
+<p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
 }
 
 // GET only shows a form: chat apps fetch links for previews, and that must not create anyone.
@@ -78,7 +88,7 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
 
   if (req.method === 'GET') {
     if (path === '/') joinForm(res, '聚會協調站', `${config.publicUrl}/`);
-    else if (circle) joinForm(res, `加入「${esc(circle.name)}」`, `${config.publicUrl}/join/${join![1]}`);
+    else if (circle) invitePage(res, circle, `${config.publicUrl}/join/${join![1]}`);
     else if (path === '/privacy') page(res, 200, '隱私權政策', PRIVACY);
     else if (path === '/terms') page(res, 200, '服務條款', TERMS);
     else return false;
@@ -92,7 +102,7 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
     const user = createUser(name);
     if (circle) db.prepare('INSERT INTO memberships (circle_id, user_id) VALUES (?, ?)').run(circle.id, user.id);
     page(res, 200, '聚會協調站', `<h1>${circle ? `已加入「${esc(circle.name)}」` : '帳號已建立'}</h1>
-<p>把下面整段複製，貼給你的 Muse。這段文字只會出現這一次，不要分享給別人。</p>
+<p>把下面整段複製，貼給你的 AI 助理。這段文字只會出現這一次，不要分享給別人。</p>
 <textarea id="t" readonly>${esc(setupText(issueKey(user.id)))}</textarea>
 <p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>`);
     return true;
@@ -106,13 +116,14 @@ const contact = config.contactEmail
   : '邀請你加入的朋友（Alpha 期間由營運者直接處理）';
 
 const PRIVACY = `<h1>隱私權政策</h1>
-<p>最後更新：2026-12-11。聚會協調站目前是 Alpha 測試版，只開放受邀的朋友圈使用。</p>
+<p>最後更新：2026-12-13。聚會協調站目前是 Alpha 測試版，只開放受邀的朋友圈使用。</p>
 <h2>我們收集什麼</h2>
 <ul>
 <li><b>暱稱</b>：你加入時填的稱呼。只會在成團後，讓一起去的人看到。我們不需要你的真名、Email 或電話。</li>
-<li><b>空檔</b>：你的 AI 助理換算後的粗時段（例如「12/20 晚餐有空」）。<b>不收行事曆內容</b>：事件標題、地點、參與者都不會離開你的助理，系統也沒有欄位可以存。</li>
+<li><b>時間</b>：你每週固定可以約的時段（週模板）、你的 AI 助理讀行事曆後告訴我們「哪些時段有事」，以及你說特別想找人的時段。<b>不收行事曆內容</b>：事件標題、地點、參與者都不會離開你的助理，系統也沒有欄位可以存。你哪些時段有空，任何其他人都看不到。</li>
+<li><b>興趣</b>：你對各類活動的喜好和自訂標籤，只用來配對，不給別人看。</li>
 <li><b>據點</b>：你提供的 2～3 個區域或捷運站，用來挑見面地點。不需要詳細地址。</li>
-<li><b>願望</b>：你想做的事和人數範圍。</li>
+<li><b>願望</b>：你想做的事的短標題、類別和人數範圍。</li>
 <li><b>提案紀錄</b>：你收到哪些提案、要去或略過。</li>
 <li><b>API key</b>：只存雜湊值，我們看不到原文。</li>
 </ul>
@@ -124,12 +135,12 @@ const PRIVACY = `<h1>隱私權政策</h1>
 <li>我們不讀你的聊天群組，也不把資料賣給或分享給廣告商或其他第三方。</li>
 </ul>
 <h2>資料存在哪裡、存多久</h2>
-<p>資料存在營運者管理的伺服器上。空檔只保留未來幾天，過期的不再使用。Alpha 結束後，或你要求時，我們會刪除你的全部資料。</p>
+<p>資料存在營運者管理的伺服器上，整個資料庫加密。過去日期的時間資料會刪除。Alpha 結束後，或你要求時，我們會刪除你的全部資料。</p>
 <h2>你的權利</h2>
 <p>你可以隨時要求查看、更正或刪除你的資料，或停用你的 API key。聯絡：${contact}。</p>`;
 
 const TERMS = `<h1>服務條款</h1>
-<p>最後更新：2026-12-11。</p>
+<p>最後更新：2026-12-13。</p>
 <ul>
 <li>聚會協調站是 Alpha 測試版，免費提供，可能隨時變更、中斷或結束，不保證提案一定成功。</li>
 <li>你透過自己的 AI 助理（例如 Meta Muse）使用本服務。助理代表你做的回覆，視為你的回覆。</li>

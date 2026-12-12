@@ -5,7 +5,7 @@
 // their own status only. is_seed, other people's replies, counts and scores never leave.
 // Member names appear only after confirmation, and only to the people going.
 import { randomUUID } from 'node:crypto';
-import { config, SLOTS, SLOT_LABELS, type Slot } from './config.ts';
+import { config, SLOTS, SLOT_LABELS, type Category, type Slot } from './config.ts';
 import { db } from './db.ts';
 import { taipeiDate } from './time.ts';
 
@@ -23,8 +23,13 @@ type Proposal = {
   status: 'open' | 'cooling' | 'confirmed' | 'expired' | 'cancelled'; deadline_at: string; cooling_until: string | null;
 };
 type Member = { user_id: string; is_seed: number; state: string; hidden: number; score: number; responded_at: string | null };
-type Wish = { id: string; user_id: string; text: string; place: string | null; min_people: number; max_people: number; level: string };
-type Activity = { wish_id: string | null; text: string; place: string | null; min: number; max: number };
+type Wish = {
+  id: string; user_id: string; text: string; place: string | null; category: Category; tags: string;
+  min_people: number; max_people: number; level: string;
+};
+type Activity = {
+  wish_id: string | null; owner: string | null; text: string; place: string | null; category: Category; tags: string[]; min: number; max: number;
+};
 type Candidate = { user_id: string; score: number };
 
 export const slotStart = (date: string, slot: Slot) => Date.parse(`${date}T00:00:00+08:00`) + SLOTS[slot] * H;
@@ -34,7 +39,13 @@ const deadlineFor = (now: number, start: number) =>
 const getProposal = (id: string) => db.prepare('SELECT * FROM proposals WHERE id = ?').get(id) as Proposal | undefined;
 const membersOf = (pid: string) =>
   db.prepare('SELECT * FROM proposal_members WHERE proposal_id = ? ORDER BY score DESC, responded_at').all(pid) as Member[];
-const fromWish = (w: Wish): Activity => ({ wish_id: w.id, text: w.text, place: w.place, min: w.min_people, max: w.max_people });
+const fromWish = (w: Wish): Activity => ({
+  wish_id: w.id, owner: w.user_id, text: w.text, place: w.place, category: w.category, tags: JSON.parse(w.tags), min: w.min_people, max: w.max_people,
+});
+/** The no-wish fallback: only at breakfast, lunch and dinner. */
+const mealAt = (slot: Slot): Activity | null => MEALS[slot]
+  ? { wish_id: null, owner: null, text: MEALS[slot]!, place: null, category: '吃飯', tags: [], min: 2, max: 6 }
+  : null;
 
 function addEvent(userId: string, proposalId: string, kind: string, now: number) {
   db.prepare('INSERT INTO events (id, user_id, proposal_id, kind, created_at) VALUES (?, ?, ?, ?, ?)')
@@ -60,18 +71,70 @@ function closeOut(pid: string, now: number) {
 
 // --- eligibility ------------------------------------------------------------
 
-/** One pending proposal per person per slot. A skipped one doesn't count. */
-function busy(userId: string, date: string, slot: Slot): boolean {
+/**
+ * The slot is held by a proposal the person hasn't heard the end of (incl. "going" but not yet told the outcome,
+ * which lasts until the original deadline), or by a plan they're going to. Skipped ones don't count.
+ */
+function busy(userId: string, date: string, slot: Slot, now: number, exceptPid = ''): boolean {
   return !!db.prepare(`
     SELECT 1 FROM proposal_members pm JOIN proposals p ON p.id = pm.proposal_id
-    WHERE pm.user_id = ? AND p.date = ? AND p.slot = ? AND pm.hidden = 0 AND (
-      (p.status IN ('open','cooling') AND pm.state IN ('invited','accepted'))
-      OR (p.status = 'confirmed' AND pm.state = 'accepted'))`).get(userId, date, slot);
+    WHERE pm.user_id = ? AND p.date = ? AND p.slot = ? AND p.id != ? AND pm.hidden = 0 AND pm.state != 'withdrawn' AND (
+      p.status IN ('open','cooling') OR (p.status = 'confirmed' AND (pm.state = 'accepted' OR p.deadline_at > ?)))`)
+    .get(userId, date, slot, exceptPid, iso(now));
 }
 
-function freeLevel(userId: string, date: string, slot: Slot): string | undefined {
-  return (db.prepare('SELECT level FROM availability WHERE user_id = ? AND date = ? AND slot = ?').get(userId, date, slot) as
-    { level: string } | undefined)?.level;
+const weekday = (date: string) => new Date(date).getUTCDay();
+const has = (sql: string, ...args: unknown[]) => !!db.prepare(sql).get(...args);
+
+/**
+ * Free time is computed, never uploaded: very free > template open, minus busy marks.
+ * Only up to the date the Agent last checked the calendar, and only while the Agent is still pulling updates.
+ */
+function freeLevel(userId: string, date: string, slot: Slot, now: number): 'active' | 'passive' | undefined {
+  const u = db.prepare('SELECT checked_through, last_polled_at FROM users WHERE id = ?').get(userId) as
+    { checked_through: string | null; last_polled_at: string | null } | undefined;
+  if (!u?.checked_through || date > u.checked_through) return;
+  if (!u.last_polled_at || Date.parse(u.last_polled_at) < now - config.offlineHours * H) return;
+  if (has('SELECT 1 FROM busy WHERE user_id = ? AND date = ? AND slot = ?', userId, date, slot)) return;
+  if (has('SELECT 1 FROM very_free WHERE user_id = ? AND date = ? AND slot = ?', userId, date, slot)) return 'active';
+  if (has('SELECT 1 FROM templates WHERE user_id = ? AND weekday = ? AND slot = ?', userId, weekday(date), slot)) return 'passive';
+}
+
+const interestOf = (userId: string, category: Category) =>
+  (db.prepare('SELECT level FROM interests WHERE user_id = ? AND category = ?').get(userId, category) as { level: string } | undefined)?.level;
+
+/** Category filter: "別找我" excludes, except for "其他" and the wish's owner. */
+const fits = (userId: string, act: Activity) =>
+  act.category === '其他' || act.owner === userId || interestOf(userId, act.category) !== 'no';
+
+/** Filter candidates for one activity and add the bonus: +1 for a liked category, +1 for a shared custom tag. */
+function forActivity(cands: Candidate[], act: Activity): Candidate[] {
+  return cands.filter((c) => fits(c.user_id, act)).map((c) => {
+    const tagHit = act.tags.length > 0 &&
+      has(`SELECT 1 FROM tags WHERE user_id = ? AND tag IN (${act.tags.map(() => '?').join(',')})`, c.user_id, ...act.tags);
+    return { ...c, score: c.score + (interestOf(c.user_id, act.category) === 'like' ? 1 : 0) + (tagHit ? 1 : 0) };
+  });
+}
+
+/** Proposals this person triggered as seed in the last 7 days. */
+const seedsThisWeek = (userId: string, now: number) =>
+  (db.prepare('SELECT COUNT(*) AS n FROM proposal_members WHERE user_id = ? AND is_seed = 1 AND pushed_at > ?')
+    .get(userId, iso(now - 7 * 24 * H)) as { n: number }).n;
+
+/**
+ * Matching starts once MIN_CIRCLE_SIZE members have a weekly template, after a random delay picked the first
+ * time that happens (so the creator can't tell from timing who the third person was).
+ */
+export function circleReady(circleId: string, now: number): boolean {
+  const c = db.prepare('SELECT matching_at FROM circles WHERE id = ?').get(circleId) as { matching_at: string | null } | undefined;
+  if (!c) return false;
+  if (c.matching_at) return Date.parse(c.matching_at) <= now;
+  const n = (db.prepare(`SELECT COUNT(DISTINCT t.user_id) AS n FROM templates t
+    JOIN memberships m ON m.user_id = t.user_id AND m.circle_id = ?`).get(circleId) as { n: number }).n;
+  if (n < config.minCircleSize) return false;
+  const at = now + Math.random() * config.matchDelayMaxMinutes * 60e3;
+  db.prepare('UPDATE circles SET matching_at = ? WHERE id = ?').run(iso(at), circleId);
+  return at <= now;
 }
 
 /** Non-seed pushes in the last 7 days (rolling). Being the seed never counts. */
@@ -82,13 +145,12 @@ function pushesThisWeek(userId: string, now: number): number {
 
 /** Circle members (other than `exclude`) who are free at the slot, not busy, and under the push cap. */
 function candidates(circleId: string, date: string, slot: Slot, exclude: string, now: number): Candidate[] {
-  const rows = db.prepare(`
-    SELECT m.user_id, a.level FROM memberships m
-    JOIN availability a ON a.user_id = m.user_id AND a.date = ? AND a.slot = ?
-    WHERE m.circle_id = ? AND m.user_id != ?`).all(date, slot, circleId, exclude) as { user_id: string; level: string }[];
-  return rows
-    .filter((r) => !busy(r.user_id, date, slot) && pushesThisWeek(r.user_id, now) < config.weeklyPushCap)
-    .map((r) => ({ user_id: r.user_id, score: r.level === 'active' ? 2 : 1 }));
+  const ids = db.prepare('SELECT user_id FROM memberships WHERE circle_id = ? AND user_id != ?').all(circleId, exclude) as { user_id: string }[];
+  return ids.flatMap(({ user_id }) => {
+    const level = freeLevel(user_id, date, slot, now);
+    if (!level || busy(user_id, date, slot, now) || pushesThisWeek(user_id, now) >= config.weeklyPushCap) return [];
+    return [{ user_id, score: level === 'active' ? 2 : 1 }];
+  });
 }
 
 /** Slots inside the lead window whose reply deadline is still in the future. */
@@ -136,27 +198,29 @@ function createProposal(circleId: string, act: Activity, date: string, slot: Slo
 
 /** Best match for a seed at a given slot: an activity plus the people to invite. */
 function matchAt(circleId: string, seedId: string, date: string, slot: Slot, wishes: Wish[], now: number) {
-  if (!freeLevel(seedId, date, slot) || busy(seedId, date, slot)) return null;
-  const others = candidates(circleId, date, slot, seedId, now);
+  if (!freeLevel(seedId, date, slot, now) || busy(seedId, date, slot, now)) return null;
+  const base = candidates(circleId, date, slot, seedId, now);
   for (const w of wishes) {
     const act = fromWish(w);
+    if (!fits(seedId, act)) continue;
+    const others = forActivity(base, act);
     if (w.user_id !== seedId && !others.some((o) => o.user_id === w.user_id)) continue; // wish owner must be free too
     if (others.length + 1 >= w.min_people && !alreadyProposed(circleId, act, date, slot)) return { act, others };
   }
-  const meal = MEALS[slot];
-  if (meal && others.length >= 1) {
-    const act = { wish_id: null, text: meal, place: null, min: 2, max: 6 };
-    if (!alreadyProposed(circleId, act, date, slot)) return { act, others };
+  const meal = mealAt(slot);
+  if (meal && fits(seedId, meal)) {
+    const others = forActivity(base, meal);
+    if (others.length >= 1 && !alreadyProposed(circleId, meal, date, slot)) return { act: meal, others };
   }
   return null;
 }
 
 /** Seeds push proposals. Without a seed nothing is proposed: no forced plans, and no way to probe who is free. */
 export function match(now: number) {
-  const circles = db.prepare('SELECT circle_id FROM memberships GROUP BY circle_id HAVING COUNT(*) >= ?')
-    .all(config.minCircleSize) as { circle_id: string }[];
+  const circles = (db.prepare('SELECT id FROM circles').all() as { id: string }[]).filter((c) => circleReady(c.id, now));
   const slots = upcomingSlots(now);
-  for (const { circle_id } of circles) {
+  const underSeedCap = (userId: string) => seedsThisWeek(userId, now) < config.weeklySeedCap;
+  for (const { id: circle_id } of circles) {
     // Seed wishes: pick the slot with the most eager people, earliest on ties. No meal fallback here.
     for (const w of circleWishes(circle_id).filter((w) => w.level === 'active')) {
       let best: { date: string; slot: Slot; others: Candidate[]; score: number } | null = null;
@@ -166,16 +230,16 @@ export function match(now: number) {
         const score = m.others.reduce((t, o) => t + o.score, 0);
         if (!best || score > best.score) best = { ...s, others: m.others, score };
       }
-      if (best) createProposal(circle_id, fromWish(w), best.date, best.slot, w.user_id, best.others, now);
+      if (best && underSeedCap(w.user_id)) createProposal(circle_id, fromWish(w), best.date, best.slot, w.user_id, best.others, now);
     }
-    // Seed slots ("very free"): fill with any wish in the circle, else a meal.
+    // Seed slots ("very free"): fill with any wish in the circle, else a meal at meal times.
     const seedSlots = db.prepare(`
-      SELECT a.user_id, a.date, a.slot FROM availability a JOIN memberships m ON m.user_id = a.user_id AND m.circle_id = ?
-      WHERE a.level = 'active'`).all(circle_id) as { user_id: string; date: string; slot: Slot }[];
+      SELECT v.user_id, v.date, v.slot FROM very_free v JOIN memberships m ON m.user_id = v.user_id AND m.circle_id = ?`)
+      .all(circle_id) as { user_id: string; date: string; slot: Slot }[];
     for (const s of slots) {
       for (const a of seedSlots.filter((x) => x.date === s.date && x.slot === s.slot)) {
         const m = matchAt(circle_id, a.user_id, s.date, s.slot, circleWishes(circle_id), now);
-        if (m) createProposal(circle_id, m.act, s.date, s.slot, a.user_id, m.others, now);
+        if (m && underSeedCap(a.user_id)) createProposal(circle_id, m.act, s.date, s.slot, a.user_id, m.others, now);
       }
     }
   }
@@ -231,11 +295,9 @@ export function advance(id: string, now: number) {
       if (p.wish_id) db.prepare('UPDATE wishes SET active = 0 WHERE id = ?').run(p.wish_id);
       for (const m of membersOf(id)) {
         if (goingIds.has(m.user_id)) addEvent(m.user_id, id, 'confirmed', now);
-        else if (m.state === 'accepted') {
-          db.prepare("UPDATE proposal_members SET state = 'cut' WHERE proposal_id = ? AND user_id = ?").run(id, m.user_id);
-          addEvent(m.user_id, id, 'no_match', now); // over max, or never replied: same message
-        } else if (lastEvent(m.user_id, id) === 'proposal') addEvent(m.user_id, id, 'no_match', now);
+        else if (m.state === 'accepted') db.prepare("UPDATE proposal_members SET state = 'cut' WHERE proposal_id = ? AND user_id = ?").run(id, m.user_id);
       }
+      // Everyone not going hears "沒對上" only at the original deadline (tick), so timing can't tell them it formed without them.
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }
   }
@@ -265,13 +327,14 @@ function refill(p: Proposal, now: number) {
   const start = slotStart(p.date, p.slot);
   const deadline = deadlineFor(now, start);
   const pool = start - now >= config.refillBeforeEventHours * H && deadline > now
-    ? membersOf(p.id).filter((m) => (m.state === 'invited' || m.state === 'cut') && freeLevel(m.user_id, p.date, p.slot) && !busy(m.user_id, p.date, p.slot))
+    ? membersOf(p.id).filter((m) => (m.state === 'invited' || m.state === 'cut') && !m.hidden // never re-ask someone who skipped
+        && freeLevel(m.user_id, p.date, p.slot, now) && !busy(m.user_id, p.date, p.slot, now, p.id))
     : [];
   if (!pool.length) return fallback(p, now);
   db.prepare("UPDATE proposals SET status = 'open', deadline_at = ?, cooling_until = NULL WHERE id = ?").run(iso(deadline), p.id);
   db.prepare("UPDATE proposal_members SET score = ? WHERE proposal_id = ? AND state = 'accepted'").run(KEEP_SCORE, p.id);
-  for (const m of pool) {
-    db.prepare("UPDATE proposal_members SET state = 'invited', hidden = 0, responded_at = NULL WHERE proposal_id = ? AND user_id = ?").run(p.id, m.user_id);
+  for (const m of pool) { // asked again: only an explicit "join" brings them in
+    db.prepare("UPDATE proposal_members SET state = 'invited', responded_at = NULL WHERE proposal_id = ? AND user_id = ?").run(p.id, m.user_id);
     addEvent(m.user_id, p.id, 'proposal', now);
   }
 }
@@ -285,10 +348,11 @@ function fallback(p: Proposal, now: number) {
   closeOut(p.id, now);
   if (left.length < 2 || deadlineFor(now, slotStart(p.date, p.slot)) <= now) return;
   const n = left.length;
-  const fit = circleWishes(p.circle_id)
-    .find((w) => w.id !== p.wish_id && left.includes(w.user_id) && w.min_people <= n && n <= w.max_people);
-  const meal = MEALS[p.slot];
-  const act = fit ? fromWish(fit) : meal && meal !== p.activity ? { wish_id: null, text: meal, place: null, min: 2, max: 6 } : null;
+  // With 2 left, one person's wish would tell the other whose wish it is: meal only.
+  const fit = n < 3 ? undefined : circleWishes(p.circle_id).find((w) => w.id !== p.wish_id && left.includes(w.user_id)
+    && w.min_people <= n && n <= w.max_people && left.every((id) => fits(id, fromWish(w))));
+  const meal = mealAt(p.slot);
+  const act = fit ? fromWish(fit) : meal && meal.text !== p.activity && left.every((id) => fits(id, meal)) ? meal : null;
   if (!act) return;
   const seed = fit?.user_id ?? left[0];
   createProposal(p.circle_id, act, p.date, p.slot, seed, left.filter((id) => id !== seed).map((user_id) => ({ user_id, score: 1 })), now);
@@ -296,7 +360,15 @@ function fallback(p: Proposal, now: number) {
 
 export function tick(now: number) {
   // Free time is the most private data: past days are deleted, not kept.
-  db.prepare('DELETE FROM availability WHERE date < ?').run(taipeiDate(new Date(now)));
+  const today = taipeiDate(new Date(now));
+  db.prepare('DELETE FROM busy WHERE date < ?').run(today);
+  db.prepare('DELETE FROM very_free WHERE date < ?').run(today);
+  db.prepare("UPDATE wishes SET level = 'passive' WHERE active = 1 AND level = 'active' AND created_at < ?")
+    .run(iso(now - config.wishActiveDays * 24 * H));
+  // Confirmed plans: people not going hear "沒對上" once the original deadline passes.
+  const due = db.prepare("SELECT id FROM proposals WHERE status = 'confirmed' AND deadline_at <= ? AND date >= ?")
+    .all(iso(now), taipeiDate(new Date(now - 24 * H))) as { id: string }[];
+  for (const { id } of due) closeOut(id, now);
   const live = db.prepare("SELECT id FROM proposals WHERE status IN ('open','cooling')").all() as { id: string }[];
   for (const { id } of live) advance(id, now);
   match(now);
@@ -311,8 +383,9 @@ const fmtTime = (ms: number) => {
 const whenLabel = (date: string, slot: Slot) =>
   `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}（${WEEKDAYS[new Date(date).getUTCDay()]}）${SLOT_LABELS[slot]}`;
 const replyBy = (p: Proposal) => Math.max(Date.parse(p.deadline_at), p.cooling_until ? Date.parse(p.cooling_until) : 0);
+/** Replies are taken until the original deadline, even after the plan formed (a late "join" is taken silently). */
 const canReply = (p: Proposal, now: number) =>
-  (p.status === 'open' && now < Date.parse(p.deadline_at)) || (p.status === 'cooling' && now < Date.parse(p.cooling_until!));
+  (p.status === 'open' || p.status === 'cooling' || p.status === 'confirmed') && now < replyBy(p);
 
 /** The single exit point for proposal data. Returns null if the user is not part of it. */
 export function viewFor(userId: string, proposalId: string, now: number) {
@@ -323,7 +396,7 @@ export function viewFor(userId: string, proposalId: string, now: number) {
   const shown = revealed(p.id);
   let status: 'awaiting_reply' | 'going' | 'skipped' | 'confirmed' | 'closed';
   if (shown.includes(userId)) status = 'confirmed';
-  else if (canReply(p, now) && me.state !== 'withdrawn') status = me.state === 'accepted' ? 'going' : me.hidden ? 'skipped' : 'awaiting_reply';
+  else if (canReply(p, now) && me.state !== 'withdrawn') status = me.state === 'accepted' || me.state === 'cut' ? 'going' : me.hidden ? 'skipped' : 'awaiting_reply';
   else status = 'closed';
 
   const view: Record<string, unknown> = {
@@ -376,10 +449,12 @@ export function respond(userId: string, proposalId: string, answer: 'join' | 'sk
   if (revealed(p.id).includes(userId)) return 'you are already going; to drop out use withdraw_from_plan';
   if ((me as { state: string }).state === 'withdrawn' || !canReply(p, now)) return 'this proposal is closed';
   if (answer === 'join') {
-    db.prepare("UPDATE proposal_members SET state = 'accepted', hidden = 0, responded_at = ? WHERE proposal_id = ? AND user_id = ?")
-      .run(iso(now), p.id, userId);
+    // After the plan formed, a join is taken silently and answered with "沒對上" at the deadline, like anyone not picked.
+    const state = p.status === 'confirmed' ? 'cut' : 'accepted';
+    db.prepare("UPDATE proposal_members SET state = ?, hidden = 0, responded_at = ? WHERE proposal_id = ? AND user_id = ?")
+      .run(state, iso(now), p.id, userId);
   } else {
-    // Skip == no reply in the data. Only `hidden` is recorded so it leaves the user's own list.
+    // Skip is treated like no reply everywhere. `hidden` is kept only so a refill of this proposal won't ask again.
     db.prepare("UPDATE proposal_members SET state = 'invited', hidden = 1, responded_at = NULL WHERE proposal_id = ? AND user_id = ?")
       .run(p.id, userId);
   }

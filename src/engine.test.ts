@@ -8,7 +8,7 @@ import { join } from 'node:path';
 Object.assign(process.env, {
   DB_PATH: join(mkdtempSync(join(tmpdir(), 'hc-engine-')), 't.db'), DB_KEY: 'ab'.repeat(32),
   MIN_CIRCLE_SIZE: '3', LEAD_MIN_HOURS: '2', LEAD_MAX_DAYS: '7', REPLY_WINDOW_HOURS: '2',
-  REPLY_BEFORE_EVENT_HOURS: '1', COOLDOWN_MINUTES: '10', WEEKLY_PUSH_CAP: '2',
+  REPLY_BEFORE_EVENT_HOURS: '1', COOLDOWN_MINUTES: '10', WEEKLY_PUSH_CAP: '2', MATCH_DELAY_MAX_MINUTES: '0',
 });
 const { db } = await import('./db.ts');
 const { createUser } = await import('./auth.ts');
@@ -16,7 +16,7 @@ const E = await import('./engine.ts');
 
 const MIN = 60e3;
 const T0 = Date.parse('2026-12-14T10:00:00+08:00'); // Monday 10:00 Taipei
-const NAMES = ['Alan', 'Bella', 'Chris', 'Dora', 'Evan', 'Fay', 'Gus', 'Hana', 'Ivan', 'Jade', 'Kai', 'Leo'];
+const NAMES = ['Alan', 'Bella', 'Chris', 'Dora', 'Evan', 'Fay', 'Gus', 'Hana', 'Ivan', 'Jade', 'Kai', 'Leo', 'Mia', 'Nina', 'Owen', 'Pia'];
 const u = Object.fromEntries(NAMES.map((n) => [n, createUser(n).id]));
 const outputs: string[] = []; // everything shown to users, for the privacy sweep
 
@@ -26,12 +26,39 @@ function circle(...members: string[]) {
   for (const m of members) db.prepare('INSERT INTO memberships (circle_id, user_id) VALUES (?, ?)').run(id, u[m]);
   return id;
 }
-const free = (who: string, date: string, slot: string, level = 'passive') =>
-  db.prepare('INSERT INTO availability (user_id, date, slot, level) VALUES (?, ?, ?, ?)').run(u[who], date, slot, level);
+// free(who, date, slot) makes exactly that day free: the weekday+slot goes into the weekly template and every other
+// day with the same weekday+slot is marked busy, as if the Agent had read the calendar through 12/28.
+const freed = new Map<string, Set<string>>();
+function sync(who: string) {
+  const id = u[who], keys = freed.get(who) ?? new Set<string>();
+  const cells = [...keys].map((k) => k.split('|'));
+  db.prepare('DELETE FROM templates WHERE user_id = ?').run(id);
+  db.prepare('DELETE FROM busy WHERE user_id = ?').run(id);
+  for (const [date, slot] of cells) db.prepare('INSERT OR IGNORE INTO templates (user_id, weekday, slot) VALUES (?, ?, ?)').run(id, new Date(date).getUTCDay(), slot);
+  for (let d = Date.parse('2026-12-13'); d <= Date.parse('2026-12-28'); d += 86400e3) {
+    const date = new Date(d).toISOString().slice(0, 10);
+    for (const [fd, slot] of cells) {
+      if (new Date(fd).getUTCDay() === new Date(date).getUTCDay() && !keys.has(`${date}|${slot}`)) {
+        db.prepare('INSERT OR IGNORE INTO busy (user_id, date, slot) VALUES (?, ?, ?)').run(id, date, slot);
+      }
+    }
+  }
+  db.prepare("UPDATE users SET checked_through = '2026-12-28', last_polled_at = '2099-01-01T00:00:00.000Z' WHERE id = ?").run(id);
+}
+function free(who: string, date: string, slot: string, level = 'passive') {
+  freed.set(who, (freed.get(who) ?? new Set()).add(`${date}|${slot}`));
+  if (level === 'active') db.prepare('INSERT OR IGNORE INTO very_free (user_id, date, slot) VALUES (?, ?, ?)').run(u[who], date, slot);
+  sync(who);
+}
+/** The calendar now has something there. */
+function unfree(who: string, date: string, slot: string) {
+  freed.get(who)?.delete(`${date}|${slot}`);
+  sync(who);
+}
 function wish(who: string, text: string, min: number, max: number, level: string, place: string | null = null) {
   const id = crypto.randomUUID();
   db.prepare(`INSERT INTO wishes (id, user_id, text, place, min_people, max_people, level, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, u[who], text, place, min, max, level, new Date().toISOString());
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, u[who], text, place, min, max, level, new Date(T0).toISOString());
   return id;
 }
 function updates(who: string, now: number) {
@@ -80,10 +107,9 @@ assert.equal(proposalsAt('2026-12-15', 'dinner')[0].status, 'confirmed');
 const bConfirmed = forProposal('Bella', T0 + 14 * MIN, p1.id).find((x) => x.kind === 'confirmed')!;
 assert.deepEqual(bConfirmed.proposal.going_with, ['Alan', 'Chris'], 'names revealed after confirmation, to people going');
 assert.match(bConfirmed.message, /成團了！.*Alan、Chris.*私人事件，不要加來賓/);
-const dAll = forProposal('Dora', T0 + 14 * MIN, p1.id);
-assert.equal(dAll.at(-1)!.kind, 'no_match', 'over max: last to accept is cut');
-assert.equal(dAll.at(-1)!.message, '「看沙丘 3」這次時間沒對上。');
-assert.ok(!JSON.stringify(dAll).match(/Alan|Bella|Chris/), 'the person cut never learns who went');
+const dEarly = forProposal('Dora', T0 + 14 * MIN, p1.id);
+assert.equal(dEarly.at(-1)!.kind, 'proposal', 'over max: the person cut hears nothing yet...');
+assert.equal(dEarly.at(-1)!.proposal.status, 'going', '...and still looks like everyone else waiting, until the original deadline');
 assert.equal((db.prepare('SELECT active FROM wishes WHERE id = ?').get(dune) as { active: number }).active, 0, 'fulfilled wish retires');
 assert.ok(E.respond(u.Bella, p1.id, 'skip', T0 + 15 * MIN), 'closed proposals reject replies');
 
@@ -104,11 +130,15 @@ assert.equal(proposalsAt('2026-12-16', 'night')[0].status, 'expired');
 for (const n of ['Alan', 'Bella', 'Chris']) {
   assert.equal(forProposal(n, tE + 121 * MIN, p2.id).at(-1)!.message, '「吃拉麵」這次時間沒對上。');
 }
+const dAll = forProposal('Dora', tE + 121 * MIN, p1.id); // p1's original deadline (12:00) has passed
+assert.equal(dAll.at(-1)!.kind, 'no_match', 'over max: told at the original deadline');
+assert.equal(dAll.at(-1)!.message, '「看沙丘 3」這次時間沒對上。');
+assert.ok(!JSON.stringify(dAll).match(/Alan|Bella|Chris/), 'the person cut never learns who went');
 
 // --- Weekly push cap: Chris was pushed twice as non-seed -> skipped now; the seed is exempt ---
 const tC = tE + 130 * MIN;
 for (const p of ['Alan', 'Chris', 'Dora']) free(p, '2026-12-17', 'dinner');
-db.prepare("DELETE FROM availability WHERE user_id = ? AND date = '2026-12-16'").run(u.Alan); // Alan re-uploaded: busy now
+unfree('Alan', '2026-12-16', 'night'); // Alan's calendar has something there now
 wish('Alan', '吃火鍋', 2, 4, 'active');
 E.tick(tC);
 const [p3] = proposalsAt('2026-12-17', 'dinner');
@@ -125,13 +155,17 @@ assert.equal(proposalsAt('2026-12-17', 'dinner').length, 1, 'Dora is already hol
 circle('Evan', 'Fay', 'Gus');
 free('Evan', '2026-12-19', 'afternoon');
 free('Fay', '2026-12-19', 'afternoon');
+free('Gus', '2026-12-19', 'morning');
 wish('Evan', '看展', 2, 4, 'passive');
 E.tick(tC + 2 * MIN);
 assert.equal(proposalsAt('2026-12-19', 'afternoon').length, 0, 'passive-only match is left empty');
 assert.equal(updates('Fay', tC + 2 * MIN).length, 0);
-free('Evan', '2026-12-13', 'dinner'); // a past day
+db.prepare("INSERT OR IGNORE INTO busy (user_id, date, slot) VALUES (?, '2026-12-13', 'dinner')").run(u.Evan); // past days
+db.prepare("INSERT OR IGNORE INTO very_free (user_id, date, slot) VALUES (?, '2026-12-13', 'dinner')").run(u.Evan);
 E.tick(tC + 2 * MIN);
-assert.equal((db.prepare("SELECT COUNT(*) n FROM availability WHERE date < '2026-12-14'").get() as { n: number }).n, 0, 'past free time is deleted');
+for (const t of ['busy', 'very_free']) {
+  assert.equal((db.prepare(`SELECT COUNT(*) n FROM ${t} WHERE date < '2026-12-14'`).get() as { n: number }).n, 0, `past ${t} marks are deleted`);
+}
 for (const f of [process.env.DB_PATH!, process.env.DB_PATH + '-wal']) {
   if (existsSync(f)) assert.ok(!readFileSync(f).includes('Evan'), `${f} is encrypted at rest`);
 }
@@ -147,12 +181,16 @@ const confirm = (pid: string, people: string[], t: number) => {
 };
 
 // A. Refill from people on the same proposal who didn't make it in.
-for (const p of ['Hana', 'Ivan', 'Jade', 'Kai']) free(p, '2026-12-20', 'dinner');
+for (const p of ['Hana', 'Ivan', 'Jade', 'Kai', 'Leo']) free(p, '2026-12-20', 'dinner');
 wish('Hana', '打保齡球', 3, 3, 'active');
 E.tick(tS);
 const [pA] = proposalsAt('2026-12-20', 'dinner');
-confirm(pA.id, ['Ivan', 'Jade', 'Hana'], tS + MIN); // Kai never replies
-assert.equal(last('Kai', tS + 12 * MIN, pA.id).kind, 'no_match');
+assert.equal(E.respond(u.Leo, pA.id, 'skip', tS + MIN), null);
+confirm(pA.id, ['Ivan', 'Jade', 'Hana'], tS + MIN); // Kai doesn't reply in time
+assert.equal(last('Kai', tS + 12 * MIN, pA.id).proposal.status, 'awaiting_reply', 'no early "沒對上" for people not going');
+assert.equal(E.respond(u.Kai, pA.id, 'join', tS + 13 * MIN), null, 'a late join is taken silently...');
+assert.equal(last('Kai', tS + 13 * MIN, pA.id).proposal.status, 'going');
+assert.deepEqual(last('Hana', tS + 13 * MIN, pA.id).proposal.going_with, ['Ivan', 'Jade'], '...and does not join the plan');
 assert.ok(E.withdraw(u.Kai, pA.id, tS + 13 * MIN), 'only people going can drop out');
 assert.ok(E.respond(u.Hana, pA.id, 'skip', tS + 13 * MIN), 'confirmed people drop out via withdraw, not skip');
 
@@ -163,7 +201,8 @@ assert.equal(last('Hana', tA, pA.id).message, '「打保齡球」人數有變動
 assert.ok(forProposal('Jade', tA, pA.id).every((x) => jadeSeen.has(x.update_id)), 'nothing new for the person who left');
 const kaiNew = last('Kai', tA, pA.id);
 assert.equal(kaiNew.kind, 'proposal', 'refill looks like an ordinary proposal');
-assert.equal(kaiNew.proposal.status, 'awaiting_reply');
+assert.equal(kaiNew.proposal.status, 'awaiting_reply', 'asked again: only an explicit join brings them in');
+assert.equal(forProposal('Leo', tA, pA.id).length, 1, 'someone who skipped is not asked again');
 assert.deepEqual(Object.keys(kaiNew.proposal).sort(), ['activity', 'date', 'proposal_id', 'reply_by', 'slot', 'status', 'when']);
 assert.equal(E.plansFor(u.Hana, tA).length, 1, 'still on the plan while refilling');
 join_('Kai', pA.id, tA + MIN);
@@ -185,7 +224,7 @@ assert.equal(E.withdraw(u.Jade, pB.id, tB + 20 * MIN), null);
 assert.equal(last('Hana', tB + 20 * MIN, pB.id).message, '「密室逃脫」這次行程有變，下次再約。請刪掉行事曆上這筆私人事件。');
 const pB2 = proposalsAt('2026-12-21', 'dinner').find((p) => p.status === 'open')!;
 assert.ok(pB2, 're-proposed');
-for (const n of ['Hana', 'Ivan']) assert.match(last(n, tB + 20 * MIN, pB2.id).message, /吃燒肉/);
+for (const n of ['Hana', 'Ivan']) assert.match(last(n, tB + 20 * MIN, pB2.id).message, /一起吃晚餐/, '2 left: a meal, never one of their wishes');
 assert.equal(forProposal('Jade', tB + 20 * MIN, pB2.id).length, 0);
 
 // C. Too close to the event and too few left -> cancel.
@@ -194,8 +233,57 @@ const tLate = Date.parse('2026-12-21T17:30:00+08:00');
 assert.equal(E.withdraw(u.Ivan, pB2.id, tLate), null);
 const hanaC = forProposal('Hana', tLate, pB2.id);
 assert.deepEqual(hanaC.map((x) => x.kind), ['cancelled'], 'superseded confirmation/change notes are hidden (the proposal itself is past the lookback)');
-assert.equal(hanaC.at(-1)!.message, '「吃燒肉」這次行程有變，下次再約。請刪掉行事曆上這筆私人事件。');
+assert.equal(hanaC.at(-1)!.message, '「一起吃晚餐」這次行程有變，下次再約。請刪掉行事曆上這筆私人事件。');
 assert.equal(proposalsAt('2026-12-21', 'dinner').filter((p) => p.status === 'open').length, 0, 'one person left: nothing to re-propose');
+
+// --- Matching waits for 3 weekly templates; very free + meal; category filter; offline Agents ---
+const tN = Date.parse('2026-12-22T10:00:00+08:00'); // Tuesday
+const cM = circle('Mia', 'Nina', 'Owen', 'Pia');
+free('Mia', '2026-12-23', 'dinner', 'active');
+free('Nina', '2026-12-23', 'dinner');
+E.tick(tN);
+assert.equal(E.circleReady(cM, tN), false, 'only 2 people have a weekly template');
+assert.equal(proposalsAt('2026-12-23', 'dinner').length, 0);
+free('Owen', '2026-12-23', 'dinner');
+free('Pia', '2026-12-23', 'dinner');
+db.prepare('UPDATE users SET last_polled_at = ? WHERE id = ?').run(new Date(tN - 4 * 60 * MIN).toISOString(), u.Pia);
+db.prepare("INSERT INTO interests (user_id, category, level) VALUES (?, '吃飯', 'no')").run(u.Owen);
+E.tick(tN + MIN);
+const [pM] = proposalsAt('2026-12-23', 'dinner');
+assert.ok(pM, 'very free at dinner with no wish around: a meal');
+assert.match(last('Nina', tN + MIN, pM.id).message, /一起吃晚餐/);
+assert.equal(forProposal('Owen', tN + MIN, pM.id).length, 0, '"別找我" category is filtered out');
+assert.equal(forProposal('Pia', tN + MIN, pM.id).length, 0, 'an Agent that stopped pulling is left out');
+
+free('Mia', '2026-12-23', 'afternoon', 'active');
+free('Nina', '2026-12-23', 'afternoon');
+E.tick(tN + 2 * MIN);
+assert.equal(proposalsAt('2026-12-23', 'afternoon').length, 0, 'no wish and not a meal time: left empty');
+
+free('Mia', '2026-12-26', 'lunch', 'active');
+free('Nina', '2026-12-26', 'lunch');
+db.prepare("UPDATE users SET checked_through = '2026-12-24' WHERE id = ?").run(u.Nina);
+E.tick(tN + 3 * MIN);
+assert.equal(proposalsAt('2026-12-26', 'lunch').length, 0, 'days after the checked-through date are never matched');
+
+// Seed cap: Mia has triggered 1; add 2 more, then a new very-free slot does nothing.
+for (let i = 0; i < 2; i++) {
+  const id = crypto.randomUUID();
+  db.prepare(`INSERT INTO proposals (id, circle_id, activity, date, slot, min_people, max_people, status, deadline_at)
+    VALUES (?, ?, 'x', '2026-12-22', 'late_night', 2, 2, 'expired', ?)`).run(id, cM, new Date(tN).toISOString());
+  db.prepare("INSERT INTO proposal_members (proposal_id, user_id, is_seed, state, pushed_at) VALUES (?, ?, 1, 'invited', ?)")
+    .run(id, u.Mia, new Date(tN).toISOString());
+}
+free('Mia', '2026-12-24', 'lunch', 'active');
+free('Nina', '2026-12-24', 'lunch');
+E.tick(tN + 4 * MIN);
+assert.equal(proposalsAt('2026-12-24', 'lunch').length, 0, `at most ${3} seed proposals per person per week`);
+
+// Active wishes turn passive after WISH_ACTIVE_DAYS.
+const hike = wish('Owen', '爬山', 2, 4, 'active');
+db.prepare('UPDATE wishes SET created_at = ? WHERE id = ?').run(new Date(tN - 15 * 24 * 60 * MIN).toISOString(), hike);
+E.tick(tN + 5 * MIN);
+assert.equal((db.prepare('SELECT level FROM wishes WHERE id = ?').get(hike) as { level: string }).level, 'passive');
 
 // --- Privacy sweep over everything any user was shown ---
 const all = outputs.join('\n');

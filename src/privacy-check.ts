@@ -3,7 +3,7 @@
 // Replays what every user would get from get_updates / list_my_plans right now and checks:
 //  - no seed, score, skip, member or count data leaves;
 //  - nobody else's name appears in anything that is not a confirmed plan they are going to;
-//  - the availability table still holds only coarse slots (no calendar content can be stored).
+//  - time tables still hold only coarse slots (no calendar content can be stored), and nothing in the past.
 import { db } from './db.ts';
 import { plansFor, updatesFor } from './engine.ts';
 
@@ -13,8 +13,15 @@ const users = db.prepare('SELECT id, display_name FROM users').all() as { id: st
 const problems: string[] = [];
 let checked = 0;
 
-const cols = (db.prepare('PRAGMA table_info(availability)').all() as { name: string }[]).map((c) => c.name).join(',');
-if (cols !== 'user_id,date,slot,level') problems.push(`availability has unexpected columns: ${cols}`);
+const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name).join(',');
+for (const [t, want] of [['busy', 'user_id,date,slot'], ['very_free', 'user_id,date,slot'], ['templates', 'user_id,weekday,slot']]) {
+  if (cols(t) !== want) problems.push(`${t} has unexpected columns: ${cols(t)}`);
+}
+const today = new Date(now + 8 * 3600e3).toISOString().slice(0, 10);
+for (const t of ['busy', 'very_free']) {
+  const old = (db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE date < ?`).get(today) as { n: number }).n;
+  if (old) problems.push(`${t} still holds ${old} past rows`);
+}
 
 for (const u of users) {
   const others = users.filter((o) => o.id !== u.id && o.display_name.length >= 2).map((o) => o.display_name);
