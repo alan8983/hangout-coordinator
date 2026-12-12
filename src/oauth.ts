@@ -6,9 +6,10 @@
 // A cookie (random token, only its hash stored) lets the same browser reuse its account when authorizing again.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
+import { isIP } from 'node:net';
 import { config } from './config.ts';
 import { db } from './db.ts';
-import { createUser, issueKey, shortText } from './auth.ts';
+import { createUser, issueToken, shortText } from './auth.ts';
 import { page } from './web.ts';
 
 db.exec(`
@@ -50,14 +51,35 @@ async function body(req: IncomingMessage): Promise<string> {
 const formOrJson = (raw: string, type = '') =>
   type.includes('json') ? new URLSearchParams(Object.entries(JSON.parse(raw || '{}')).map(([k, v]) => [k, String(v)])) : new URLSearchParams(raw);
 
+const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
+/** A redirect URI we will send codes to: https, or http only back to the user's own machine (native apps). */
+const goodRedirect = (u: unknown) => {
+  try {
+    const x = new URL(String(u));
+    return x.protocol === 'https:' || (x.protocol === 'http:' && LOOPBACK.includes(x.hostname));
+  } catch { return false; }
+};
+
 /** Registered redirect URIs for a client: dynamic registration, or a Client ID Metadata Document (client_id is a URL). */
 async function redirectUris(clientId: string): Promise<string[] | null> {
   const row = db.prepare('SELECT redirect_uris FROM oauth_clients WHERE client_id = ?').get(clientId) as { redirect_uris: string } | undefined;
   if (row) return JSON.parse(row.redirect_uris);
-  if (!clientId.startsWith('https://')) return null;
+  let host: string;
+  try { const u = new URL(clientId); if (u.protocol !== 'https:') return null; host = u.hostname; } catch { return null; }
+  // Never fetch our own machine or a private address by IP. ponytail: a public name resolving to a private IP (DNS
+  // rebinding) still gets through; pin the resolved address with a custom lookup if that ever matters.
+  if (LOOPBACK.includes(host) || host.endsWith('.localhost') || isIP(host.replace(/^\[|\]$/g, ''))) return null;
   try {
-    const doc = (await (await fetch(clientId, { signal: AbortSignal.timeout(5000) })).json()) as { redirect_uris?: string[] };
-    return Array.isArray(doc.redirect_uris) ? doc.redirect_uris : null;
+    const res = await fetch(clientId, { redirect: 'error', signal: AbortSignal.timeout(5000) });
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const c of res.body ?? []) {
+      size += c.length;
+      if (size > 20_000) return null;
+      chunks.push(Buffer.from(c));
+    }
+    const doc = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { redirect_uris?: unknown };
+    return Array.isArray(doc.redirect_uris) && doc.redirect_uris.every(goodRedirect) ? doc.redirect_uris as string[] : null;
   } catch { return null; }
 }
 
@@ -88,7 +110,7 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
   if (path === '/oauth/register' && req.method === 'POST') {
     const meta = JSON.parse((await body(req)) || '{}') as { redirect_uris?: unknown; client_name?: string };
     const uris = Array.isArray(meta.redirect_uris) ? meta.redirect_uris.filter((u): u is string => typeof u === 'string') : [];
-    if (!uris.length) { json(res, 400, { error: 'invalid_redirect_uri' }); return true; }
+    if (!uris.length || uris.length > 10 || !uris.every(goodRedirect)) { json(res, 400, { error: 'invalid_redirect_uri' }); return true; }
     const clientId = 'hcc_' + randomBytes(16).toString('base64url');
     db.prepare('INSERT INTO oauth_clients (client_id, redirect_uris, name) VALUES (?, ?, ?)').run(clientId, JSON.stringify(uris), meta.client_name ?? null);
     // Public client with PKCE: no secret.
@@ -98,6 +120,12 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
   }
 
   if (path === '/oauth/authorize') {
+    // A form posted from another site (CSRF) never creates an account or a code.
+    const origin = req.headers.origin;
+    if (req.method === 'POST' && origin && origin !== new URL(config.publicUrl).origin) {
+      page(res, 403, '授權失敗', '<h1>這個連接請求無效</h1>');
+      return true;
+    }
     const p = req.method === 'POST' ? new URLSearchParams(await body(req)) : url.searchParams;
     const clientId = p.get('client_id') ?? '';
     const redirectUri = p.get('redirect_uri') ?? '';
@@ -126,9 +154,10 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
         ? `<p>你之前在這個瀏覽器用「${esc(known.display_name)}」連接過，這次沿用同一個身分。</p><input type="hidden" name="reuse" value="1">`
         : `<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" autocomplete="nickname"
  style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"></p>`;
+      const bad = req.method === 'POST' && !known ? '<p><strong>暱稱要 1～20 個字、一行、不能有網址。</strong></p>' : '';
       page(res, 200, '連接聚會協調站', `<h1>連接聚會協調站</h1>
 <p>你的 AI 助理想連接聚會協調站，替你配對跟朋友的聚會時間。協調站只會收到你哪些時段有事，不會看到行事曆內容。</p>
-<form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}${who}
+<form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}${bad}${who}
 <p><button class="btn">同意並連接</button></p></form>
 ${known ? `<p><a href="${esc(config.publicUrl)}/oauth/authorize?${esc(again.toString())}">不是我，用新的暱稱</a></p>` : ''}
 <p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
@@ -155,8 +184,8 @@ ${known ? `<p><a href="${esc(config.publicUrl)}/oauth/authorize?${esc(again.toSt
       && (!p.get('redirect_uri') || row.redirect_uri === p.get('redirect_uri'))
       && createHash('sha256').update(verifier).digest('base64url') === row.challenge;
     if (!ok) { json(res, 400, { error: 'invalid_grant' }); return true; }
-    // No expiry, no refresh token: same lifetime as an API key. Revoke = rekey.
-    json(res, 200, { access_token: issueKey(row.user_id), token_type: 'Bearer' });
+    // No expiry, no refresh token: same lifetime as an API key. Revoke = rekey (drops every token of the account).
+    json(res, 200, { access_token: issueToken(row.user_id), token_type: 'Bearer' });
     return true;
   }
 

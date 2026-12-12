@@ -191,6 +191,36 @@ try {
   assert.equal(((await d2.callTool({ name: 'get_my_circles', arguments: {} })).structuredContent as any).circles[0].name, '週末吃飯團', 'same account as before');
   await d2.close();
   assert.ok(!(await (await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams(authParams)}`)).text()).includes('Dana'), 'no cookie, no name shown');
+  const first = new Client({ name: 'oauth-test', version: '0' });
+  await first.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${tok.access_token}` } } }));
+  assert.ok(!(await first.callTool({ name: 'get_my_circles', arguments: {} })).isError, 'connecting a second Agent does not cut off the first');
+  await first.close();
+
+  // Authorize page: cross-site posts, bad nicknames, redirect URIs and client metadata URLs.
+  const post = (body: Record<string, string>, headers: Record<string, string> = {}) =>
+    fetch(asMeta.authorization_endpoint, { method: 'POST', redirect: 'manual', headers, body: new URLSearchParams({ ...authParams, ...body }) });
+  assert.equal((await post({ name: 'Eve' }, { origin: 'https://evil.example' })).status, 403, 'a form posted from another site is refused');
+  const badName = await post({ name: 'see evil.com' });
+  assert.equal(badName.status, 200);
+  assert.match(await badName.text(), /暱稱要 1～20 個字/);
+  const register = async (uris: string[]) => (await fetch(asMeta.registration_endpoint, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: uris }) })).status;
+  assert.equal(await register(['http://evil.example/cb']), 400, 'plain http only back to the user\'s own machine');
+  assert.equal(await register(['javascript:alert(1)']), 400);
+  assert.equal(await register(['http://127.0.0.1:8123/cb']), 201);
+  for (const id of ['https://127.0.0.1/client.json', 'https://localhost/client.json', 'https://[::1]/client.json']) {
+    const r = await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams({ ...authParams, client_id: id })}`);
+    assert.equal(r.status, 400, `client metadata is never fetched from ${id}`);
+  }
+
+  assert.equal((await callA('join_circle', { invite: `${created.data.invite_url}?utm_source=line` })).data.joined, '週末吃飯團', 'invite link with extra parameters');
+
+  // At most 60 calls a minute per account (121 calls: at least 61 land in one minute).
+  const r = await login('Rita');
+  const statuses = await Promise.all(Array.from({ length: 121 }, () =>
+    fetch(`${BASE}/mcp?key=${r.key}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((x) => x.status)));
+  assert.ok(statuses.includes(429), 'rate limited');
+  assert.ok(!statuses.includes(401));
 
   // --- Privacy sweep over everything any tool returned ---
   const all = seen.join('\n');

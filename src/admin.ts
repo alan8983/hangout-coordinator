@@ -1,6 +1,6 @@
 // Operator commands (run on the VM):
 //   npm run add-user -- "Name"   new user with no circle (e.g. the reviewer test account)
-//   npm run rekey -- "Name"      lost key: issue a new one, the old one stops working
+//   npm run rekey -- "Name"      lost key: issue a new one; the old key and every connected Agent's token stop working
 import { createUser, issueKey } from './auth.ts';
 import { db } from './db.ts';
 

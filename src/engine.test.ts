@@ -16,7 +16,8 @@ const E = await import('./engine.ts');
 
 const MIN = 60e3;
 const T0 = Date.parse('2026-12-14T10:00:00+08:00'); // Monday 10:00 Taipei
-const NAMES = ['Alan', 'Bella', 'Chris', 'Dora', 'Evan', 'Fay', 'Gus', 'Hana', 'Ivan', 'Jade', 'Kai', 'Leo', 'Mia', 'Nina', 'Owen', 'Pia'];
+const NAMES = ['Alan', 'Bella', 'Chris', 'Dora', 'Evan', 'Fay', 'Gus', 'Hana', 'Ivan', 'Jade', 'Kai', 'Leo', 'Mia', 'Nina', 'Owen', 'Pia',
+  'Quin', 'Rex', 'Sol', 'Tom', 'Una', 'Vera', 'Wen', 'Xavi', 'Yuki', 'Zoe', 'Ada', 'Bram'];
 const u = Object.fromEntries(NAMES.map((n) => [n, createUser(n).id]));
 const outputs: string[] = []; // everything shown to users, for the privacy sweep
 
@@ -284,6 +285,75 @@ const hike = wish('Owen', '爬山', 2, 4, 'active');
 db.prepare('UPDATE wishes SET created_at = ? WHERE id = ?').run(new Date(tN - 15 * 24 * 60 * MIN).toISOString(), hike);
 E.tick(tN + 5 * MIN);
 assert.equal((db.prepare('SELECT level FROM wishes WHERE id = ?').get(hike) as { level: string }).level, 'passive');
+
+// --- Neon review: seed seat, place before confirmation, slot lock, cooling at the deadline, per-person deadlines ---
+const tQ = Date.parse('2026-12-24T10:00:00+08:00'); // Thursday; fresh proposals here close at 12:00
+const sql = (q: string, ...a: unknown[]) => db.prepare(q).run(...a);
+// S1: the seed keeps its seat against full-score candidates; the place is not shown to the person cut.
+circle('Quin', 'Rex', 'Sol', 'Tom', 'Una');
+free('Quin', '2026-12-26', 'dinner');
+for (const p of ['Rex', 'Sol']) {
+  free(p, '2026-12-26', 'dinner', 'active');
+  sql("INSERT INTO interests (user_id, category, level) VALUES (?, '運動', 'like')", u[p]);
+  sql("INSERT INTO tags (user_id, tag) VALUES (?, '匹克球')", u[p]);
+  sql("INSERT INTO anchors (user_id, kind, label) VALUES (?, 'home', '板橋')", u[p]);
+}
+sql("INSERT INTO anchors (user_id, kind, label) VALUES (?, 'home', '內湖')", u.Quin);
+const pickle = wish('Quin', '打匹克球', 2, 2, 'active');
+sql(`UPDATE wishes SET category = '運動', tags = '["匹克球"]' WHERE id = ?`, pickle);
+// S2: a plan that starts cooling 5 minutes before the deadline.
+circle('Vera', 'Wen', 'Xavi');
+for (const p of ['Vera', 'Wen', 'Xavi']) free(p, '2026-12-27', 'lunch');
+wish('Vera', '吃早午餐', 2, 4, 'active');
+// S3: a refill asks again only who is free; the others keep their own deadline.
+circle('Yuki', 'Zoe', 'Ada', 'Bram');
+for (const p of ['Yuki', 'Zoe', 'Ada', 'Bram']) free(p, '2026-12-27', 'dinner');
+wish('Yuki', '打撞球', 2, 2, 'active');
+
+E.tick(tQ);
+const [pS] = proposalsAt('2026-12-26', 'dinner');
+const [pV] = proposalsAt('2026-12-27', 'lunch');
+const [pR] = proposalsAt('2026-12-27', 'dinner');
+assert.ok(pS && pV && pR);
+join_('Rex', pS.id, tQ + MIN);
+join_('Sol', pS.id, tQ + MIN);
+join_('Quin', pS.id, tQ + 2 * MIN);
+join_('Yuki', pR.id, tQ + MIN);
+join_('Zoe', pR.id, tQ + MIN);
+E.tick(tQ + 12 * MIN);
+assert.equal(last('Quin', tQ + 12 * MIN, pS.id).kind, 'confirmed', 'the seed is never the one cut, even against full-score candidates');
+const [cut, mate] = last('Rex', tQ + 12 * MIN, pS.id).kind === 'confirmed' ? ['Sol', 'Rex'] : ['Rex', 'Sol'];
+assert.ok(last(mate, tQ + 12 * MIN, pS.id).proposal.place, 'people going see the place');
+const cutView = last(cut, tQ + 12 * MIN, pS.id).proposal;
+assert.equal(cutView.status, 'going');
+assert.equal(cutView.place, undefined, 'a place picked from the anchors of the people going never reaches the person cut');
+
+free('Tom', '2026-12-26', 'dinner', 'active'); // Tom is free there, but the only other free person is held until 12:00
+wish('Tom', '看電影', 2, 4, 'active');
+E.tick(tQ + 13 * MIN);
+assert.equal(proposalsAt('2026-12-26', 'dinner').length, 1, 'the person cut stays held until their deadline');
+
+db.prepare('UPDATE users SET last_polled_at = ? WHERE id = ?').run(new Date(tQ - 4 * 60 * MIN).toISOString(), u.Ada);
+assert.equal(E.withdraw(u.Zoe, pR.id, tQ + 20 * MIN), null);
+assert.equal(last('Bram', tQ + 20 * MIN, pR.id).proposal.reply_by, '12/24 12:20', 'asked again with a new deadline');
+assert.equal(last('Ada', tQ + 20 * MIN, pR.id).proposal.reply_by, '12/24 12:00', 'not asked again: the deadline does not move');
+join_('Ada', pR.id, tQ + 25 * MIN);
+assert.equal(proposalsAt('2026-12-27', 'dinner')[0].status, 'open', 'a join outside the current round is taken silently');
+
+join_('Vera', pV.id, tQ + 114 * MIN);
+join_('Wen', pV.id, tQ + 115 * MIN);
+const cooling = db.prepare('SELECT status, cooling_until, deadline_at FROM proposals WHERE id = ?').get(pV.id) as Record<string, string>;
+assert.equal(cooling.status, 'cooling');
+assert.equal(cooling.cooling_until, cooling.deadline_at, 'cooling never runs past the deadline');
+assert.equal(last('Xavi', tQ + 115 * MIN, pV.id).proposal.reply_by, '12/24 12:00');
+
+E.tick(tQ + 120 * MIN);
+assert.equal(proposalsAt('2026-12-27', 'lunch')[0].status, 'confirmed', 'confirmed at the deadline');
+assert.equal(last(cut, tQ + 120 * MIN, pS.id).kind, 'no_match', 'the person cut hears at their deadline');
+assert.equal(last('Ada', tQ + 120 * MIN, pR.id).kind, 'no_match', 'so does someone the refill did not ask again');
+assert.equal(last('Bram', tQ + 120 * MIN, pR.id).kind, 'proposal', 'while the people asked again still can reply');
+const pT = proposalsAt('2026-12-26', 'dinner').find((p) => p.id !== pS.id);
+assert.ok(pT && forProposal(cut, tQ + 120 * MIN, pT.id).length, 'after the deadline the slot is free again');
 
 // --- Privacy sweep over everything any user was shown ---
 const all = outputs.join('\n');

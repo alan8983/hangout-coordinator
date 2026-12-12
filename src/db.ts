@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS proposal_members (
   hidden INTEGER NOT NULL DEFAULT 0,
   score REAL NOT NULL DEFAULT 0,
   pushed_at TEXT,
+  reply_until TEXT,
   responded_at TEXT,
   PRIMARY KEY (proposal_id, user_id)
 );
@@ -132,9 +133,10 @@ CREATE INDEX IF NOT EXISTS proposals_status ON proposals (status);
 // ponytail: add-column-if-missing instead of migrations; enough for the one Alpha DB.
 for (const [table, col, def] of [
   ['users', 'checked_through', 'TEXT'], ['users', 'last_polled_at', 'TEXT'], ['users', 'interests_set', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'browser_hash', 'TEXT'],
-  ['circles', 'matching_at', 'TEXT'],
+  ['circles', 'matching_at', 'TEXT'], ['proposal_members', 'reply_until', 'TEXT'],
   ['wishes', 'category', "TEXT NOT NULL DEFAULT '其他'"], ['wishes', 'tags', "TEXT NOT NULL DEFAULT '[]'"],
 ]) {
   const cols = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }
+db.exec(`UPDATE proposal_members SET reply_until = (SELECT deadline_at FROM proposals p WHERE p.id = proposal_id) WHERE reply_until IS NULL`);

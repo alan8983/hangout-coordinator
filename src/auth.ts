@@ -6,10 +6,21 @@ export type User = { id: string; display_name: string };
 
 const hash = (key: string) => createHash('sha256').update(key).digest('hex');
 
+db.exec('CREATE TABLE IF NOT EXISTS tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+
 // Only the hash is stored; the plain key is shown to the user once.
+/** The account's own key: a new one revokes the old key and every OAuth token (lost key / rekey). */
 export function issueKey(userId: string): string {
   const key = 'hc_' + randomBytes(24).toString('base64url');
   db.prepare('UPDATE users SET api_key_hash = ? WHERE id = ?').run(hash(key), userId);
+  db.prepare('DELETE FROM tokens WHERE user_id = ?').run(userId);
+  return key;
+}
+
+/** One more OAuth access token: each connected Agent keeps its own, so connecting a second one doesn't cut off the first. */
+export function issueToken(userId: string): string {
+  const key = 'hc_' + randomBytes(24).toString('base64url');
+  db.prepare('INSERT INTO tokens (token_hash, user_id) VALUES (?, ?)').run(hash(key), userId);
   return key;
 }
 
@@ -43,5 +54,7 @@ function extractKey(req: IncomingMessage, url: URL): string | null {
 export function authenticate(req: IncomingMessage, url: URL): User | null {
   const key = extractKey(req, url);
   if (!key) return null;
-  return (db.prepare('SELECT id, display_name FROM users WHERE api_key_hash = ?').get(hash(key)) as User | undefined) ?? null;
+  const h = hash(key);
+  return (db.prepare(`SELECT id, display_name FROM users WHERE api_key_hash = ?
+    OR id = (SELECT user_id FROM tokens WHERE token_hash = ?)`).get(h, h) as User | undefined) ?? null;
 }
