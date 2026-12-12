@@ -4,7 +4,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from './config.ts';
 import { db } from './db.ts';
-import { createUser, issueKey } from './auth.ts';
+import { createUser, issueKey, shortText } from './auth.ts';
 
 type Circle = { id: string; name: string };
 
@@ -86,8 +86,8 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
   }
 
   if (req.method === 'POST' && (path === '/' || circle)) {
-    const name = ((await formBody(req)).get('name') ?? '').trim().slice(0, 20);
-    if (!name) { page(res, 400, '錯誤', '<h1>請填一個暱稱</h1>'); return true; }
+    const name = shortText((await formBody(req)).get('name') ?? '');
+    if (!name) { page(res, 400, '錯誤', '<h1>請填一個暱稱</h1><p>20 字以內，不要放網址。</p>'); return true; }
     // ponytail: no login, so opening the link twice makes a second account. Alpha friends get told; OAuth fixes it.
     const user = createUser(name);
     if (circle) db.prepare('INSERT INTO memberships (circle_id, user_id) VALUES (?, ?)').run(circle.id, user.id);

@@ -13,8 +13,21 @@ export function issueKey(userId: string): string {
   return key;
 }
 
+/**
+ * Any text one user writes that another user's Agent will read (nickname, circle name, wish title, place, anchor):
+ * at most 20 chars, one line, no links. Short and link-free leaves little room for prompt injection.
+ * Returns the cleaned text, or null if it is not allowed.
+ */
+export function shortText(s: string): string | null {
+  const t = s.trim();
+  if (!t || [...t].length > 20 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(t)) return null;
+  if (/:\/\/|www\.|\.(com|net|org|io|ai|app|dev|me|ly|co|tw|cc|xyz)\b/i.test(t)) return null;
+  return t;
+}
+
 export function createUser(displayName: string, googleSub: string | null = null, email: string | null = null): User {
-  const user = { id: randomUUID(), display_name: displayName };
+  if (shortText(displayName) === null) throw new Error('nickname: 1-20 chars, one line, no links');
+  const user = { id: randomUUID(), display_name: displayName.trim() };
   db.prepare('INSERT INTO users (id, display_name, google_sub, email) VALUES (?, ?, ?, ?)')
     .run(user.id, user.display_name, googleSub, email);
   return user;

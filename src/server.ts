@@ -27,6 +27,15 @@ function send(res: http.ServerResponse, status: number, body = '') {
   res.end(body);
 }
 
+// 60 calls per account per minute (SCOPE 資安). ponytail: in-memory fixed window, single process; move to the DB if we ever run more than one.
+const calls = new Map<string, { minute: number; n: number }>();
+function overLimit(userId: string): boolean {
+  const minute = Math.floor(Date.now() / 60_000);
+  const c = calls.get(userId);
+  if (!c || c.minute !== minute) { calls.set(userId, { minute, n: 1 }); return false; }
+  return ++c.n > 60;
+}
+
 http
   .createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -40,6 +49,7 @@ http
         res.setHeader('www-authenticate', `Bearer resource_metadata="${resourceMetadataUrl()}"`);
         return send(res, 401, '{"error":"unauthorized"}');
       }
+      if (overLimit(user.id)) return send(res, 429, '{"error":"too many requests, try again in a minute"}');
 
       const body = req.method === 'POST' ? await readJson(req) : undefined;
       // Stateless: fresh server + transport per request, so any instance can serve any request.

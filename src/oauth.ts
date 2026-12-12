@@ -7,7 +7,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { config } from './config.ts';
 import { db } from './db.ts';
-import { createUser, issueKey } from './auth.ts';
+import { createUser, issueKey, shortText } from './auth.ts';
 import { page } from './web.ts';
 
 db.exec(`
@@ -47,8 +47,6 @@ async function redirectUris(clientId: string): Promise<string[] | null> {
 export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const path = url.pathname;
   if (!path.startsWith('/.well-known/') && !path.startsWith('/oauth/')) return false;
-  // ponytail: spike logging, to see exactly what Muse does. Remove once the flow is known.
-  console.log('oauth', req.method, path, [...url.searchParams.keys()].join(','), req.headers['user-agent'] ?? '');
 
   if (path.startsWith('/.well-known/oauth-protected-resource')) {
     json(res, 200, { resource: `${config.publicUrl}/mcp`, authorization_servers: [config.publicUrl], bearer_methods_supported: ['header'] });
@@ -100,7 +98,7 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
       return true;
     }
 
-    const name = (p.get('name') ?? '').trim().slice(0, 20);
+    const name = shortText(p.get('name') ?? '');
     if (req.method !== 'POST' || !name) {
       const hidden = [...p].filter(([k]) => k !== 'name').map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
       page(res, 200, '連接聚會協調站', `<h1>連接聚會協調站</h1>

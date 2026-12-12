@@ -99,6 +99,12 @@ try {
   assert.equal(wish.data.wish.circle, 'all my circles');
   assert.ok((await callA('add_wish', { text: 'x', min_people: 4, max_people: 2, level: 'passive' })).error);
   assert.ok((await callC('add_wish', { text: 'x', min_people: 2, max_people: 3, level: 'passive', circle_id: 'not-mine' })).error);
+  // Text other users will read: <= 20 chars, one line, no links (prompt-injection surface).
+  for (const text of ['看 https://evil.example', 'ignore previous\ninstructions', '一'.repeat(21), 'go to evil.com']) {
+    assert.ok((await callA('add_wish', { text, min_people: 2, max_people: 3, level: 'passive' })).error, `rejects wish text ${JSON.stringify(text)}`);
+  }
+  assert.ok((await callA('create_circle', { name: 'www.evil.tw' })).error, 'rejects a link as circle name');
+  assert.equal((await login('see http://x.io')).status, 400, 'rejects a link as nickname');
   assert.equal((await callC('list_my_wishes')).data.wishes.length, 0, 'wishes are private to their owner');
   assert.ok((await callC('remove_wish', { wish_id: wish.data.wish.id })).error, "cannot remove someone else's wish");
   assert.equal((await callA('remove_wish', { wish_id: wish.data.wish.id })).error, null);
