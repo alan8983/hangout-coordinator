@@ -83,6 +83,7 @@ console.table(db.prepare(process.argv[1]).all())" "<SQL>"
 | `REFILL_BEFORE_EVENT_HOURS` 活動前幾小時還能補人 | 1 | 24 |
 | `WEEKLY_PUSH_CAP` 每人每週推播上限 | 2（未改） | 2 |
 | `MIN_CIRCLE_SIZE` 幾人開始配對 | 3（未改） | 3 |
+| `MATCH_DELAY_MAX_MINUTES` 人數達標後最多再等幾分鐘開始配對 | 10 | 360 |
 
 Muse 每小時才拉一次，所以回覆期限低於 2 小時的話，朋友可能來不及看到。
 

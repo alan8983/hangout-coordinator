@@ -86,6 +86,7 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 | `REFILL_BEFORE_EVENT_HOURS` 補人截止 | 24 | 1 |
 | `WEEKLY_PUSH_CAP` | 2 | 2 |
 | `MIN_CIRCLE_SIZE` | 3 | 3 |
+| `MATCH_DELAY_MAX_MINUTES` 達標後隨機延遲上限 | 360 | 10 |
 | `TICK_SECONDS` | 60 | 60 |
 
 時段對應時間（台北時區）：早餐 07、上午 09、午餐 12、下午 14、晚餐 18、夜間 21、凌晨 00 點開始。
