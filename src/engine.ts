@@ -506,6 +506,7 @@ export function updatesFor(userId: string, now: number) {
     if (PROPOSAL_KINDS.includes(e.kind)) {
       const v = viewFor(userId, e.proposal_id!, now);
       if (!v || ((e.kind === 'confirmed' || e.kind === 'changed') && v.status !== 'confirmed')) return []; // superseded by 'cancelled'
+      if (e.kind === 'proposal' && v.status === 'confirmed') return []; // superseded by 'confirmed'
       return [{ ...base, message: message(e.kind, v), proposal: v }];
     }
     if (e.kind === 'friend_suggest') {

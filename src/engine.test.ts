@@ -145,6 +145,7 @@ E.tick(T0 + 20 * MIN);
 assert.equal(proposalsOf(dune)[0].status, 'confirmed');
 const bobOk = forProposal('Bob', T0 + 20 * MIN, p1.id).find((x) => x.kind === 'confirmed')!;
 assert.deepEqual(bobOk.proposal.going_with, ['Alan', 'Fay'], 'owner first, then +1 order (not reply order)');
+assert.deepEqual(forProposal('Bob', T0 + 20 * MIN, p1.id).map((x) => x.kind), ['confirmed'], 'the old proposal prompt is gone once confirmed');
 assert.match(bobOk.message, /成團了！12\/19（六）下午沙丘 3，地點：信義威秀，一起去的有：Alan、Fay。/);
 assert.equal(wishStatus(dune), 'done');
 assert.deepEqual(pool('Dan'), [], 'a confirmed wish leaves the pool');
