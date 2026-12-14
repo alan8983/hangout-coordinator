@@ -338,7 +338,7 @@ function registerWishTools(server: McpServer, user: User) {
     'renew_wish',
     {
       title: '續放願望',
-      description: `Write. Puts one of the user's wishes back in the pool for another ${config.wishPoolDays} days (after it expired, or to try again for a time).`,
+      description: `Write. Puts one of the user's wishes back in the pool for another ${config.wishPoolDays} days (after it expired, or to try again for a time). ${DATA_NOTE}`,
       inputSchema: { wish_id: id },
     },
     async ({ wish_id }) => {
@@ -362,7 +362,7 @@ function registerWishTools(server: McpServer, user: User) {
     'plus_one',
     {
       title: '+1',
-      description: 'Write. The user is interested in a friend\'s wish (on: true) or no longer is (on: false). It is not a sign-up: when enough people are in, a time everyone is free is found privately and each person is asked once whether to go. Others who got the same wish see the +1. Not interested = do nothing; nobody is told.',
+      description: 'Write. The user is interested in a friend\'s wish (on: true) or no longer is (on: false). It is not a sign-up: when enough people are in, a time everyone is free is found privately and each person is asked once whether to go. Others who got the same wish see the +1. Not interested = do nothing; nobody is told. ' + DATA_NOTE,
       inputSchema: { wish_id: id, on: z.boolean().default(true) },
     },
     async ({ wish_id, on }) => {

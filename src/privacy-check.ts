@@ -6,7 +6,7 @@
 //  - the pool only holds wishes from friends;
 //  - time tables still hold only coarse slots (no calendar content can be stored), and nothing in the past.
 import { db } from './db.ts';
-import { areFriends, plansFor, poolFor, updatesFor } from './engine.ts';
+import { areFriends, getWish, plansFor, poolFor, updatesFor } from './engine.ts';
 
 const now = Date.now();
 const FORBIDDEN = ['seed', 'score', 'hidden', 'user_id', 'member', 'withdrawn', 'skip"', '"n":'];
@@ -41,8 +41,8 @@ for (const u of users) {
   }
   for (const w of poolFor(u.id)) {
     checked++;
-    const owner = users.find((o) => o.display_name === w.from);
-    if (!owner || !areFriends(u.id, owner.id)) problems.push(`user ${who}: pool holds a wish from a non-friend`);
+    const owner = getWish(String(w.wish_id))?.user_id; // nicknames aren't unique
+    if (!owner || !areFriends(u.id, owner)) problems.push(`user ${who}: pool holds a wish from a non-friend`);
   }
 }
 

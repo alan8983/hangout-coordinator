@@ -71,12 +71,13 @@ function befriend(a: string, b: string) {
   ins.run(a, b); ins.run(b, a);
 }
 
-/** Either side can end a friendship. Both drop out of each other's circles; nothing is announced. */
+/** Either side can end a friendship. Both drop out of each other's circles; nothing is announced. Open proposals stop counting them (advance). */
 export function unfriend(a: string, b: string) {
   tx(() => {
     for (const [x, y] of [[a, b], [b, a]]) {
       db.prepare('DELETE FROM friends WHERE user_id = ? AND friend_id = ?').run(x, y);
       db.prepare('DELETE FROM memberships WHERE user_id = ? AND circle_id IN (SELECT id FROM circles WHERE owner_id = ?)').run(y, x);
+      db.prepare('DELETE FROM friend_yes WHERE user_id = ? AND other_id = ?').run(x, y); // an old "yes" can't re-friend them
     }
   });
 }
@@ -276,7 +277,7 @@ function pickPlace(p: Proposal, going: string[]): string | null {
 
 /** Deadline passed without enough people. A refill that failed falls back; a fresh proposal just expires. */
 function lapse(p: Proposal, now: number) {
-  if (revealed(p.id).length) return fallback(p, now);
+  if (p.round > 0 || revealed(p.id).length) return fallback(p, now);
   db.prepare("UPDATE proposals SET status = 'expired' WHERE id = ?").run(p.id);
   closeOut(p.id, now);
 }
@@ -285,7 +286,11 @@ function lapse(p: Proposal, now: number) {
 export function advance(id: string, now: number) {
   const p = getProposal(id);
   if (!p) return;
-  const accepted = membersOf(id).filter((m) => m.state === 'accepted');
+  // Counts only people who still receive the wish (or already confirmed): someone unfriended or moved out of the circle
+  // is cut silently. A wish its owner removed never forms; it runs out at the deadline like any other.
+  const w = getWish(p.wish_id)!;
+  const ok = new Set([w.user_id, ...recipients(w.id), ...revealed(id)]);
+  const accepted = w.status === 'removed' ? [] : membersOf(id).filter((m) => m.state === 'accepted' && ok.has(m.user_id));
 
   if (p.status === 'open') {
     if (accepted.length >= p.min_people) {
@@ -335,16 +340,18 @@ export function withdraw(userId: string, pid: string, now: number): string | nul
   return null;
 }
 
-/** Asks the wish's +1s who are free now and haven't skipped this proposal. Only an explicit "join" brings them in. */
+/** Asks the wish's owner and current +1s who are free now and haven't skipped this proposal. Only an explicit "join" brings them in. */
 function refill(p: Proposal, now: number) {
   const start = slotStart(p.date, p.slot);
   const deadline = deadlineFor(now, start);
   const members = membersOf(p.id);
-  const fits = (id: string) => available(id, p.date, p.slot, now, p.id);
+  const w = getWish(p.wish_id)!;
+  const plus = plusOners(w.id);
+  const fits = (id: string) => (id === w.user_id || plus.includes(id)) && available(id, p.date, p.slot, now, p.id);
   const open = start - now >= config.refillBeforeEventHours * H && deadline > now;
   // Never re-ask someone who skipped (hidden).
   const again = open ? members.filter((m) => (m.state === 'invited' || m.state === 'cut') && !m.hidden && fits(m.user_id)).map((m) => m.user_id) : [];
-  const fresh = open ? plusOners(p.wish_id).filter((id) => !members.some((m) => m.user_id === id) && fits(id)) : [];
+  const fresh = open ? plus.filter((id) => !members.some((m) => m.user_id === id) && fits(id)) : [];
   if (!again.length && !fresh.length) return fallback(p, now);
   const round = p.round + 1; // the deadline alone can't tell rounds apart: it may come out the same
   db.prepare("UPDATE proposals SET status = 'open', deadline_at = ?, cooling_until = NULL, round = ? WHERE id = ?").run(iso(deadline), round, p.id);
@@ -355,7 +362,6 @@ function refill(p: Proposal, now: number) {
       .run(iso(deadline), round, p.id, id);
     addEvent(id, 'proposal', now, { proposal_id: p.id });
   }
-  const w = getWish(p.wish_id)!;
   const p2 = getProposal(p.id)!;
   for (const id of fresh) addMember(p2, w, id, iso(deadline), now);
 }
@@ -416,7 +422,7 @@ export function answerFriends(userId: string, pid: string, yes: string[], now: n
   const allowed = strangersAt(userId, pid);
   if (yes.some((id) => !allowed.includes(id))) return 'person_id must be someone from this plan who is not your friend yet';
   tx(() => {
-    for (const id of yes) {
+    for (const id of new Set(yes)) {
       db.prepare('INSERT OR IGNORE INTO friend_yes (proposal_id, user_id, other_id) VALUES (?, ?, ?)').run(pid, userId, id);
       if (has('SELECT 1 FROM friend_yes WHERE proposal_id = ? AND user_id = ? AND other_id = ?', pid, id, userId)) {
         befriend(userId, id);
@@ -540,6 +546,7 @@ export function respond(userId: string, proposalId: string, answer: 'join' | 'sk
   if (!p || !me) return 'no such proposal';
   if (revealed(p.id).includes(userId)) return 'you are already going; to drop out use withdraw_from_plan';
   if (me.state === 'withdrawn' || !canReply(p, me, now)) return 'this proposal is closed';
+  if (answer === 'join' && busy(userId, p.date, p.slot, now, p.id)) return 'the user already has another plan or proposal at this time; skip that one first';
   if (answer === 'join') {
     // Outside the current round (plan formed, or a refill that didn't ask again) a join is taken silently
     // and answered with "沒對上" at the person's deadline, like anyone not picked.

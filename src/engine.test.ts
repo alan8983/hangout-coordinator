@@ -219,6 +219,71 @@ assert.ok(!E.areFriends(u.Bob, u.Cara), 'one yes is not enough, and nobody is to
 assert.equal(E.answerFriends(u.Cara, p1.id, [u.Bob], tS), null);
 assert.ok(E.areFriends(u.Bob, u.Cara));
 assert.ok(kinds('Cara', tS, 'friend_added').some((x) => x.message === '你和 Bob 成為好友。'));
+assert.equal(E.answerFriends(u.Cara, p1.id, [u.Bob, u.Bob], tS), 'person_id must be someone from this plan who is not your friend yet');
+E.unfriend(u.Bob, u.Cara);
+assert.equal(E.answerFriends(u.Cara, p1.id, [u.Bob], tS), null);
+assert.ok(!E.areFriends(u.Bob, u.Cara), 'an old yes cannot re-friend someone who unfriended you');
+
+// --- A removed wish never forms ---
+const tR = tS + 60 * MIN;
+for (const p of ['Alan', 'Bob', 'Cara', 'Fay']) { free(p, '2026-12-21', 'lunch'); free(p, '2026-12-22', 'dinner'); free(p, '2026-12-23', 'afternoon'); free(p, '2026-12-24', 'night'); }
+const bbq = wish('Alan', '烤肉', 2, 4, [uni.id], null, tR);
+plus('Bob', bbq, tR);
+E.tick(tR);
+const [pB] = proposalsOf(bbq);
+db.prepare("UPDATE wishes SET status = 'removed' WHERE id = ?").run(bbq); // remove_wish
+join_('Alan', pB.id, tR + MIN); join_('Bob', pB.id, tR + MIN);
+E.tick(tR + 30 * MIN);
+assert.equal(proposalsOf(bbq)[0].status, 'open', 'removed: never cools or confirms');
+
+// --- Someone unfriended mid-proposal stops counting and is cut silently ---
+const pot = wish('Alan', '火鍋', 3, 4, [uni.id], null, tR + 2 * MIN);
+for (const p of ['Bob', 'Cara', 'Fay']) plus(p, pot, tR + 2 * MIN);
+E.tick(tR + 3 * MIN);
+const pP = proposalsOf(pot)[0];
+assert.deepEqual(pm(pP.id), ['Alan', 'Bob', 'Cara', 'Fay']);
+E.unfriend(u.Alan, u.Fay);
+for (const p of ['Alan', 'Bob', 'Fay']) join_(p, pP.id, tR + 4 * MIN);
+assert.equal(proposalsOf(pot)[0].status, 'open', 'Fay no longer counts');
+join_('Cara', pP.id, tR + 5 * MIN);
+E.tick(tR + 16 * MIN);
+assert.equal(proposalsOf(pot)[0].status, 'confirmed');
+assert.deepEqual(forProposal('Alan', tR + 16 * MIN, pP.id).at(-1)!.proposal.going_with, ['Bob', 'Cara']);
+assert.equal(forProposal('Fay', tR + 16 * MIN, pP.id).at(-1)!.proposal.status, 'going', 'Fay looks like anyone left out until her deadline');
+
+// --- Everyone confirmed withdraws mid-refill: the wish still goes back to the pool ---
+const cafe = wish('Alan', '咖啡', 2, 2, [uni.id], null, tR + 20 * MIN);
+plus('Bob', cafe, tR + 20 * MIN); plus('Cara', cafe, tR + 20 * MIN);
+E.tick(tR + 21 * MIN);
+const pC = proposalsOf(cafe)[0];
+join_('Alan', pC.id, tR + 22 * MIN); join_('Bob', pC.id, tR + 22 * MIN);
+E.tick(tR + 33 * MIN);
+assert.equal(proposalsOf(cafe)[0].status, 'confirmed');
+assert.equal(E.withdraw(u.Bob, pC.id, tR + 34 * MIN), null);
+assert.equal(proposalsOf(cafe)[0].status, 'open', 'refill asks Cara');
+assert.equal(E.withdraw(u.Alan, pC.id, tR + 35 * MIN), null);
+E.tick(tR + 5 * 60 * MIN);
+assert.equal(proposalsOf(cafe)[0].status, 'cancelled');
+assert.equal(wishStatus(cafe), 'open');
+
+// --- Skip, get another proposal for the same slot, then un-skip: no double booking ---
+const hc = circle('Hana');
+joins(hc, 'Gus');
+for (const p of ['Hana', 'Gus']) free(p, '2026-12-25', 'night');
+const game = wish('Hana', '桌遊', 2, 2, [hc.id], null, tR + 40 * MIN);
+const room = wish('Hana', '密室', 2, 2, [hc.id], null, tR + 41 * MIN);
+const tD = tR + 5 * 60 * MIN + MIN;
+plus('Gus', game, tD); plus('Gus', room, tD);
+E.tick(tD);
+const pG = proposalsOf(game)[0];
+assert.equal(proposalsOf(room).length, 0, 'one open proposal per person per slot');
+assert.equal(E.respond(u.Hana, pG.id, 'skip', tD + MIN), null);
+assert.equal(E.respond(u.Gus, pG.id, 'skip', tD + MIN), null);
+E.tick(tD + 2 * MIN);
+const pR = proposalsOf(room)[0];
+assert.deepEqual([pR.date, pR.slot], [pG.date, pG.slot]);
+join_('Hana', pR.id, tD + 3 * MIN); join_('Gus', pR.id, tD + 3 * MIN);
+assert.ok(E.respond(u.Gus, pG.id, 'join', tD + 4 * MIN), 'cannot join a second plan in the same slot');
 
 // --- Unfriending cuts the pool ---
 const tea = wish('Alan', '下午茶', 2, 4, [uni.id], null, tS);
