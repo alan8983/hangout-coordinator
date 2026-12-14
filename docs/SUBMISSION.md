@@ -32,7 +32,7 @@
 | 使用限制（要揭露） | 需要被朋友用邀請連結邀請；圈子要 3 人以上、每個人都用 Muse 才會開始配對 |
 | MCP 端點 | `https://tac-vm.duckdns.org/hangout/mcp`（Streamable HTTP，stateless，JSON 回應） |
 | 協定版本 | 2025-06-18、2025-11-25 都支援（SDK 1.32） |
-| 驗證（目前） | 每人一把 API key，以 `?key=` 或 `Authorization: Bearer` 帶入，伺服器只存 SHA-256 |
+| 驗證（目前） | OAuth（MCP 標準）；審核測試帳號用 `npm run add-user` 發的 key，只收 `Authorization: Bearer`，伺服器只存 SHA-256 |
 | 網站 | `https://tac-vm.duckdns.org/hangout/` |
 | 隱私權政策 | `https://tac-vm.duckdns.org/hangout/privacy` |
 | 服務條款 | `https://tac-vm.duckdns.org/hangout/terms` |

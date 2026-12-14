@@ -44,15 +44,9 @@ export function createUser(displayName: string, googleSub: string | null = null,
   return user;
 }
 
-// ponytail: accepts all three until the spike shows which one Muse sends; drop the others then.
-function extractKey(req: IncomingMessage, url: URL): string | null {
-  const bearer = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
-  const header = req.headers['x-api-key'];
-  return bearer ?? (typeof header === 'string' ? header : null) ?? url.searchParams.get('key');
-}
-
-export function authenticate(req: IncomingMessage, url: URL): User | null {
-  const key = extractKey(req, url);
+/** Bearer only: an OAuth token, or a key from the operator CLI (admin.ts). Never in the URL, where logs would keep it. */
+export function authenticate(req: IncomingMessage): User | null {
+  const key = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
   if (!key) return null;
   const h = hash(key);
   return (db.prepare(`SELECT id, display_name FROM users WHERE api_key_hash = ?

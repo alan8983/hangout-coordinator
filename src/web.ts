@@ -1,13 +1,10 @@
 // Onboarding. The invite page shows the explainer animation, then one sentence to paste into any Agent; the Agent
 // connects over OAuth (oauth.ts asks for the nickname) and calls join_circle, which returns the setup steps.
-// ponytail: the nickname -> API key form (POST) stays for Agents without OAuth and for the tests; drop it once unused.
 // Privacy: invite pages are the same for every circle: no circle name, members, counts, or who sent the invite.
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from './config.ts';
 import { db } from './db.ts';
-import { createUser, issueKey, shortText } from './auth.ts';
-import { joinCircle } from './engine.ts';
 
 // Inline SVG + CSS + JS, no external requests.
 const EXPLAINER = readFileSync(new URL('./explainer.html', import.meta.url), 'utf8');
@@ -36,17 +33,6 @@ textarea{width:100%;box-sizing:border-box;height:340px;background:var(--box);col
 
 const validToken = (token: string) => !!db.prepare('SELECT 1 FROM circles WHERE invite_token = ?').get(token);
 
-export function setupText(key: string): string {
-  return `請幫我接上「聚會協調站」：
-
-1. 新增自訂 connector
-   - 名稱：聚會協調站
-   - 網址：${config.publicUrl}/mcp
-   - API key：${key}
-
-2. 接好後呼叫 get_my_circles，照它回傳的 next_steps 一步一步問我。`;
-}
-
 /** The one sentence a friend pastes into their own Agent. */
 const inviteSentence = (inviteUrl: string) =>
   `請幫我接上「聚會協調站」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`;
@@ -67,23 +53,6 @@ function invitePage(res: ServerResponse, inviteUrl: string) {
 <p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
 }
 
-// GET only shows a form: chat apps fetch links for previews, and that must not create anyone.
-function joinForm(res: ServerResponse, heading: string, action: string) {
-  page(res, 200, '聚會協調站', `<h1>${heading}</h1>
-<form method="post" action="${esc(action)}">
-<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" autocomplete="nickname"
- style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"></p>
-<p><button class="btn">取得設定文字</button></p>
-</form>
-<p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
-}
-
-async function formBody(req: IncomingMessage): Promise<URLSearchParams> {
-  let raw = '';
-  for await (const c of req) { raw += c; if (raw.length > 10_000) break; }
-  return new URLSearchParams(raw);
-}
-
 /** Returns true if the request was a web route. */
 export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const path = url.pathname;
@@ -91,28 +60,12 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
   const circle = join && validToken(join[1]) ? join[1] : undefined;
   if (join && !circle) { page(res, 404, '連結失效', '<h1>這個邀請連結已經失效</h1>'); return true; }
 
-  if (req.method === 'GET') {
-    if (path === '/') joinForm(res, '聚會協調站', `${config.publicUrl}/`);
-    else if (circle) invitePage(res, `${config.publicUrl}/join/${circle}`);
-    else if (path === '/privacy') page(res, 200, '隱私權政策', PRIVACY);
-    else if (path === '/terms') page(res, 200, '服務條款', TERMS);
-    else return false;
-    return true;
-  }
-
-  if (req.method === 'POST' && (path === '/' || circle)) {
-    const name = shortText((await formBody(req)).get('name') ?? '');
-    if (!name) { page(res, 400, '錯誤', '<h1>請填一個暱稱</h1><p>20 字以內，不要放網址。</p>'); return true; }
-    // ponytail: no login, so opening the link twice makes a second account. Alpha friends get told; OAuth fixes it.
-    const user = createUser(name);
-    const joined = circle ? joinCircle(user.id, circle, Date.now()) : null;
-    page(res, 200, '聚會協調站', `<h1>${joined && typeof joined !== 'string' ? `你和 ${esc(joined.inviter)} 成為好友` : '帳號已建立'}</h1>
-<p>把下面整段複製，貼給你的 AI 助理。這段文字只會出現這一次，不要分享給別人。</p>
-<textarea id="t" readonly>${esc(setupText(issueKey(user.id)))}</textarea>
-<p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>`);
-    return true;
-  }
-  return false;
+  if (req.method !== 'GET') return false;
+  if (circle) invitePage(res, `${config.publicUrl}/join/${circle}`);
+  else if (path === '/privacy') page(res, 200, '隱私權政策', PRIVACY);
+  else if (path === '/terms') page(res, 200, '服務條款', TERMS);
+  else return false;
+  return true;
 }
 
 // --- policy pages (also used for the Muse Connector Platform submission) ---

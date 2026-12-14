@@ -24,18 +24,23 @@ const BASE = `http://localhost:${PORT}`;
 const server = await startServer(PORT, {});
 const seen: string[] = []; // every tool output, for the privacy sweep
 
-/** Submits the nickname form on the home page or an invite page. */
-async function login(name: string, invite = '') {
-  const r = await fetch(invite ? `${BASE}/join/${invite}` : `${BASE}/`, {
-    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ name }),
-  });
-  const html = await r.text();
-  return { status: r.status, html, key: html.match(/hc_[\w-]+/)?.[0] };
+/** A new account the way an Agent gets one: OAuth with a nickname on the authorize page (no cookie = new account). */
+async function login(name: string) {
+  const redirect_uri = 'https://client.example/cb';
+  const { client_id } = await (await fetch(`${BASE}/oauth/register`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: [redirect_uri] }) })).json();
+  const verifier = randomBytes(32).toString('base64url');
+  const params = { client_id, redirect_uri, response_type: 'code', state: 's', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' };
+  const granted = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...params, name }) });
+  const code = new URL(granted.headers.get('location')!).searchParams.get('code')!;
+  const tok = await (await fetch(`${BASE}/oauth/token`, {
+    method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id, redirect_uri, code_verifier: verifier }) })).json();
+  return tok.access_token as string;
 }
 
 async function mcp(key: string) {
   const c = new Client({ name: 'test', version: '0' });
-  await c.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp?key=${key}`)));
+  await c.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${key}` } } }));
   return async (name: string, args: Record<string, unknown> = {}) => {
     const r = await c.callTool({ name, arguments: args });
     const text = (r.content as { text: string }[])[0].text;
@@ -46,9 +51,7 @@ async function mcp(key: string) {
 
 try {
   // --- Flow 1+2: own circle, invite link (wish first), friends ---
-  const a = await login('Alan');
-  assert.ok(a.key, 'first login issues a key');
-  const callA = await mcp(a.key!);
+  const callA = await mcp(await login('Alan'));
   const start = (await callA('get_my_circles')).data;
   assert.deepEqual([start.circles, start.friends], [[], []]);
   assert.match(start.next_steps[0], /REQUIRED.*set_weekly_pattern/, 'the weekly template is asked first');
@@ -67,12 +70,11 @@ try {
   assert.match(joinPage, /還沒有 Personal Agent？/);
   assert.doesNotMatch(joinPage, /<script[^>]+src=|<link[^>]+href="http|url\(http/, 'the explainer makes no external requests');
 
-  const b = await login('Bella', invite);
-  assert.ok(b.key);
-  assert.match(b.html, /你和 Alan 成為好友/);
-  const c = await login('Chris', invite);
-  const callB = await mcp(b.key!);
-  const callC = await mcp(c.key!);
+  const callB = await mcp(await login('Bella'));
+  const callC = await mcp(await login('Chris'));
+  assert.equal((await callB('join_circle', { invite: created.data.invite_url })).data.friend, 'Alan');
+  assert.equal((await callC('join_circle', { invite })).data.friend, 'Alan', 'the bare code works too');
+  for (const path of ['/', `/join/${invite}`]) assert.equal((await fetch(BASE + path, { method: 'POST', body: 'name=X' })).status, 404, 'no account without OAuth');
   const mine = (await callA('get_my_circles')).data;
   assert.deepEqual(mine.circles[0].people.map((p: any) => p.name).sort(), ['Bella', 'Chris'], 'joiners land in the circle of that link');
   assert.deepEqual(mine.friends.map((p: any) => p.name).sort(), ['Bella', 'Chris']);
@@ -84,11 +86,9 @@ try {
   assert.ok((await callB('set_circle_people', { circle_id: work.circle_id, person_ids: [] })).error, "cannot touch someone else's circle");
   const updatesA = (await callA('get_updates')).data.updates.map((x: any) => x.message);
   assert.ok(updatesA.includes('Bella 透過你的連結加入了，已放進「大學同學」。'));
-  assert.equal((await login('   ', invite)).status, 400, 'nickname required');
-  assert.equal((await login('X', 'nope')).status, 404);
   assert.equal((await fetch(`${BASE}/join/nope`)).status, 404);
   for (const p of ['privacy', 'terms']) assert.match(await (await fetch(`${BASE}/${p}`)).text(), /最後更新/);
-  assert.equal((await fetch(`${BASE}/mcp?key=hc_wrong`, { method: 'POST' })).status, 401);
+  assert.equal((await fetch(`${BASE}/mcp`, { method: 'POST', headers: { authorization: 'Bearer hc_wrong' } })).status, 401);
 
   const pattern = [{ weekday: 'fri', slots: ['dinner', 'night'] }, { weekday: 'sat', slots: ['lunch', 'afternoon', 'dinner'] }];
   for (const call of [callA, callB, callC]) assert.equal((await call('set_weekly_pattern', { pattern })).error, null);
@@ -126,7 +126,6 @@ try {
     assert.ok((await callA('add_wish', { ...base, text })).error, `rejects wish text ${JSON.stringify(text)}`);
   }
   assert.ok((await callA('create_circle', { name: 'www.evil.tw' })).error, 'rejects a link as circle name');
-  assert.equal((await login('see http://x.io')).status, 400, 'rejects a link as nickname');
 
   const poolB = (await callB('get_wish_pool')).data.wishes;
   assert.deepEqual(poolB.map((w: any) => [w.title, w.from, w.place]), [['沙丘 3', 'Alan', '信義威秀']], 'Bella only gets the wish sent to her circle');
@@ -244,9 +243,10 @@ try {
   assert.ok((await callA('join_circle', { invite: relink.data.invite_url })).error, 'not your own link');
 
   // At most 60 calls a minute per account (121 calls: at least 61 land in one minute).
-  const r = await login('Rita');
+  const rita = await login('Rita');
+  assert.equal((await fetch(`${BASE}/mcp?key=${rita}`, { method: 'POST' })).status, 401, 'a key in the URL is never accepted');
   const statuses = await Promise.all(Array.from({ length: 121 }, () =>
-    fetch(`${BASE}/mcp?key=${r.key}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((x) => x.status)));
+    fetch(`${BASE}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${rita}`, 'content-type': 'application/json' }, body: '{}' }).then((x) => x.status)));
   assert.ok(statuses.includes(429), 'rate limited');
   assert.ok(!statuses.includes(401));
 

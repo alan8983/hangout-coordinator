@@ -43,7 +43,7 @@ http
       if (url.pathname === '/healthz') return send(res, 200, '{"ok":true}');
       if (url.pathname !== '/mcp') return (await handleOAuth(req, res, url)) || (await handleWeb(req, res, url)) || send(res, 404);
 
-      const user = authenticate(req, url);
+      const user = authenticate(req);
       if (!user) {
         // Points OAuth-capable clients at our authorization server (MCP auth spec).
         res.setHeader('www-authenticate', `Bearer resource_metadata="${resourceMetadataUrl()}"`);
