@@ -69,7 +69,7 @@ export function registerTools(server: McpServer, user: User) {
     {
       title: '建立圈子',
       description: 'Write. Creates one of the user\'s own circles: a private group of friends only the user sees (name and people). Returns the circle\'s invite link and a post to paste in the matching group chat. Whoever joins through the link becomes the user\'s friend and lands in this circle; they never see the circle name. Fill the post with something the user actually wants to do, and the user posts it themselves.',
-      inputSchema: { name: short },
+      inputSchema: z.strictObject({ name: short }),
     },
     async ({ name }) => {
       const circleId = randomUUID();
@@ -88,7 +88,7 @@ export function registerTools(server: McpServer, user: User) {
     {
       title: '用邀請連結加入',
       description: 'Write. Uses an invite link or code a friend shared: the user and that friend become friends. Returns the friend\'s nickname and next_steps: do them in order, starting with the weekly template. ' + DATA_NOTE,
-      inputSchema: { invite: z.string().trim().min(1).max(300) },
+      inputSchema: z.strictObject({ invite: z.string().trim().min(1).max(300) }),
     },
     async ({ invite }) => {
       // A pasted link may carry extra parameters (?utm=…): take the token after /join/, else a bare code.
@@ -129,7 +129,7 @@ export function registerTools(server: McpServer, user: User) {
     {
       title: '調整圈子成員',
       description: 'Write. Sets which of the user\'s friends are in one of the user\'s circles, replacing the old list (use get_my_circles for person_id). Use it when someone landed in the wrong circle or to put a friend in several circles. Only friends can be added.',
-      inputSchema: { circle_id: id, person_ids: z.array(id).max(200) },
+      inputSchema: z.strictObject({ circle_id: id, person_ids: z.array(id).max(200) }),
     },
     async ({ circle_id, person_ids }) => {
       if (!myCircle(user.id, circle_id)) return fail('unknown circle_id; use get_my_circles');
@@ -147,7 +147,7 @@ export function registerTools(server: McpServer, user: User) {
     {
       title: '換邀請連結',
       description: 'Write. Replaces a circle\'s invite link, e.g. when it was forwarded to strangers. The old link stops working; people who already joined stay.',
-      inputSchema: { circle_id: id },
+      inputSchema: z.strictObject({ circle_id: id }),
     },
     async ({ circle_id }) => {
       if (!myCircle(user.id, circle_id)) return fail('unknown circle_id; use get_my_circles');
@@ -162,7 +162,7 @@ export function registerTools(server: McpServer, user: User) {
     {
       title: '刪除好友',
       description: 'Write. Ends a friendship, e.g. a stranger who joined through a forwarded link. Both stop seeing each other\'s wishes; the other person is not told.',
-      inputSchema: { person_id: id },
+      inputSchema: z.strictObject({ person_id: id }),
     },
     async ({ person_id }) => {
       if (!areFriends(user.id, person_id)) return fail('not a friend; use get_my_circles');
@@ -176,7 +176,7 @@ export function registerTools(server: McpServer, user: User) {
     {
       title: '設定預設圈子',
       description: 'Write. Which of the user\'s circles a new wish in this category goes to by default ("電影都給大學同學"). Replaces the old default for that category; an empty list clears it.',
-      inputSchema: { category, circle_ids: z.array(id).max(20) },
+      inputSchema: z.strictObject({ category, circle_ids: z.array(id).max(20) }),
     },
     async ({ category: cat, circle_ids }) => {
       if (circle_ids.some((c) => !myCircle(user.id, c))) return fail('unknown circle_id; use get_my_circles');
@@ -193,7 +193,7 @@ export function registerTools(server: McpServer, user: User) {
     {
       title: '設定據點',
       description: 'Write. Saves the user\'s 2-3 home bases used to pick meeting areas: home (required), work, and one optional frequent place. District or MRT station level is enough; do not send exact addresses. Weekday breakfast-afternoon uses work, dinner onward and weekends use home. Replaces previous anchors.',
-      inputSchema: { home: short, work: short.optional(), other: short.optional() },
+      inputSchema: z.strictObject({ home: short, work: short.optional(), other: short.optional() }),
     },
     async (anchors) => {
       tx(() => {
@@ -210,7 +210,7 @@ export function registerTools(server: McpServer, user: User) {
     {
       title: '設定週模板',
       description: `Write. Saves the times of the week the user can usually meet (the weekly template), replacing the old one. Required before the user is matched. Ask in big blocks (which weekday evenings, which weekend slots, weekday lunch or not), not cell by cell. Default suggestion: weekday dinner and night, weekends lunch through night. ${SLOT_HELP}`,
-      inputSchema: { pattern: z.array(z.object({ weekday: z.enum(WEEKDAYS), slots: z.array(slot).max(7) }).strict()).min(1).max(7) },
+      inputSchema: z.strictObject({ pattern: z.array(z.strictObject({ weekday: z.enum(WEEKDAYS), slots: z.array(slot).max(7) })).min(1).max(7) }),
     },
     async ({ pattern }) => {
       tx(() => {
@@ -227,10 +227,10 @@ export function registerTools(server: McpServer, user: User) {
     {
       title: '回報行事曆',
       description: `Write. After reading the user's calendar, send ONLY which slots have something on, from today through checked_through (at most ${config.leadMaxDays} days ahead). Replaces earlier marks for those days. Days after checked_through are never matched, so call this once or twice a day. Never send event titles, places or attendees: there is no field for them. ${SLOT_HELP}`,
-      inputSchema: {
+      inputSchema: z.strictObject({
         checked_through: date,
-        busy: z.array(z.object({ date, slot }).strict()).max(200),
-      },
+        busy: z.array(z.strictObject({ date, slot })).max(200),
+      }),
     },
     async ({ checked_through, busy }) => {
       const today = taipeiDate();
@@ -281,7 +281,7 @@ function registerWishTools(server: McpServer, user: User) {
     {
       title: '許願',
       description: `Write. Puts something the user wants to do (a movie, a restaurant, an activity) into the wish pool of friends in the user's chosen circles. Keep the user's own words in your memory; send only a short title, which friends will see together with the user's nickname. Pick the category (${CATEGORIES.join('、')}); tags are optional keywords only the user sees. Infer min/max people from the activity and confirm with the user. circle_ids: if omitted, the category's default circles are used, or the user's only circle; if the user has several circles and no default, ask which ones (several allowed). Friends who are interested press +1; when the user plus the +1s reach min_people, a time everyone is free is found privately. Stays in the pool ${config.wishPoolDays} days. Do not name specific people: picking who to invite is not supported. ${DATA_NOTE}`,
-      inputSchema: {
+      inputSchema: z.strictObject({
         text: short.describe('Short title friends will see, e.g. "沙丘 3" or "中山站拉麵". Max 20 chars, no links.'),
         place: short.optional(),
         category,
@@ -289,7 +289,7 @@ function registerWishTools(server: McpServer, user: User) {
         min_people: z.number().int().min(2).max(20),
         max_people: z.number().int().min(2).max(20),
         circle_ids: z.array(id).min(1).max(20).optional(),
-      },
+      }),
     },
     async (w) => {
       if (w.min_people > w.max_people) return fail('min_people must be <= max_people');
@@ -326,7 +326,7 @@ function registerWishTools(server: McpServer, user: User) {
     {
       title: '刪除願望',
       description: 'Write. Takes one of the user\'s own wishes out of the pool.',
-      inputSchema: { wish_id: id },
+      inputSchema: z.strictObject({ wish_id: id }),
     },
     async ({ wish_id }) => {
       const r = db.prepare("UPDATE wishes SET status = 'removed' WHERE id = ? AND user_id = ? AND status IN ('open','expired')").run(wish_id, user.id);
@@ -339,7 +339,7 @@ function registerWishTools(server: McpServer, user: User) {
     {
       title: '續放願望',
       description: `Write. Puts one of the user's wishes back in the pool for another ${config.wishPoolDays} days (after it expired, or to try again for a time). ${DATA_NOTE}`,
-      inputSchema: { wish_id: id },
+      inputSchema: z.strictObject({ wish_id: id }),
     },
     async ({ wish_id }) => {
       const r = db.prepare("UPDATE wishes SET status = 'open', pooled_at = ? WHERE id = ? AND user_id = ? AND status IN ('open','expired')")
@@ -363,7 +363,7 @@ function registerWishTools(server: McpServer, user: User) {
     {
       title: '+1',
       description: 'Write. The user is interested in a friend\'s wish (on: true) or no longer is (on: false). It is not a sign-up: when enough people are in, a time everyone is free is found privately and each person is asked once whether to go. Others who got the same wish see the +1. Not interested = do nothing; nobody is told. ' + DATA_NOTE,
-      inputSchema: { wish_id: id, on: z.boolean().default(true) },
+      inputSchema: z.strictObject({ wish_id: id, on: z.boolean().default(true) }),
     },
     async ({ wish_id, on }) => {
       const err = plusOne(user.id, wish_id, on, Date.now());
@@ -392,7 +392,7 @@ function registerProposalTools(server: McpServer, user: User) {
     {
       title: '回覆提案',
       description: 'Write. Records the user\'s answer to a proposal: "join" (I want to go) or "skip". There is no decline: skipping is treated the same as not replying and nobody is told. The user can change their answer until the proposal closes. Nobody sees who else got it or any head count before the plan is confirmed. ' + DATA_NOTE,
-      inputSchema: { proposal_id: id, answer: z.enum(['join', 'skip']) },
+      inputSchema: z.strictObject({ proposal_id: id, answer: z.enum(['join', 'skip']) }),
     },
     async ({ proposal_id, answer }) => {
       const err = respond(user.id, proposal_id, answer, Date.now());
@@ -415,7 +415,7 @@ function registerProposalTools(server: McpServer, user: User) {
     {
       title: '退出行程',
       description: 'Write. Takes the user out of a confirmed plan. The user does not need to explain: the others are only told the head count changed, and the system tries to fill the spot from the wish\'s +1s or cancels. Confirm which plan with the user first, then delete the private calendar event you wrote for it.',
-      inputSchema: { proposal_id: id },
+      inputSchema: z.strictObject({ proposal_id: id }),
     },
     async ({ proposal_id }) => {
       const err = withdraw(user.id, proposal_id, Date.now());
@@ -428,7 +428,7 @@ function registerProposalTools(server: McpServer, user: User) {
     {
       title: '回覆加好友',
       description: 'Write. After a plan, the user said which of the people they went with they want as friends (person_id from the friend_suggest update). A pair becomes friends only when both said yes; nobody is told about a no. Send only the yeses.',
-      inputSchema: { proposal_id: id, person_ids: z.array(id).max(20) },
+      inputSchema: z.strictObject({ proposal_id: id, person_ids: z.array(id).max(20) }),
     },
     async ({ proposal_id, person_ids }) => {
       const err = answerFriends(user.id, proposal_id, person_ids, Date.now());

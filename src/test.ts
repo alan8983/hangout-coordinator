@@ -97,6 +97,10 @@ try {
 
   // --- Flow 3: calendar (busy marks only) ---
   const today = taipeiDate();
+  for (const args of [{ checked_through: today, busy: [], title: '牙醫' }, { checked_through: today, busy: [{ date: today, slot: 'dinner', place: '台大醫院' }] }]) {
+    assert.match((await callC('report_calendar', args)).error ?? '', /Unrecognized key/, 'one extra field rejects the whole call, at any level');
+  }
+  assert.ok((await callA('set_anchors', { home: '板橋', note: 'x' })).error, 'every tool rejects unknown fields');
   const up = await callC('report_calendar', { checked_through: today, busy: [{ date: today, slot: 'dinner' }] });
   assert.equal(up.error, null);
   assert.equal(up.data.busy_slots_saved, 1);
