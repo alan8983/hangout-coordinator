@@ -12,8 +12,8 @@ Alpha 不用登入：點連結 → 填暱稱 → 複製設定文字貼給 Muse�
    nano ~/hangout-data/env     # 填 CONTACT_EMAIL=
    systemctl --user restart hangout
    ```
-2. Alan 自己先走一次：開 `https://tac-vm.duckdns.org/hangout/` → 填暱稱 → 把設定文字貼給 Muse → 跟 Muse 說「建一個 OO 的圈子」→ 拿到邀請連結。
-3. 把邀請連結貼到朋友群組。圈子滿 3 人才開始配對。
+2. Alan 自己先走一次：接上 Muse → 答週模板、據點 → 讓 Muse 盤點常互動的朋友、建自己的圈子（每個圈子一條邀請連結）。
+3. 每個圈子的邀請貼文從一個願望開始（「我想週末看沙丘 3，我用 Personal Agent 揪人，想一起的接這個連結」），自己貼到對應的群組。點連結加入的人會變成你的好友、自動放進那個圈子。
 4. 先跟朋友講兩件事：設定文字只出現一次，貼完就好；同一個連結不要按兩次，按兩次會變成兩個帳號。
 
 ## 每輪要記下的事（過關標準用）
@@ -62,7 +62,8 @@ console.table(db.prepare(process.argv[1]).all())" "<SQL>"
 | 流程 | SQL |
 |---|---|
 | 1 加入 | `SELECT COUNT(*) users FROM users` |
-| 2 空檔、願望 | `SELECT (SELECT COUNT(DISTINCT user_id) FROM templates) templated, (SELECT COUNT(*) FROM users WHERE checked_through IS NOT NULL) calendar, (SELECT COUNT(*) FROM wishes) wishes` |
+| 1 好友、圈子 | `SELECT (SELECT COUNT(*)/2 FROM friends) friendships, (SELECT COUNT(*) FROM circles) circles` |
+| 2 空檔、願望、+1 | `SELECT (SELECT COUNT(DISTINCT user_id) FROM templates) templated, (SELECT COUNT(*) FROM users WHERE checked_through IS NOT NULL) calendar, (SELECT COUNT(*) FROM wishes) wishes, (SELECT COUNT(*) FROM plus_ones) plus_ones` |
 | 3～5 提案狀態 | `SELECT status, COUNT(*) n FROM proposals GROUP BY status` |
 | 3 排程有沒有在拉 | 看 log 裡的 `/mcp` 請求時間（目前沒記 access log，要的話在 Caddy 開） |
 | 5 退出 | `SELECT COUNT(*) FROM proposal_members WHERE state = 'withdrawn'` |
@@ -81,9 +82,7 @@ console.table(db.prepare(process.argv[1]).all())" "<SQL>"
 | `REPLY_BEFORE_EVENT_HOURS` 活動前幾小時截止 | 1 | 12 |
 | `COOLDOWN_MINUTES` 成團冷卻 | 10 | 60 |
 | `REFILL_BEFORE_EVENT_HOURS` 活動前幾小時還能補人 | 1 | 24 |
-| `WEEKLY_PUSH_CAP` 每人每週推播上限 | 2（未改） | 2 |
-| `MIN_CIRCLE_SIZE` 幾人開始配對 | 3（未改） | 3 |
-| `MATCH_DELAY_MAX_MINUTES` 人數達標後最多再等幾分鐘開始配對 | 10 | 360 |
+| `WISH_POOL_DAYS` 願望放在許願池幾天沒成團就到期 | 30（未改） | 30 |
 
 Muse 每小時才拉一次，所以回覆期限低於 2 小時的話，朋友可能來不及看到。
 

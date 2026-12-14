@@ -1,4 +1,6 @@
-# Alpha 技術選型與實作計畫（草案，待 Alan 同意）
+# Alpha 技術選型與實作計畫（v2 草案）
+
+> 2026-12-15 起產品規則以 SCOPE.md v3.1（許願池、+1、個人圈子和好友）和程式碼為準，下面的資料模型、tools、配對規則是 v2 的紀錄。可調參數的現行版本見 `docs/ALPHA.md`。
 
 範圍以 SCOPE.md「Alpha」6 個流程步驟為準。
 
@@ -84,9 +86,7 @@ events(id, user_id, proposal_id, kind, created_at)    -- 給使用者的通知�
 | `REPLY_BEFORE_EVENT_HOURS` 活動前截止 | 12 | 1 |
 | `COOLDOWN_MINUTES` 成團冷卻 | 60 | 10 |
 | `REFILL_BEFORE_EVENT_HOURS` 補人截止 | 24 | 1 |
-| `WEEKLY_PUSH_CAP` | 2 | 2 |
-| `MIN_CIRCLE_SIZE` | 3 | 3 |
-| `MATCH_DELAY_MAX_MINUTES` 達標後隨機延遲上限 | 360 | 10 |
+| `WISH_POOL_DAYS` 願望到期天數（v3） | 30 | 30 |
 | `TICK_SECONDS` | 60 | 60 |
 
 時段對應時間（台北時區）：早餐 07、上午 09、午餐 12、下午 14、晚餐 18、夜間 21、凌晨 00 點開始。

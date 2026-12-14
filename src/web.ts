@@ -1,13 +1,16 @@
-// Onboarding. The invite page shows one sentence to paste into any Agent; the Agent connects over OAuth
-// (oauth.ts asks for the nickname) and calls join_circle, which returns the setup steps.
+// Onboarding. The invite page shows the explainer animation, then one sentence to paste into any Agent; the Agent
+// connects over OAuth (oauth.ts asks for the nickname) and calls join_circle, which returns the setup steps.
 // ponytail: the nickname -> API key form (POST) stays for Agents without OAuth and for the tests; drop it once unused.
-// Privacy: pages show the circle name only. Never members, counts, or who sent the invite.
+// Privacy: invite pages are the same for every circle: no circle name, members, counts, or who sent the invite.
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from './config.ts';
 import { db } from './db.ts';
 import { createUser, issueKey, shortText } from './auth.ts';
+import { joinCircle } from './engine.ts';
 
-type Circle = { id: string; name: string };
+// Inline SVG + CSS + JS, no external requests.
+const EXPLAINER = readFileSync(new URL('./explainer.html', import.meta.url), 'utf8');
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -31,8 +34,7 @@ textarea{width:100%;box-sizing:border-box;height:340px;background:var(--box);col
 </style></head><body><main>${body}</main></body></html>`);
 }
 
-const circleByToken = (token: string) =>
-  db.prepare('SELECT id, name FROM circles WHERE invite_token = ?').get(token) as Circle | undefined;
+const validToken = (token: string) => !!db.prepare('SELECT 1 FROM circles WHERE invite_token = ?').get(token);
 
 export function setupText(key: string): string {
   return `請幫我接上「聚會協調站」：
@@ -49,16 +51,19 @@ export function setupText(key: string): string {
 const inviteSentence = (inviteUrl: string) =>
   `請幫我接上「聚會協調站」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`;
 
-function invitePage(res: ServerResponse, circle: Circle, inviteUrl: string) {
+function invitePage(res: ServerResponse, inviteUrl: string) {
   const mcp = esc(`${config.publicUrl}/mcp`);
-  page(res, 200, '聚會協調站', `<h1>加入「${esc(circle.name)}」</h1>
-<p>把這句話貼給你的 AI 助理：</p>
+  page(res, 200, '聚會協調站', `${EXPLAINER}
+<h1>聚會協調站</h1>
+<p>把這句話貼給你的 Personal Agent：</p>
 <textarea id="t" readonly style="height:120px">${esc(inviteSentence(inviteUrl))}</textarea>
 <p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>
 <details name="agent" open><summary>Muse</summary><p>直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。</p></details>
 <details name="agent"><summary>Claude</summary><p>先到「設定 → Connectors」新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。</p></details>
 <details name="agent"><summary>ChatGPT</summary><p>先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${mcp}，再把這句話貼到對話裡。</p></details>
-<p>不想去的提案按略過就好，沒有人會知道。</p>
+<details name="agent"><summary>Grok</summary><p>新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。</p></details>
+<h2>還沒有 Personal Agent？</h2>
+<p>Muse、Claude、ChatGPT、Grok 都可以用。Alpha 期間實測過的是 Muse，其他家邊做邊改。</p>
 <p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
 }
 
@@ -83,12 +88,12 @@ async function formBody(req: IncomingMessage): Promise<URLSearchParams> {
 export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const path = url.pathname;
   const join = path.match(/^\/join\/([\w-]+)$/);
-  const circle = join ? circleByToken(join[1]) : undefined;
+  const circle = join && validToken(join[1]) ? join[1] : undefined;
   if (join && !circle) { page(res, 404, '連結失效', '<h1>這個邀請連結已經失效</h1>'); return true; }
 
   if (req.method === 'GET') {
     if (path === '/') joinForm(res, '聚會協調站', `${config.publicUrl}/`);
-    else if (circle) invitePage(res, circle, `${config.publicUrl}/join/${join![1]}`);
+    else if (circle) invitePage(res, `${config.publicUrl}/join/${circle}`);
     else if (path === '/privacy') page(res, 200, '隱私權政策', PRIVACY);
     else if (path === '/terms') page(res, 200, '服務條款', TERMS);
     else return false;
@@ -100,8 +105,8 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
     if (!name) { page(res, 400, '錯誤', '<h1>請填一個暱稱</h1><p>20 字以內，不要放網址。</p>'); return true; }
     // ponytail: no login, so opening the link twice makes a second account. Alpha friends get told; OAuth fixes it.
     const user = createUser(name);
-    if (circle) db.prepare('INSERT INTO memberships (circle_id, user_id) VALUES (?, ?)').run(circle.id, user.id);
-    page(res, 200, '聚會協調站', `<h1>${circle ? `已加入「${esc(circle.name)}」` : '帳號已建立'}</h1>
+    const joined = circle ? joinCircle(user.id, circle, Date.now()) : null;
+    page(res, 200, '聚會協調站', `<h1>${joined && typeof joined !== 'string' ? `你和 ${esc(joined.inviter)} 成為好友` : '帳號已建立'}</h1>
 <p>把下面整段複製，貼給你的 AI 助理。這段文字只會出現這一次，不要分享給別人。</p>
 <textarea id="t" readonly>${esc(setupText(issueKey(user.id)))}</textarea>
 <p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>`);
@@ -116,22 +121,23 @@ const contact = config.contactEmail
   : '邀請你加入的朋友（Alpha 期間由營運者直接處理）';
 
 const PRIVACY = `<h1>隱私權政策</h1>
-<p>最後更新：2026-12-13。聚會協調站目前是 Alpha 測試版，只開放受邀的朋友圈使用。</p>
+<p>最後更新：2026-12-15。聚會協調站目前是 Alpha 測試版，只開放受邀的朋友使用。</p>
 <h2>我們收集什麼</h2>
 <ul>
-<li><b>暱稱</b>：你加入時填的稱呼。只會在成團後，讓一起去的人看到。我們不需要你的真名、Email 或電話。</li>
-<li><b>時間</b>：你每週固定可以約的時段（週模板）、你的 AI 助理讀行事曆後告訴我們「哪些時段有事」，以及你說特別想找人的時段。<b>不收行事曆內容</b>：事件標題、地點、參與者都不會離開你的助理，系統也沒有欄位可以存。你哪些時段有空，任何其他人都看不到。</li>
-<li><b>興趣</b>：你對各類活動的喜好和自訂標籤，只用來配對，不給別人看。</li>
+<li><b>暱稱</b>：你授權時填的稱呼。你的好友看得到。我們不需要你的真名、Email 或電話。</li>
+<li><b>好友和圈子</b>：誰透過邀請連結和你成為好友，以及你自己替好友分的組（圈子）。<b>不收通訊軟體的聯絡人</b>：如果你讓 AI 助理盤點常互動的朋友，那份名單只留在你的助理那邊。</li>
+<li><b>時間</b>：你每週固定可以約的時段（週模板），以及你的 AI 助理讀行事曆後告訴我們「哪些時段有事」。<b>不收行事曆內容</b>：事件標題、地點、參與者都不會離開你的助理，系統也沒有欄位可以存。你哪些時段有空，任何其他人都看不到。</li>
 <li><b>據點</b>：你提供的 2～3 個區域或捷運站，用來挑見面地點。不需要詳細地址。</li>
-<li><b>願望</b>：你想做的事的短標題、類別和人數範圍。</li>
+<li><b>願望和 +1</b>：你想做的事的短標題、類別、地點和人數範圍，以及你對好友的願望按過的 +1。</li>
 <li><b>提案紀錄</b>：你收到哪些提案、要去或略過。</li>
-<li><b>API key</b>：只存雜湊值，我們看不到原文。</li>
+<li><b>API key 和登入 token</b>：只存雜湊值，我們看不到原文。</li>
 </ul>
 <h2>誰看得到什麼</h2>
 <ul>
-<li>圈子成員名單不公開，連人數都不顯示。</li>
-<li>提案成團前，沒有人看得到誰收到、誰要去、誰略過。成團後，名單只揭露給一起去的人。</li>
-<li>永遠不揭露：誰發起的、誰略過或沒回覆。有人退出時，系統也不點名是誰。</li>
+<li>你的圈子（名字、成員）和好友名單只有你看得到。別人不會知道你怎麼分組。</li>
+<li>你許的願望，只有你選的圈子裡的好友看得到，他們會看到是你許的。收到同一個願望的人看得到彼此按的 +1。</li>
+<li>提案成團前，沒有人看得到還有誰收到、誰要去、誰略過。成團後，名單只揭露給一起去的人。</li>
+<li>永遠不揭露：誰哪些時段有空、誰略過或沒回覆。有人退出時，系統也不點名是誰。</li>
 <li>我們不讀你的聊天群組，也不把資料賣給或分享給廣告商或其他第三方。</li>
 </ul>
 <h2>資料存在哪裡、存多久</h2>
@@ -140,7 +146,7 @@ const PRIVACY = `<h1>隱私權政策</h1>
 <p>你可以隨時要求查看、更正或刪除你的資料，或停用你的 API key。聯絡：${contact}。</p>`;
 
 const TERMS = `<h1>服務條款</h1>
-<p>最後更新：2026-12-13。</p>
+<p>最後更新：2026-12-15。</p>
 <ul>
 <li>聚會協調站是 Alpha 測試版，免費提供，可能隨時變更、中斷或結束，不保證提案一定成功。</li>
 <li>你透過自己的 AI 助理（例如 Meta Muse）使用本服務。助理代表你做的回覆，視為你的回覆。</li>
