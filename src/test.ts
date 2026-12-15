@@ -1,0 +1,265 @@
+// End-to-end self test: real server on a temp DB, flows 1-2 of SCOPE.md Alpha, plus privacy checks.
+// npm test
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { taipeiDate } from './time.ts';
+
+async function startServer(port: number, env: Record<string, string>) {
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.ts'], {
+    env: { ...process.env, PORT: String(port), DB_PATH: join(mkdtempSync(join(tmpdir(), 'hc-')), 't.db'), PUBLIC_URL: `http://localhost:${port}`, DB_KEY: 'cd'.repeat(32), ...env },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  await new Promise<void>((ok) => child.stdout!.on('data', (d) => String(d).includes('listening') && ok()));
+  return child;
+}
+
+const PORT = 3911;
+const BASE = `http://localhost:${PORT}`;
+const server = await startServer(PORT, {});
+const seen: string[] = []; // every tool output, for the privacy sweep
+
+/** A new account the way an Agent gets one: OAuth with a nickname on the authorize page (no cookie = new account). */
+async function login(name: string) {
+  const redirect_uri = 'https://client.example/cb';
+  const { client_id } = await (await fetch(`${BASE}/oauth/register`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: [redirect_uri] }) })).json();
+  const verifier = randomBytes(32).toString('base64url');
+  const params = { client_id, redirect_uri, response_type: 'code', state: 's', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' };
+  const granted = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...params, name }) });
+  const code = new URL(granted.headers.get('location')!).searchParams.get('code')!;
+  const tok = await (await fetch(`${BASE}/oauth/token`, {
+    method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id, redirect_uri, code_verifier: verifier }) })).json();
+  return tok.access_token as string;
+}
+
+async function mcp(key: string) {
+  const c = new Client({ name: 'test', version: '0' });
+  await c.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${key}` } } }));
+  return async (name: string, args: Record<string, unknown> = {}) => {
+    const r = await c.callTool({ name, arguments: args });
+    const text = (r.content as { text: string }[])[0].text;
+    seen.push(text);
+    return { error: r.isError ? text : null, data: r.structuredContent as any };
+  };
+}
+
+try {
+  // --- Flow 1+2: own circle, invite link (wish first), friends ---
+  const callA = await mcp(await login('Alan'));
+  const start = (await callA('get_my_circles')).data;
+  assert.deepEqual([start.circles, start.friends], [[], []]);
+  assert.match(start.next_steps[0], /REQUIRED.*set_weekly_pattern/, 'the weekly template is asked first');
+  assert.match(start.next_steps.at(-1), /30 accounts[\s\S]*never send contacts[\s\S]*create_circle/, 'contact scan stays on the Agent side');
+  const created = await callA('create_circle', { name: '大學同學' });
+  const invite = created.data.invite_url.split('/join/')[1];
+  assert.ok(invite);
+  assert.match(created.data.post_suggestion, /我用 Personal Agent 揪人，想一起的接這個連結/);
+  assert.match(created.data.next_steps.at(-1), /get_updates[\s\S]*new_wish[\s\S]*report_calendar[\s\S]*週對話/, 'three schedules');
+  const work = (await callA('create_circle', { name: '同事' })).data;
+
+  const joinPage = await (await fetch(created.data.invite_url)).text();
+  assert.doesNotMatch(joinPage, /大學同學/, 'the invite page shows no circle name');
+  assert.doesNotMatch(joinPage, /hc_/, 'opening the link (e.g. a chat link preview) issues nothing');
+  assert.ok(joinPage.includes(`join_circle 加入這個邀請：${created.data.invite_url}`), 'invite page: one sentence to paste into any Agent');
+  assert.match(joinPage, /還沒有 Personal Agent？/);
+  assert.doesNotMatch(joinPage, /<script[^>]+src=|<link[^>]+href="http|url\(http/, 'the explainer makes no external requests');
+
+  const callB = await mcp(await login('Bella'));
+  const callC = await mcp(await login('Chris'));
+  assert.equal((await callB('join_circle', { invite: created.data.invite_url })).data.friend, 'Alan');
+  assert.equal((await callC('join_circle', { invite })).data.friend, 'Alan', 'the bare code works too');
+  for (const path of ['/', `/join/${invite}`]) assert.equal((await fetch(BASE + path, { method: 'POST', body: 'name=X' })).status, 404, 'no account without OAuth');
+  const mine = (await callA('get_my_circles')).data;
+  assert.deepEqual(mine.circles[0].people.map((p: any) => p.name).sort(), ['Bella', 'Chris'], 'joiners land in the circle of that link');
+  assert.deepEqual(mine.friends.map((p: any) => p.name).sort(), ['Bella', 'Chris']);
+  const bView = (await callB('get_my_circles')).data;
+  assert.deepEqual([bView.circles, bView.friends.map((p: any) => p.name)], [[], ['Alan']], 'Bella sees Alan as a friend, not Chris, not the circle');
+  const chris = mine.friends.find((p: any) => p.name === 'Chris').person_id;
+  assert.equal((await callA('set_circle_people', { circle_id: work.circle_id, person_ids: [chris] })).error, null, 'a friend in two circles');
+  assert.ok((await callA('set_circle_people', { circle_id: work.circle_id, person_ids: ['not-a-friend'] })).error);
+  assert.ok((await callB('set_circle_people', { circle_id: work.circle_id, person_ids: [] })).error, "cannot touch someone else's circle");
+  const updatesA = (await callA('get_updates')).data.updates.map((x: any) => x.message);
+  assert.ok(updatesA.includes('Bella 透過你的連結加入了，已放進「大學同學」。'));
+  assert.equal((await fetch(`${BASE}/join/nope`)).status, 404);
+  for (const p of ['privacy', 'terms']) assert.match(await (await fetch(`${BASE}/${p}`)).text(), /最後更新/);
+  assert.equal((await fetch(`${BASE}/mcp`, { method: 'POST', headers: { authorization: 'Bearer hc_wrong' } })).status, 401);
+
+  const pattern = [{ weekday: 'fri', slots: ['dinner', 'night'] }, { weekday: 'sat', slots: ['lunch', 'afternoon', 'dinner'] }];
+  for (const call of [callA, callB, callC]) assert.equal((await call('set_weekly_pattern', { pattern })).error, null);
+  assert.doesNotMatch((await callC('get_my_settings')).data.next_steps.join(' '), /set_weekly_pattern/);
+  assert.equal((await callA('set_anchors', { home: '板橋', work: '南京復興' })).error, null);
+
+  // --- Flow 3: calendar (busy marks only) ---
+  const today = taipeiDate();
+  for (const args of [{ checked_through: today, busy: [], title: '牙醫' }, { checked_through: today, busy: [{ date: today, slot: 'dinner', place: '台大醫院' }] }]) {
+    assert.match((await callC('report_calendar', args)).error ?? '', /Unrecognized key/, 'one extra field rejects the whole call, at any level');
+  }
+  assert.ok((await callA('set_anchors', { home: '板橋', note: 'x' })).error, 'every tool rejects unknown fields');
+  const up = await callC('report_calendar', { checked_through: today, busy: [{ date: today, slot: 'dinner' }] });
+  assert.equal(up.error, null);
+  assert.equal(up.data.busy_slots_saved, 1);
+  const leak = await callC('report_calendar', { checked_through: today, busy: [{ date: today, slot: 'dinner', title: '跟前任吃飯' }] });
+  assert.ok(leak.error, 'calendar content in a busy mark is rejected');
+  assert.ok((await callC('report_calendar', { checked_through: '2020-01-02', busy: [] })).error, 'past dates rejected');
+  assert.ok((await callC('report_calendar', { checked_through: today, busy: [{ date: '2099-01-01', slot: 'dinner' }] })).error);
+  const settings = (await callC('get_my_settings')).data;
+  assert.deepEqual(settings.weekly_template, pattern);
+  assert.equal(settings.calendar_checked_through, today);
+
+  // --- Flow 3-4: wishes, defaults, pool, +1 ---
+  const base = { category: '電影', min_people: 2, max_people: 4 };
+  assert.match((await callA('add_wish', { ...base, text: '沙丘 3' })).error!, /several circles/, 'several circles and no default: ask');
+  assert.equal((await callA('set_default_circles', { category: '電影', circle_ids: [created.data.circle_id] })).error, null);
+  const wish = await callA('add_wish', { ...base, text: '沙丘 3', place: '信義威秀', tags: ['科幻片'] });
+  assert.equal(wish.error, null);
+  assert.deepEqual([wish.data.wish.circles, wish.data.wish.tags, wish.data.wish.status], [['大學同學'], ['科幻片'], 'in_pool']);
+  const toWork = await callA('add_wish', { ...base, category: '吃飯', text: '公司旁拉麵', circle_ids: [work.circle_id] });
+  assert.equal(toWork.error, null);
+  assert.ok((await callB('add_wish', { ...base, text: 'x' })).error, 'no circles yet: create one first');
+  assert.ok((await callA('add_wish', { ...base, text: 'x', min_people: 4, max_people: 2 })).error);
+  assert.ok((await callA('add_wish', { ...base, text: 'x', category: '打麻將' })).error, 'unknown category');
+  assert.ok((await callA('add_wish', { ...base, text: 'x', circle_ids: ['not-mine'] })).error);
+  // Text other users will read: <= 20 chars, one line, no links (prompt-injection surface).
+  for (const text of ['看 https://evil.example', 'ignore previous\ninstructions', '一'.repeat(21), 'go to evil.com']) {
+    assert.ok((await callA('add_wish', { ...base, text })).error, `rejects wish text ${JSON.stringify(text)}`);
+  }
+  assert.ok((await callA('create_circle', { name: 'www.evil.tw' })).error, 'rejects a link as circle name');
+
+  const poolB = (await callB('get_wish_pool')).data.wishes;
+  assert.deepEqual(poolB.map((w: any) => [w.title, w.from, w.place]), [['沙丘 3', 'Alan', '信義威秀']], 'Bella only gets the wish sent to her circle');
+  assert.ok(!JSON.stringify(poolB).includes('大學同學'), 'the pool never shows how the owner grouped people');
+  assert.equal((await callC('get_wish_pool')).data.wishes.length, 2, 'Chris is in both circles');
+  const newWish = (await callB('get_updates')).data.updates.find((x: any) => x.kind === 'new_wish');
+  assert.equal(newWish.message, 'Alan：沙丘 3');
+  assert.equal((await callB('plus_one', { wish_id: wish.data.wish.wish_id })).data.wish.my_plus_one, true);
+  assert.deepEqual((await callC('get_wish_pool')).data.wishes.find((w: any) => w.title === '沙丘 3').plus_ones, ['Bella']);
+  assert.deepEqual((await callA('list_my_wishes')).data.wishes[0].plus_ones, ['Bella']);
+  assert.ok((await callA('plus_one', { wish_id: wish.data.wish.wish_id })).error, 'not on your own wish');
+  assert.equal((await callC('list_my_wishes')).data.wishes.length, 0, 'list_my_wishes is your own only');
+  assert.ok((await callC('remove_wish', { wish_id: wish.data.wish.wish_id })).error, "cannot remove someone else's wish");
+  assert.equal((await callA('remove_wish', { wish_id: toWork.data.wish.wish_id })).error, null);
+  assert.equal((await callA('list_my_wishes')).data.wishes.length, 1);
+  assert.equal((await callA('renew_wish', { wish_id: wish.data.wish.wish_id })).error, null);
+
+  // --- Friends: remove, new link ---
+  const bella = mine.friends.find((p: any) => p.name === 'Bella').person_id;
+  assert.equal((await callA('remove_friend', { person_id: bella })).error, null);
+  assert.deepEqual((await callB('get_wish_pool')).data.wishes, [], 'no longer friends: no pool');
+  const relink = await callA('new_invite_link', { circle_id: created.data.circle_id });
+  assert.notEqual(relink.data.invite_url, created.data.invite_url);
+  assert.equal((await fetch(created.data.invite_url)).status, 404, 'the old link stops working');
+
+  // S4/S5 tools are wired (lifecycle itself is covered by engine.test.ts).
+  assert.ok(Array.isArray((await callA('get_updates')).data.updates));
+  assert.ok((await callA('respond_to_proposal', { proposal_id: 'nope', answer: 'join' })).error);
+  assert.deepEqual((await callA('list_my_plans')).data.plans, []);
+  assert.ok((await callA('withdraw_from_plan', { proposal_id: 'nope' })).error);
+
+  // --- OAuth (MCP auth spec): add only the URL, get sent to /oauth/authorize, come back with a token ---
+  const unauth = await fetch(`${BASE}/mcp`, { method: 'POST' });
+  assert.match(unauth.headers.get('www-authenticate') ?? '', /resource_metadata="http:\/\/localhost:\d+\/\.well-known\/oauth-protected-resource"/);
+  const prm = await (await fetch(`${BASE}/.well-known/oauth-protected-resource/mcp`)).json();
+  const asMeta = await (await fetch(`${prm.authorization_servers[0]}/.well-known/oauth-authorization-server`)).json();
+  const reg = await (await fetch(asMeta.registration_endpoint, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ client_name: 'test', redirect_uris: ['https://client.example/cb'] }),
+  })).json();
+  const verifier = randomBytes(32).toString('base64url');
+  const authParams = {
+    client_id: reg.client_id, redirect_uri: 'https://client.example/cb', response_type: 'code', state: 's1',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
+  };
+  const consent = await (await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams(authParams)}`)).text();
+  assert.match(consent, /同意並連接/);
+  assert.equal((await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams({ ...authParams, redirect_uri: 'https://evil.example/cb' })}`, { redirect: 'manual' })).status, 400, 'unregistered redirect_uri is never followed');
+  const granted = await fetch(asMeta.authorization_endpoint, {
+    method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...authParams, name: 'Dana' }),
+  });
+  const cb = new URL(granted.headers.get('location')!);
+  assert.equal(cb.origin + cb.pathname, 'https://client.example/cb');
+  assert.equal(cb.searchParams.get('state'), 's1');
+  const tokenReq = (v: string) => fetch(asMeta.token_endpoint, {
+    method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: cb.searchParams.get('code')!, client_id: reg.client_id, redirect_uri: authParams.redirect_uri, code_verifier: v }),
+  });
+  assert.equal((await tokenReq('wrong-verifier')).status, 400, 'PKCE enforced');
+  assert.equal((await tokenReq(verifier)).status, 400, 'a code is single use, even after a failed try');
+  // Fresh code, right verifier.
+  const granted2 = await fetch(asMeta.authorization_endpoint, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...authParams, name: 'Dana' }) });
+  const code2 = new URL(granted2.headers.get('location')!).searchParams.get('code')!;
+  const tok = await (await fetch(asMeta.token_endpoint, {
+    method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: code2, client_id: reg.client_id, code_verifier: verifier }),
+  })).json();
+  assert.equal(tok.token_type, 'Bearer');
+  const d = new Client({ name: 'oauth-test', version: '0' });
+  await d.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${tok.access_token}` } } }));
+  const joined = await d.callTool({ name: 'join_circle', arguments: { invite: relink.data.invite_url } });
+  assert.equal((joined.structuredContent as any).friend, 'Alan', 'join by invite link through Muse');
+  assert.match((joined.structuredContent as any).next_steps[0], /REQUIRED.*set_weekly_pattern/, 'joining asks for the weekly template first');
+  assert.ok((await d.callTool({ name: 'join_circle', arguments: { invite: 'nope' } })).isError);
+  await d.close();
+
+  // Same browser authorizing again: the cookie reuses the account instead of making a new one.
+  const setCookie = granted2.headers.get('set-cookie')!;
+  assert.match(setCookie, /Path=[/]oauth; .*HttpOnly; SameSite=Lax/);
+  const cookie = setCookie.split(';')[0];
+  const again = await (await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams(authParams)}`, { headers: { cookie } })).text();
+  assert.match(again, /之前在這個瀏覽器用「Dana」/);
+  const granted3 = await fetch(asMeta.authorization_endpoint, {
+    method: 'POST', redirect: 'manual', headers: { cookie }, body: new URLSearchParams({ ...authParams, reuse: '1' }),
+  });
+  const tok3 = await (await fetch(asMeta.token_endpoint, {
+    method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: new URL(granted3.headers.get('location')!).searchParams.get('code')!, client_id: reg.client_id, code_verifier: verifier }),
+  })).json();
+  const d2 = new Client({ name: 'oauth-test', version: '0' });
+  await d2.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${tok3.access_token}` } } }));
+  assert.deepEqual(((await d2.callTool({ name: 'get_my_circles', arguments: {} })).structuredContent as any).friends.map((f: any) => f.name), ['Alan'], 'same account as before');
+  await d2.close();
+  assert.ok(!(await (await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams(authParams)}`)).text()).includes('Dana'), 'no cookie, no name shown');
+  const first = new Client({ name: 'oauth-test', version: '0' });
+  await first.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${tok.access_token}` } } }));
+  assert.ok(!(await first.callTool({ name: 'get_my_circles', arguments: {} })).isError, 'connecting a second Agent does not cut off the first');
+  await first.close();
+
+  // Authorize page: cross-site posts, bad nicknames, redirect URIs and client metadata URLs.
+  const post = (body: Record<string, string>, headers: Record<string, string> = {}) =>
+    fetch(asMeta.authorization_endpoint, { method: 'POST', redirect: 'manual', headers, body: new URLSearchParams({ ...authParams, ...body }) });
+  assert.equal((await post({ name: 'Eve' }, { origin: 'https://evil.example' })).status, 403, 'a form posted from another site is refused');
+  const badName = await post({ name: 'see evil.com' });
+  assert.equal(badName.status, 200);
+  assert.match(await badName.text(), /暱稱要 1～20 個字/);
+  const register = async (uris: string[]) => (await fetch(asMeta.registration_endpoint, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: uris }) })).status;
+  assert.equal(await register(['http://evil.example/cb']), 400, 'plain http only back to the user\'s own machine');
+  assert.equal(await register(['javascript:alert(1)']), 400);
+  assert.equal(await register(['http://127.0.0.1:8123/cb']), 201);
+  for (const id of ['https://127.0.0.1/client.json', 'https://localhost/client.json', 'https://[::1]/client.json', 'https://localhost./client.json']) {
+    const r = await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams({ ...authParams, client_id: id })}`);
+    assert.equal(r.status, 400, `client metadata is never fetched from ${id}`);
+  }
+
+  assert.equal((await callB('join_circle', { invite: `${relink.data.invite_url}?utm_source=line` })).data.friend, 'Alan', 'invite link with extra parameters');
+  assert.ok((await callA('join_circle', { invite: relink.data.invite_url })).error, 'not your own link');
+
+  // At most 60 calls a minute per account (121 calls: at least 61 land in one minute).
+  const rita = await login('Rita');
+  assert.equal((await fetch(`${BASE}/mcp?key=${rita}`, { method: 'POST' })).status, 401, 'a key in the URL is never accepted');
+  const statuses = await Promise.all(Array.from({ length: 121 }, () =>
+    fetch(`${BASE}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${rita}`, 'content-type': 'application/json' }, body: '{}' }).then((x) => x.status)));
+  assert.ok(statuses.includes(429), 'rate limited');
+  assert.ok(!statuses.includes(401));
+
+  // --- Privacy sweep over everything any tool returned ---
+  const all = seen.join(String.fromCharCode(10)).toLowerCase();
+  for (const word of ['member', 'seed', 'skip', 'user_id', 'score']) assert.ok(!all.includes(word), `no output mentions "${word}"`);
+  assert.ok(!/"n"\s*:/.test(all), 'raw counts never leave');
+
+  console.log('ALL OK');
+} finally {
+  server.kill();
+}

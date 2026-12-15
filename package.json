@@ -1,0 +1,28 @@
+{
+  "name": "hangout-coordinator",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "typecheck": "tsc",
+    "add-user": "node --disable-warning=ExperimentalWarning src/admin.ts add-user",
+    "check": "node src/check.ts",
+    "test": "node --disable-warning=ExperimentalWarning src/engine.test.ts && node --disable-warning=ExperimentalWarning src/test.ts",
+    "privacy-check": "node --disable-warning=ExperimentalWarning src/privacy-check.ts",
+    "rekey": "node --disable-warning=ExperimentalWarning src/admin.ts rekey"
+  },
+  "license": "ISC",
+  "private": "true",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "better-sqlite3-multiple-ciphers": "^13.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}
