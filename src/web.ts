@@ -193,8 +193,8 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
   if (req.method !== 'GET') return false;
   if (circle) landingPage(res, `${config.publicUrl}/join/${circle}`);
   else if (path === '/') rawHtml(res, LANDING_HTML.replaceAll('{{MCP_URL}}', `${config.publicUrl}/mcp`).replaceAll('{{PUBLIC_URL}}', config.publicUrl));
-  else if (path === '/setup' || path === '/prototype/onboarding') rawHtml(res, ONBOARDING_HTML);
-  else if (path === '/pool' || path === '/prototype/pool') rawHtml(res, POOL_MAP_HTML);
+  else if (path === '/setup' || path === '/prototype/onboarding') rawHtml(res, ONBOARDING_HTML.replaceAll('{{PUBLIC_URL}}', config.publicUrl));
+  else if (path === '/pool' || path === '/prototype/pool') rawHtml(res, POOL_MAP_HTML.replaceAll('{{PUBLIC_URL}}', config.publicUrl));
   else if (path === '/privacy') page(res, 200, '隱私權政策', PRIVACY);
   else if (path === '/terms') page(res, 200, '服務條款', TERMS);
   else return false;

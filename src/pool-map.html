@@ -3,112 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聚會協調站 — 好友許願池地圖</title>
+<title>聚會協調站 — Pool 好友許願池地圖</title>
 <style>
   :root{
-    color-scheme:light dark;
-    --fg:#161615;--bg:#faf9f5;--muted:#63625d;--accent:#1f6f5c;--accent-h:#17594a;--accent-soft:rgba(31,111,92,.13);
-    --coral:#e05638;--coral-soft:rgba(224,86,56,.13);
-    --card:#ffffff;--soft:#f2f0ea;--line:#e2dfd6;
-    --map-bg:#eef2ec;--map-land:#f7f6f0;--map-river:#cbe1ec;--map-road:#e3e0d6;--map-lbl:#8f8d84;
-  }
-  @media (prefers-color-scheme:dark){
-    :root{
-      --fg:#f0efe9;--bg:#141413;--muted:#9e9c95;--accent:#5cc3a6;--accent-h:#74d4b9;--accent-soft:rgba(92,195,166,.18);
-      --coral:#f2775b;--coral-soft:rgba(242,119,91,.18);
-      --card:#1d1c1b;--soft:#262523;--line:#353330;
-      --map-bg:#161a1c;--map-land:#1f2220;--map-river:#1c3645;--map-road:#2c2f2d;--map-lbl:#6e726e;
-    }
+    --cream:#FDF8F3;--linen:#F6ECE1;--sand:#EBDCCB;--white:#FFFFFF;
+    --coral:#EC5A38;--coral-d:#D24727;--coral-soft:rgba(236,90,56,.12);
+    --olive:#535B23;--olive-soft:#EEF2E3;
+    --ink:#2B231E;--muted:#645850;
+    --map-bg:#FBF5ED;--map-land:#F4EAD9;--map-river:#CCE0F2;--map-park:#DDE6CE;--map-lbl:#8C7B6B;
+    --shadow:0 10px 28px -12px rgba(43,35,30,.10);
+    --shadow-card:0 4px 18px -4px rgba(43,35,30,.06);
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Noto Sans TC",sans-serif;-webkit-font-smoothing:antialiased}
-  .wrap{max-width:720px;margin:0 auto;padding:20px 14px 48px}
+  body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.6 "Noto Sans TC",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
 
-  /* Header */
-  .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:14px}
-  .kicker{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--accent);display:block;margin-bottom:3px}
-  h1{font-size:1.5rem;line-height:1.22;letter-spacing:-.02em;margin:0}
-  .view-switch{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
-  .v-btn{appearance:none;border:0;background:transparent;color:var(--muted);padding:5px 11px;border-radius:7px;font:700 12.5px/1.2 inherit;cursor:pointer}
-  .v-btn[aria-pressed="true"]{background:var(--card);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+  /* Shared Top Header (matches Landing Page) */
+  .site-hd{position:sticky;top:0;z-index:40;background:rgba(253,248,243,.92);backdrop-filter:blur(10px);border-bottom:1px solid rgba(235,220,203,.85)}
+  .site-hd-in{max-width:1024px;margin:0 auto;padding:0 16px;height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto}
+  .brand-ico{width:32px;height:32px;border-radius:11px;background:var(--coral);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+  .brand-name{font-family:"Noto Serif TC",Georgia,serif;font-weight:700;font-size:17px;letter-spacing:-.01em}
+  .brand-tag{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--olive-soft);color:var(--olive)}
+  .nav-pills{display:inline-flex;align-items:center;gap:3px;background:var(--linen);border:1px solid var(--sand);padding:3px;border-radius:999px;font-size:13px;font-weight:600}
+  .nav-pills a{padding:4px 13px;border-radius:999px;color:var(--muted);transition:color .15s}
+  .nav-pills a:hover{color:var(--ink)}
+  .nav-pills a[aria-current="page"]{background:var(--white);color:var(--ink);box-shadow:0 1px 4px rgba(43,35,30,.08)}
+  .hd-cta{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:var(--coral);color:#fff;font-size:13px;font-weight:700;transition:background .15s}
+  .hd-cta:hover{background:var(--coral-d)}
+  @media (max-width:560px){.brand-tag,.hd-cta{display:none}}
+
+  .wrap{max-width:780px;margin:0 auto;padding:26px 16px 56px}
+
+  /* Page Header */
+  .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:16px}
+  .kicker{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--olive-soft);color:var(--olive);margin-bottom:6px}
+  h1{font-family:"Noto Serif TC",Georgia,serif;font-size:1.65rem;line-height:1.22;letter-spacing:-.02em;margin:0}
+  .view-switch{display:inline-flex;background:var(--linen);border:1px solid var(--sand);border-radius:999px;padding:3px;gap:3px}
+  .v-btn{appearance:none;border:0;background:transparent;color:var(--muted);padding:5px 12px;border-radius:999px;font:700 12.5px/1.2 inherit;cursor:pointer}
+  .v-btn[aria-pressed="true"]{background:var(--white);color:var(--ink);box-shadow:0 1px 4px rgba(43,35,30,.10)}
 
   /* Filters */
-  .filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center}
-  .f-chip{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:5px 11px;font:600 12px/1.2 inherit;cursor:pointer}
-  .f-chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+  .filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;align-items:center}
+  .f-chip{appearance:none;border:1px solid var(--sand);background:var(--white);color:var(--muted);border-radius:999px;padding:5px 12px;font:600 12.5px/1.2 inherit;cursor:pointer;transition:all .14s}
+  .f-chip:hover{color:var(--ink);border-color:var(--ink)}
+  .f-chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
   .f-chip.unvoted[aria-pressed="true"]{background:var(--coral);color:#fff;border-color:var(--coral)}
-  @media (prefers-color-scheme:dark){.f-chip.unvoted[aria-pressed="true"]{color:#1b0c08}}
 
-  /* Map Stage */
-  .map-card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative}
-  .map-stage{position:relative;width:100%;aspect-ratio:16/11;min-height:300px;background:var(--map-bg);overflow:hidden}
+  /* Map Card */
+  .map-card{background:var(--white);border:1px solid var(--sand);border-radius:22px;overflow:hidden;box-shadow:var(--shadow)}
+  .map-stage{position:relative;width:100%;aspect-ratio:16/10.5;min-height:300px;background:var(--map-bg);overflow:hidden}
   @media (max-width:480px){.map-stage{aspect-ratio:4/3.6;min-height:290px}}
   .map-svg{width:100%;height:100%;display:block}
-  .map-badge{position:absolute;top:10px;left:10px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;color:var(--muted);opacity:.94}
+  .map-badge{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.94);border:1px solid var(--sand);border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:700;color:var(--muted)}
 
-  /* Interactive Map Pins */
+  /* Pins */
   .pin{
     position:absolute;transform:translate(-50%,-100%);
     appearance:none;border:0;background:transparent;padding:0;cursor:pointer;
-    display:flex;flex-direction:column;align-items:center;z-index:2;
-    transition:transform .14s;
+    display:flex;flex-direction:column;align-items:center;z-index:2;transition:transform .14s;
   }
   .pin:hover{transform:translate(-50%,-105%) scale(1.04);z-index:5}
   .pin.active{transform:translate(-50%,-106%) scale(1.07);z-index:6}
   .pin-pill{
     display:inline-flex;align-items:center;gap:5px;
-    background:var(--card);color:var(--fg);border:2px solid var(--accent);
-    border-radius:999px;padding:4px 9px 4px 7px;
-    font:700 12px/1.15 system-ui,-apple-system,"Noto Sans TC",sans-serif;
-    white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.18);
+    background:var(--white);color:var(--ink);border:2px solid var(--olive);
+    border-radius:999px;padding:4px 10px 4px 8px;
+    font:700 12px/1.15 "Noto Sans TC",system-ui,sans-serif;
+    white-space:nowrap;box-shadow:0 4px 12px rgba(43,35,30,.14);
   }
   @media (max-width:480px){.pin-pill{font-size:11px;padding:3px 7px 3px 6px;gap:4px}}
-  .pin.active .pin-pill{background:var(--accent);color:#fff}
-  @media (prefers-color-scheme:dark){.pin.active .pin-pill{color:#0b1915}}
+  .pin.active .pin-pill{background:var(--olive);color:#fff}
   .pin.voted .pin-pill{border-color:var(--coral)}
   .pin.voted.active .pin-pill{background:var(--coral);color:#fff}
-  @media (prefers-color-scheme:dark){.pin.voted.active .pin-pill{color:#1b0c08}}
-  .pin-cnt{font-size:10.5px;padding:1px 5px;border-radius:999px;background:var(--soft);color:var(--fg)}
-  .pin.active .pin-cnt{background:rgba(255,255,255,.25);color:inherit}
-  .pin-stem{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid var(--accent);margin-top:-1px}
+  .pin-cnt{font-size:10.5px;padding:1px 6px;border-radius:999px;background:var(--linen);color:var(--ink)}
+  .pin.active .pin-cnt{background:rgba(255,255,255,.22);color:#fff}
+  .pin-stem{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid var(--olive);margin-top:-1px}
   .pin.voted .pin-stem{border-top-color:var(--coral)}
 
-  /* Selected Wish Detail Drawer */
-  .detail{padding:15px 16px;border-top:1px solid var(--line);background:var(--card);display:grid;gap:10px}
+  /* Detail Drawer */
+  .detail{padding:16px 18px;border-top:1px solid var(--sand);background:var(--white);display:grid;gap:10px}
   .d-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px}
   .d-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}
-  .d-cat{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+  .d-cat{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--olive-soft);color:var(--olive)}
   .d-place{font-size:12px;color:var(--muted);font-weight:600}
-  .d-title{font-size:1.15rem;font-weight:800;margin:0}
+  .d-title{font-family:"Noto Serif TC",Georgia,serif;font-size:1.2rem;font-weight:700;margin:0}
   .d-from{font-size:12.5px;color:var(--muted);margin:2px 0 0}
   .d-people{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
-  .p-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--fg);font-weight:600;font-size:12px}
+  .p-tag{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--linen);color:var(--ink);font-weight:600;font-size:12px}
   .p-tag.me{background:var(--coral-soft);color:var(--coral)}
   .d-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  .btn-plus{appearance:none;border:0;border-radius:10px;padding:9px 16px;font:800 13.5px/1.2 inherit;cursor:pointer;background:var(--coral);color:#fff;transition:opacity .15s}
-  @media (prefers-color-scheme:dark){.btn-plus{color:#1b0c08}}
-  .btn-plus.done{background:var(--accent);color:#fff}
-  @media (prefers-color-scheme:dark){.btn-plus.done{color:#0b1915}}
-  .btn-copy{appearance:none;border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:10px;padding:9px 13px;font:600 12.5px/1.2 inherit;cursor:pointer}
-  .d-note{font-size:11.5px;color:var(--muted);margin:0}
+  .btn-plus{appearance:none;border:0;border-radius:999px;padding:9px 18px;font:700 13.5px/1.2 inherit;cursor:pointer;background:var(--coral);color:#fff;transition:background .15s}
+  .btn-plus:hover{background:var(--coral-d)}
+  .btn-plus.done{background:var(--olive)}
+  .btn-plus.done:hover{background:#434a1c}
+  .btn-copy{appearance:none;border:1px solid var(--sand);background:var(--cream);color:var(--ink);border-radius:999px;padding:9px 14px;font:600 12.5px/1.2 inherit;cursor:pointer}
+  .btn-copy:hover{background:var(--linen)}
+  .d-note{font-size:12px;color:var(--muted);margin:0}
 
-  /* List View & Flexible-Location Section */
-  .sec-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:20px 0 10px}
-  .sec-hd h2{font-size:1rem;margin:0}
+  /* List & Flex Section */
+  .sec-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:24px 0 12px}
+  .sec-hd h2{font-family:"Noto Serif TC",Georgia,serif;font-size:1.08rem;margin:0}
   .sec-hd span{font-size:12px;color:var(--muted)}
   .wish-list{display:grid;gap:10px}
-  .w-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
-  .w-card.selected{border-color:var(--accent)}
+  .w-card{background:var(--white);border:1px solid var(--sand);border-radius:16px;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;box-shadow:var(--shadow-card)}
+  .w-card.selected{border-color:var(--olive)}
   .w-left{min-width:200px;flex:1}
-  .w-title{font-size:.98rem;font-weight:800;margin:3px 0}
+  .w-title{font-size:1rem;font-weight:700;margin:3px 0}
   .w-sub{font-size:12.5px;color:var(--muted)}
-  .privacy-foot{margin-top:18px;padding:10px 13px;border-radius:10px;background:var(--soft);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
+  .privacy-foot{margin-top:20px;padding:12px 14px;border-radius:14px;background:var(--linen);border:1px solid var(--sand);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}
   .hidden{display:none !important}
 </style>
 </head>
 <body>
+<header class="site-hd">
+  <div class="site-hd-in">
+    <a href="{{PUBLIC_URL}}/" class="brand">
+      <span class="brand-ico" aria-hidden="true">聚</span>
+      <span class="brand-name">聚會協調站</span>
+      <span class="brand-tag">Alpha</span>
+    </a>
+    <nav class="nav-pills" aria-label="主要頁面">
+      <a href="{{PUBLIC_URL}}/">介紹</a>
+      <a href="{{PUBLIC_URL}}/setup">Setup</a>
+      <a href="{{PUBLIC_URL}}/pool" aria-current="page">Pool</a>
+    </nav>
+    <a href="{{PUBLIC_URL}}/#screen-join" class="hd-cta">接上 Agent</a>
+  </div>
+</header>
+
 <div class="wrap">
-  <header class="top">
+  <div class="top">
     <div>
       <span class="kicker">WISH POOL · 好友許願池</span>
       <h1>朋友們最近想做什麼？</h1>
@@ -117,7 +142,7 @@
       <button type="button" class="v-btn" id="v-map" aria-pressed="true">🗺️ 地圖</button>
       <button type="button" class="v-btn" id="v-list" aria-pressed="false">📋 清單</button>
     </div>
-  </header>
+  </div>
 
   <div class="filters" id="filters">
     <button type="button" class="f-chip" data-cat="ALL" aria-pressed="true">全部 (<span id="cnt-all">0</span>)</button>
@@ -129,53 +154,54 @@
     <button type="button" class="f-chip unvoted" id="f-unvoted" aria-pressed="false">只看我還沒 +1</button>
   </div>
 
-  <!-- Map View -->
   <section class="map-card" id="map-section">
     <div class="map-stage" id="map-stage">
-      <!-- Stylized Taipei Vector Map (zero external resources) -->
-      <svg class="map-svg" viewBox="0 0 640 440" preserveAspectRatio="xMidYMid slice" aria-label="台北市簡化許願地圖">
-        <rect width="640" height="440" fill="var(--map-bg)"/>
-        <!-- Taipei Basin Landmass -->
-        <path d="M120,30 L590,30 L610,395 L165,410 L110,275 Z" fill="var(--map-land)"/>
-        <!-- Tamsui River (West) & Xindian River (South) & Keelung River (North) -->
-        <path d="M135,0 C115,95 145,175 110,255 C95,290 125,355 185,440" fill="none" stroke="var(--map-river)" stroke-width="26" stroke-linecap="round"/>
-        <path d="M130,118 C215,95 295,125 385,112 C465,100 540,78 640,95" fill="none" stroke="var(--map-river)" stroke-width="16" stroke-linecap="round"/>
-        <path d="M128,288 C215,322 300,348 395,382 C455,404 510,418 575,440" fill="none" stroke="var(--map-river)" stroke-width="14" stroke-linecap="round"/>
+      <!-- Warm Taipei Vector Map (matches Landing Page style, zero external requests) -->
+      <svg class="map-svg" viewBox="0 0 640 420" preserveAspectRatio="xMidYMid slice" aria-label="台北市簡化許願地圖">
+        <rect width="640" height="420" fill="var(--map-bg)"/>
+        <path d="M90,34 Q210,18 360,26 L585,32 Q620,65 616,185 L605,360 Q555,395 420,398 L165,390 Q95,350 90,255 Z" fill="var(--map-land)" opacity=".75"/>
+        <!-- Da'an Forest Park -->
+        <rect x="292" y="238" width="54" height="48" rx="10" fill="var(--map-park)" stroke="#C5D4AE" stroke-width="1.2"/>
+        <text x="319" y="266" text-anchor="middle" font-size="10.5" fill="#535B23" font-weight="700">大安森林</text>
+        <!-- Rivers -->
+        <path d="M122,0 C108,95 135,175 104,250 C92,285 118,348 175,420" fill="none" stroke="var(--map-river)" stroke-width="24" stroke-linecap="round"/>
+        <path d="M118,112 C205,92 295,118 390,104 C475,92 545,74 640,88" fill="none" stroke="var(--map-river)" stroke-width="15" stroke-linecap="round"/>
+        <path d="M122,282 C215,318 308,342 405,374 C465,394 520,406 585,420" fill="none" stroke="var(--map-river)" stroke-width="13" stroke-linecap="round"/>
         <!-- Subtle MRT Lines -->
-        <!-- Blue Line (Bannan) -->
-        <path d="M150,248 L245,232 L355,228 L468,225 L565,212" fill="none" stroke="#3b82f6" stroke-opacity=".28" stroke-width="4" stroke-linecap="round"/>
-        <!-- Red Line (Tamsui-Xinyi) -->
-        <path d="M225,28 L250,145 L268,230 L345,262 L462,262 L525,272" fill="none" stroke="#ef4444" stroke-opacity=".28" stroke-width="4" stroke-linecap="round"/>
-        <!-- Green Line (Songshan-Xindian) -->
-        <path d="M475,180 L355,185 L252,195 L235,275 L295,355 L340,425" fill="none" stroke="#22c55e" stroke-opacity=".28" stroke-width="4" stroke-linecap="round"/>
-        <!-- District Watermarks -->
-        <g fill="var(--map-lbl)" font-size="12" font-weight="700" font-family="system-ui,'Noto Sans TC',sans-serif" opacity=".75">
-          <text x="205" y="75">士林</text>
-          <text x="450" y="138">內湖</text>
-          <text x="275" y="168">中山</text>
-          <text x="195" y="192">大同</text>
-          <text x="398" y="194">松山</text>
-          <text x="325" y="275">大安</text>
-          <text x="458" y="254">信義</text>
-          <text x="215" y="268">中正</text>
-          <text x="155" y="286">萬華</text>
-          <text x="355" y="368">文山・烏來方向 ↘</text>
+        <path d="M145,235 L248,224 L365,222 L480,218 L575,208" fill="none" stroke="#86AFE6" stroke-width="3.5" stroke-linecap="round" opacity=".7"/>
+        <path d="M220,24 L245,142 L262,222 L348,258 L468,258 L535,268" fill="none" stroke="#E48872" stroke-width="3.5" stroke-linecap="round" opacity=".7"/>
+        <path d="M482,174 L360,178 L250,188 L232,272 L292,348 L338,410" fill="none" stroke="#88A86C" stroke-width="3" stroke-linecap="round" opacity=".65"/>
+        <!-- Taipei 101 -->
+        <g>
+          <rect x="526" y="230" width="11" height="22" rx="2" fill="#EBB991" stroke="#B68358" stroke-width="1"/>
+          <polygon points="531.5,218 527,230 536,230" fill="#EBB991" stroke="#B68358" stroke-width="1"/>
+          <text x="531.5" y="266" text-anchor="middle" font-size="10.5" fill="#7D6B5D" font-weight="700">101</text>
+        </g>
+        <!-- District Labels -->
+        <g fill="var(--map-lbl)" font-size="12" font-weight="700" font-family="'Noto Sans TC',system-ui,sans-serif" opacity=".82">
+          <text x="198" y="72">士林</text>
+          <text x="455" y="132">內湖</text>
+          <text x="275" y="160">中山</text>
+          <text x="188" y="186">大同</text>
+          <text x="400" y="186">松山</text>
+          <text x="355" y="275">大安</text>
+          <text x="462" y="250">信義</text>
+          <text x="208" y="262">中正</text>
+          <text x="148" y="280">萬華</text>
+          <text x="362" y="362">文山・烏來方向 ↘</text>
         </g>
       </svg>
       <div class="map-badge">大台北簡圖 · 點圖釘看詳情</div>
       <div id="pin-layer"></div>
     </div>
 
-    <!-- Selected Pin Detail Drawer -->
     <div class="detail" id="detail-drawer"></div>
   </section>
 
-  <!-- List View (hidden when in map mode) -->
   <section id="list-section" class="hidden">
     <div class="wish-list" id="all-wish-list"></div>
   </section>
 
-  <!-- Flexible-location wishes (always shown under map) -->
   <section id="flex-section">
     <div class="sec-hd">
       <h2>📍 地點待定的願望</h2>
@@ -192,57 +218,20 @@
 
 <script>
 (() => {
-  // Sample data matching engine.ts poolFor(userId) output shape (privacy-safe: no circles, no slots, no skips)
   const WISHES = [
-    {
-      wish_id: 'w1', category: '電影', icon: '🎬', title: '沙丘 3', place: '信義威秀',
-      from: 'Alan', plus_ones: ['Bob', 'Cara'], my_plus_one: false, min_people: 3,
-      pos: { x: 74, y: 58 }, // % on map
-    },
-    {
-      wish_id: 'w2', category: '吃飯', icon: '🍜', title: '深夜雞白湯拉麵', place: '中山站',
-      from: 'Cara', plus_ones: ['Alan'], my_plus_one: true, min_people: 2,
-      pos: { x: 36, y: 34 },
-    },
-    {
-      wish_id: 'w3', category: '戶外', icon: '⛰️', title: '烏來泡湯吃烤香腸', place: '烏來老街',
-      from: 'Bob', plus_ones: ['Erin'], my_plus_one: false, min_people: 3,
-      pos: { x: 64, y: 88 },
-    },
-    {
-      wish_id: 'w4', category: '咖啡甜點', icon: '☕', title: '民生社區肉桂捲巡禮', place: '民生社區',
-      from: 'Erin', plus_ones: [], my_plus_one: false, min_people: 2,
-      pos: { x: 68, y: 46 },
-    },
-    {
-      wish_id: 'w5', category: '喝一杯', icon: '🍻', title: '精釀啤酒小酌', place: '公館 / 師大',
-      from: 'Alan', plus_ones: ['Cara'], my_plus_one: false, min_people: 3,
-      pos: { x: 47, y: 74 },
-    },
-    {
-      wish_id: 'w6', category: '咖啡甜點', icon: '☕', title: '找安靜咖啡廳各自工作', place: null,
-      from: 'Bob', plus_ones: ['Erin'], my_plus_one: false, min_people: 2,
-      pos: null,
-    },
-    {
-      wish_id: 'w7', category: '吃飯', icon: '🍜', title: '週末約吃麻辣鍋', place: null,
-      from: 'Cara', plus_ones: ['Alan', 'Bob'], my_plus_one: true, min_people: 4,
-      pos: null,
-    },
+    { wish_id: 'w1', category: '電影', icon: '🎬', title: '沙丘 3', place: '信義威秀', from: 'Alan', plus_ones: ['Bob', 'Cara'], my_plus_one: false, min_people: 3, pos: { x: 74, y: 58 } },
+    { wish_id: 'w2', category: '吃飯', icon: '🍜', title: '深夜雞白湯拉麵', place: '中山站', from: 'Cara', plus_ones: ['Alan'], my_plus_one: true, min_people: 2, pos: { x: 36, y: 34 } },
+    { wish_id: 'w3', category: '戶外', icon: '⛰️', title: '烏來泡湯吃烤香腸', place: '烏來老街', from: 'Bob', plus_ones: ['Erin'], my_plus_one: false, min_people: 3, pos: { x: 64, y: 88 } },
+    { wish_id: 'w4', category: '咖啡甜點', icon: '☕', title: '民生社區肉桂捲巡禮', place: '民生社區', from: 'Erin', plus_ones: [], my_plus_one: false, min_people: 2, pos: { x: 68, y: 46 } },
+    { wish_id: 'w5', category: '喝一杯', icon: '🍻', title: '精釀啤酒小酌', place: '公館 / 師大', from: 'Alan', plus_ones: ['Cara'], my_plus_one: false, min_people: 3, pos: { x: 47, y: 74 } },
+    { wish_id: 'w6', category: '咖啡甜點', icon: '☕', title: '找安靜咖啡廳各自工作', place: null, from: 'Bob', plus_ones: ['Erin'], my_plus_one: false, min_people: 2, pos: null },
+    { wish_id: 'w7', category: '吃飯', icon: '🍜', title: '週末約吃麻辣鍋', place: null, from: 'Cara', plus_ones: ['Alan', 'Bob'], my_plus_one: true, min_people: 4, pos: null },
   ];
 
-  let activeCat = 'ALL';
-  let onlyUnvoted = false;
-  let viewMode = 'map';
-  let selectedId = 'w1';
+  let activeCat = 'ALL', onlyUnvoted = false, viewMode = 'map', selectedId = 'w1';
 
-  function filtered() {
-    return WISHES.filter((w) => {
-      if (activeCat !== 'ALL' && w.category !== activeCat) return false;
-      if (onlyUnvoted && w.my_plus_one) return false;
-      return true;
-    });
-  }
+  const filtered = () => WISHES.filter((w) => (activeCat === 'ALL' || w.category === activeCat) && (!onlyUnvoted || !w.my_plus_one));
+  const peopleList = (w) => (w.my_plus_one ? [...w.plus_ones, '你'] : [...w.plus_ones]);
 
   function togglePlusOne(id) {
     const w = WISHES.find((x) => x.wish_id === id);
@@ -261,22 +250,12 @@
     setTimeout(() => { btn.textContent = orig; }, 1800);
   }
 
-  function peopleList(w) {
-    const list = [...w.plus_ones];
-    if (w.my_plus_one) list.push('你');
-    return list;
-  }
-
   function renderDetail(w) {
     const box = document.getElementById('detail-drawer');
-    if (!w) {
-      box.innerHTML = `<p style="margin:0;color:var(--muted);font-size:13.5px">目前篩選條件下沒有符合的願望。</p>`;
-      return;
-    }
+    if (!w) { box.innerHTML = `<p style="margin:0;color:var(--muted);font-size:13.5px">目前篩選條件下沒有符合的願望。</p>`; return; }
     const ppl = peopleList(w);
-    const totalInterest = 1 + ppl.length; // wisher + plus_ones
-    const statusTxt = totalInterest >= w.min_people ? '人數已達門檻 · 等待時段對上' : `湊人中（目前 ${totalInterest}/${w.min_people} 人有興趣）`;
-
+    const total = 1 + ppl.length;
+    const statusTxt = total >= w.min_people ? '人數已達門檻 · 等待時段對上' : `湊人中（目前 ${total}/${w.min_people} 人有興趣）`;
     box.innerHTML = `
       <div class="d-top">
         <div>
@@ -318,29 +297,18 @@
       </div>
       <button type="button" class="btn-plus ${w.my_plus_one ? 'done' : ''}">${w.my_plus_one ? '已 +1 ✓' : '+1'}</button>
     `;
-    div.querySelector('.btn-plus').addEventListener('click', (e) => {
-      e.stopPropagation();
-      togglePlusOne(w.wish_id);
-    });
-    div.addEventListener('click', () => {
-      selectedId = w.wish_id;
-      if (w.pos && viewMode === 'map') render();
-    });
+    div.querySelector('.btn-plus').addEventListener('click', (e) => { e.stopPropagation(); togglePlusOne(w.wish_id); });
+    div.addEventListener('click', () => { selectedId = w.wish_id; if (w.pos && viewMode === 'map') render(); });
     return div;
   }
 
   function render() {
     const list = filtered();
     document.getElementById('cnt-all').textContent = String(WISHES.length);
-
     const pinned = list.filter((w) => w.pos);
     const flex = list.filter((w) => !w.pos);
+    if (!list.some((w) => w.wish_id === selectedId)) selectedId = (pinned[0] || list[0])?.wish_id ?? null;
 
-    if (!list.some((w) => w.wish_id === selectedId)) {
-      selectedId = (pinned[0] || list[0])?.wish_id ?? null;
-    }
-
-    // Pins
     const layer = document.getElementById('pin-layer');
     layer.innerHTML = '';
     pinned.forEach((w) => {
@@ -350,34 +318,22 @@
       btn.className = 'pin' + (w.wish_id === selectedId ? ' active' : '') + (w.my_plus_one ? ' voted' : '');
       btn.style.left = w.pos.x + '%';
       btn.style.top = w.pos.y + '%';
-      btn.innerHTML = `
-        <span class="pin-pill">${w.icon} ${w.title} <span class="pin-cnt">${w.my_plus_one ? '✓ ' : ''}+${cnt}</span></span>
-        <span class="pin-stem"></span>
-      `;
+      btn.innerHTML = `<span class="pin-pill">${w.icon} ${w.title} <span class="pin-cnt">${w.my_plus_one ? '✓ ' : ''}+${cnt}</span></span><span class="pin-stem"></span>`;
       btn.addEventListener('click', () => { selectedId = w.wish_id; render(); });
       layer.appendChild(btn);
     });
 
-    const selected = list.find((w) => w.wish_id === selectedId) || pinned[0] || list[0] || null;
-    renderDetail(selected);
+    renderDetail(list.find((w) => w.wish_id === selectedId) || pinned[0] || list[0] || null);
 
-    // Flex list (under map)
     const flexBox = document.getElementById('flex-list');
     flexBox.innerHTML = '';
-    if (flex.length) {
-      flex.forEach((w) => flexBox.appendChild(wishCardHTML(w)));
-    } else {
-      flexBox.innerHTML = `<p style="margin:0;color:var(--muted);font-size:13px">目前沒有地點待定的願望。</p>`;
-    }
+    if (flex.length) flex.forEach((w) => flexBox.appendChild(wishCardHTML(w)));
+    else flexBox.innerHTML = `<p style="margin:0;color:var(--muted);font-size:13px">目前沒有地點待定的願望。</p>`;
 
-    // Full list view
     const allBox = document.getElementById('all-wish-list');
     allBox.innerHTML = '';
-    if (list.length) {
-      list.forEach((w) => allBox.appendChild(wishCardHTML(w)));
-    } else {
-      allBox.innerHTML = `<p style="margin:0;color:var(--muted);font-size:13px">目前篩選條件下沒有符合的願望。</p>`;
-    }
+    if (list.length) list.forEach((w) => allBox.appendChild(wishCardHTML(w)));
+    else allBox.innerHTML = `<p style="margin:0;color:var(--muted);font-size:13px">目前篩選條件下沒有符合的願望。</p>`;
 
     document.getElementById('map-section').classList.toggle('hidden', viewMode !== 'map');
     document.getElementById('flex-section').classList.toggle('hidden', viewMode !== 'map');
@@ -392,24 +348,9 @@
     });
   });
   const unv = document.getElementById('f-unvoted');
-  unv.addEventListener('click', () => {
-    onlyUnvoted = !onlyUnvoted;
-    unv.setAttribute('aria-pressed', String(onlyUnvoted));
-    render();
-  });
-
-  document.getElementById('v-map').addEventListener('click', () => {
-    viewMode = 'map';
-    document.getElementById('v-map').setAttribute('aria-pressed', 'true');
-    document.getElementById('v-list').setAttribute('aria-pressed', 'false');
-    render();
-  });
-  document.getElementById('v-list').addEventListener('click', () => {
-    viewMode = 'list';
-    document.getElementById('v-map').setAttribute('aria-pressed', 'false');
-    document.getElementById('v-list').setAttribute('aria-pressed', 'true');
-    render();
-  });
+  unv.addEventListener('click', () => { onlyUnvoted = !onlyUnvoted; unv.setAttribute('aria-pressed', String(onlyUnvoted)); render(); });
+  document.getElementById('v-map').addEventListener('click', () => { viewMode = 'map'; document.getElementById('v-map').setAttribute('aria-pressed', 'true'); document.getElementById('v-list').setAttribute('aria-pressed', 'false'); render(); });
+  document.getElementById('v-list').addEventListener('click', () => { viewMode = 'list'; document.getElementById('v-map').setAttribute('aria-pressed', 'false'); document.getElementById('v-list').setAttribute('aria-pressed', 'true'); render(); });
 
   render();
 })();

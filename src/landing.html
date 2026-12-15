@@ -41,10 +41,6 @@
     };
   </script>
   <style>
-    html {
-      scroll-snap-type: y proximity;
-    }
-
     body {
       background-color: #FDF8F3;
       color: #2B231E;
@@ -52,15 +48,15 @@
       overflow-x: hidden;
     }
 
-    /* Screen-based layout unit */
+    /* Natural editorial section rhythm (no forced 100svh gaps or clipping) */
     .screen-section {
-      min-height: 100svh;
-      scroll-snap-align: start;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding-top: 4.25rem;
-      padding-bottom: 1.75rem;
+      padding-top: 4.5rem;
+      padding-bottom: 4.5rem;
+      scroll-margin-top: 3.5rem;
+    }
+    #screen-hero.screen-section {
+      padding-top: 6.5rem;
+      padding-bottom: 5rem;
     }
 
     /* Orientation-aware Explainer layout */
@@ -191,21 +187,10 @@
         <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-olive-soft text-olive">Alpha</span>
       </a>
 
-      <nav class="hidden md:flex items-center gap-4 text-sm font-medium text-ink-muted">
-        <a href="#screen-problem" class="hover:text-ink transition-colors">痛點與解法</a>
-        <a href="#screen-explainer" class="hover:text-ink transition-colors">兩大模式</a>
-        <a href="#screen-join" class="hover:text-ink transition-colors">一句話加入</a>
-        <a href="#screen-privacy" class="hover:text-ink transition-colors">輸入與輸出</a>
-        <a href="#screen-agents" class="hover:text-ink transition-colors">還沒有 Agent</a>
-        <span class="h-4 w-px bg-sand" aria-hidden="true"></span>
-        <a href="{{PUBLIC_URL}}/setup" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-linen hover:bg-sand/80 text-ink text-xs font-semibold transition-colors">
-          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-olive"></i>
-          <span>Setup</span>
-        </a>
-        <a href="{{PUBLIC_URL}}/pool" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-linen hover:bg-sand/80 text-ink text-xs font-semibold transition-colors">
-          <i data-lucide="map" class="w-3.5 h-3.5 text-coral"></i>
-          <span>Pool</span>
-        </a>
+      <nav class="hidden md:flex items-center gap-1 bg-linen/80 border border-sand/80 p-1 rounded-full text-sm font-semibold" aria-label="主要頁面">
+        <a href="{{PUBLIC_URL}}/" aria-current="page" class="px-3.5 py-1 rounded-full bg-white text-ink shadow-xs">介紹</a>
+        <a href="{{PUBLIC_URL}}/setup" class="px-3.5 py-1 rounded-full text-ink-muted hover:text-ink transition-colors">Setup</a>
+        <a href="{{PUBLIC_URL}}/pool" class="px-3.5 py-1 rounded-full text-ink-muted hover:text-ink transition-colors">Pool</a>
       </nav>
 
       <div class="flex items-center gap-2">
@@ -220,22 +205,17 @@
     </div>
 
     <!-- Mobile Nav Drawer -->
-    <div id="mobile-menu" class="hidden md:hidden border-t border-sand/70 bg-cream px-4 py-2.5 space-y-1">
-      <div class="grid grid-cols-2 gap-2 pb-2 mb-2 border-b border-sand/70">
-        <a href="{{PUBLIC_URL}}/setup" class="mobile-nav-link flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-linen hover:bg-sand/80 text-sm font-semibold text-ink">
-          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-olive"></i>
-          <span>Setup 設定</span>
-        </a>
-        <a href="{{PUBLIC_URL}}/pool" class="mobile-nav-link flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-linen hover:bg-sand/80 text-sm font-semibold text-ink">
-          <i data-lucide="map" class="w-4 h-4 text-coral"></i>
-          <span>Pool 許願池</span>
-        </a>
+    <div id="mobile-menu" class="hidden md:hidden border-t border-sand/70 bg-cream px-4 py-3 space-y-1">
+      <div class="grid grid-cols-3 gap-1.5 pb-2.5 mb-2 border-b border-sand/70">
+        <a href="{{PUBLIC_URL}}/" class="mobile-nav-link text-center px-2.5 py-2 rounded-xl bg-white border border-sand text-xs font-bold text-ink">介紹</a>
+        <a href="{{PUBLIC_URL}}/setup" class="mobile-nav-link text-center px-2.5 py-2 rounded-xl bg-linen hover:bg-sand/80 text-xs font-semibold text-ink-muted">Setup</a>
+        <a href="{{PUBLIC_URL}}/pool" class="mobile-nav-link text-center px-2.5 py-2 rounded-xl bg-linen hover:bg-sand/80 text-xs font-semibold text-ink-muted">Pool</a>
       </div>
-      <a href="#screen-problem" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">痛點與解法</a>
-      <a href="#screen-explainer" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">兩大模式</a>
-      <a href="#screen-join" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">一句話加入</a>
-      <a href="#screen-privacy" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">輸入與輸出</a>
-      <a href="#screen-agents" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">還沒有 Agent</a>
+      <a href="#screen-problem" class="mobile-nav-link block px-3 py-1.5 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">痛點與解法</a>
+      <a href="#screen-explainer" class="mobile-nav-link block px-3 py-1.5 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">兩大模式</a>
+      <a href="#screen-join" class="mobile-nav-link block px-3 py-1.5 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">一句話加入</a>
+      <a href="#screen-privacy" class="mobile-nav-link block px-3 py-1.5 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">輸入與輸出</a>
+      <a href="#screen-agents" class="mobile-nav-link block px-3 py-1.5 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">還沒有 Agent</a>
     </div>
   </header>
 
@@ -301,11 +281,9 @@
             <i data-lucide="copy" class="w-4 h-4"></i>
             <span>複製一句話加入</span>
           </a>
-          <a href="#screen-explainer" data-jump-mode="wish" class="jump-mode-link w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-full bg-white hover:bg-linen text-ink font-semibold text-sm sm:text-base border border-sand transition-colors">
-            <span>事 → 時：許願池</span>
-          </a>
-          <a href="#screen-explainer" data-jump-mode="time" class="jump-mode-link w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-full bg-white hover:bg-linen text-ink font-semibold text-sm sm:text-base border border-sand transition-colors">
-            <span>時 → 事：很閒配對</span>
+          <a href="#screen-explainer" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-white hover:bg-linen text-ink font-semibold text-base border border-sand transition-colors">
+            <span>看兩大模式怎麼跑</span>
+            <i data-lucide="arrow-down" class="w-4 h-4 text-coral bounce-cue"></i>
           </a>
         </div>
       </div>
@@ -425,39 +403,34 @@
       <div class="max-w-5xl mx-auto w-full">
         <div id="storyboard-card" class="bg-white rounded-3xl border border-sand/90 shadow-warm overflow-hidden">
 
-          <!-- Dual-Mode Feature Switcher (v3.2: 事 -> 時 & 時 -> 事) -->
-          <div class="px-3 sm:px-5 pt-3 pb-2.5 bg-cream/80 border-b border-sand/70 flex flex-wrap items-center justify-between gap-2">
+          <!-- Unified Single Top Bar: Mode Tabs + Scene Info + Playback Controls -->
+          <div class="px-4 sm:px-6 py-3 bg-linen/55 border-b border-sand/70 flex flex-wrap items-center justify-between gap-2.5">
             <div class="grid grid-cols-2 sm:inline-flex gap-1.5 w-full sm:w-auto" role="tablist" aria-label="配對模式切換">
-              <button type="button" data-mode="wish" role="tab" aria-selected="true" class="mode-tab inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold bg-coral text-white shadow-xs transition-colors">
+              <button type="button" data-mode="wish" role="tab" aria-selected="true" class="mode-tab inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-coral text-white shadow-xs transition-colors">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                 <span>事 → 時：許願池</span>
               </button>
-              <button type="button" data-mode="time" role="tab" aria-selected="false" class="mode-tab inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold bg-white text-ink-muted border border-sand hover:text-ink transition-colors">
+              <button type="button" data-mode="time" role="tab" aria-selected="false" class="mode-tab inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-white text-ink-muted border border-sand hover:text-ink transition-colors">
                 <i data-lucide="clock" class="w-3.5 h-3.5"></i>
                 <span>時 → 事：很閒配對</span>
               </button>
             </div>
-            <span id="mode-quote" class="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted bg-linen/80 px-3 py-1 rounded-full">
-              「我想週末看沙丘 3，許給朋友圈」
-            </span>
-          </div>
 
-          <!-- Compact Top Control Bar -->
-          <div class="px-4 sm:px-6 py-3 bg-linen/60 border-b border-sand/70 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <span id="scene-badge" class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-coral text-white text-xs font-bold shrink-0">01 / 06</span>
-              <h2 id="scene-title" class="font-bold text-sm sm:text-lg text-ink truncate">插旗許願</h2>
-            </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button id="toggle-play-btn" type="button" aria-label="暫停或播放" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sand text-xs font-semibold text-ink hover:bg-linen transition-colors">
-                <i id="play-icon" data-lucide="pause" class="w-3.5 h-3.5 text-coral"></i>
-                <span id="play-label" class="hidden sm:inline">暫停</span>
-              </button>
-              <button id="toggle-view-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sand text-xs font-semibold text-ink hover:bg-linen transition-colors">
-                <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-olive"></i>
-                <span id="view-label">分格圖</span>
-              </button>
+            <div class="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="scene-badge" class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-coral text-white text-xs font-bold shrink-0">01 / 06</span>
+                <h2 id="scene-title" class="font-bold text-sm sm:text-base text-ink truncate">插旗許願</h2>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="toggle-play-btn" type="button" aria-label="暫停或播放" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-sand text-xs font-semibold text-ink hover:bg-linen transition-colors">
+                  <i id="play-icon" data-lucide="pause" class="w-3.5 h-3.5 text-coral"></i>
+                  <span id="play-label" class="hidden sm:inline">暫停</span>
+                </button>
+                <button id="toggle-view-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-sand text-xs font-semibold text-ink hover:bg-linen transition-colors">
+                  <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-olive"></i>
+                  <span id="view-label">分格圖</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -799,16 +772,16 @@
           </div>
         </div>
 
-        <!-- How Both Modes Cooperate (v3.2) -->
-        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="rounded-2xl bg-white/90 border border-sand px-4 py-3.5 shadow-card">
+        <!-- Borderless Editorial Summary Strip (no extra box nesting) -->
+        <div class="mt-6 pt-5 border-t border-sand/80 grid grid-cols-1 md:grid-cols-2 gap-5 px-1">
+          <div>
             <div class="flex items-center gap-2 font-bold text-sm text-ink mb-1">
               <i data-lucide="git-merge" class="w-4 h-4 text-coral"></i>
               <span>兩條路怎麼配合？</span>
             </div>
             <p class="text-xs sm:text-sm text-ink-muted leading-relaxed">有明確 +1 的願望永遠優先佔位；剛好有空想找人時，用「很閒」喚醒同圈願望或在早／午／晚餐期匿名約吃飯。</p>
           </div>
-          <div class="rounded-2xl bg-white/90 border border-sand px-4 py-3.5 shadow-card">
+          <div>
             <div class="flex items-center gap-2 font-bold text-sm text-ink mb-1">
               <i data-lucide="shield-check" class="w-4 h-4 text-olive"></i>
               <span>共同的隱私底線</span>
@@ -1234,13 +1207,19 @@
       const escHtml = (str) => String(str).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       const params = new URLSearchParams(window.location.search);
       const rawInviter = params.get('inviter');
+      const rawWish = params.get('wish');
       const inviterName = (rawInviter || 'Alan').slice(0, 20);
-      const wishTitle = (params.get('wish') || '沙丘 3').slice(0, 20);
+      const wishTitle = (rawWish || '沙丘 3').slice(0, 20);
       const rawCode = (params.get('code') || '').replace(/[^\w-]/g, '').slice(0, 32);
 
       document.getElementById('inviter-avatar').textContent = rawInviter ? inviterName.charAt(0).toUpperCase() : '聚';
       document.getElementById('invite-pill-text').textContent = rawInviter ? `${inviterName} 邀請你進好友圈` : 'Personal Agent 聚會協調站';
-      document.getElementById('invite-wish-chip').textContent = `🎬 ${wishTitle}`;
+      const elWishChip = document.getElementById('invite-wish-chip');
+      if (rawInviter || rawWish) {
+        elWishChip.textContent = `🎬 ${wishTitle}`;
+      } else {
+        elWishChip.textContent = '事 → 時 · 時 → 事';
+      }
       document.getElementById('map-flag-text').textContent = `🎬 ${wishTitle}`;
       document.getElementById('confirmed-banner-title').textContent = `🎉 週六 14:00 ${wishTitle}`;
 
@@ -1481,7 +1460,7 @@
             </g>
             <g transform="translate(508, 178)" opacity="0.52">
               <circle cx="0" cy="0" r="24" fill="#9A8E85" stroke="#FFFFFF" stroke-width="3" />
-              <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Eve</text>
+              <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Dan</text>
               <rect x="-46" y="32" width="92" height="24" rx="12" fill="#EFE7DF" stroke="#D5C8BA" />
               <text x="0" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="#645850">設為別找我</text>
             </g>
