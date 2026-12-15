@@ -6,8 +6,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from './config.ts';
 import { db } from './db.ts';
 
-// Inline HTML + CSS + JS, no external requests.
+// Inline HTML + CSS + JS, no external requests (invite page).
 const EXPLAINER = readFileSync(new URL('./explainer.html', import.meta.url), 'utf8');
+const LANDING_HTML = readFileSync(new URL('./landing.html', import.meta.url), 'utf8');
 const ONBOARDING_HTML = readFileSync(new URL('./onboarding.html', import.meta.url), 'utf8');
 const POOL_MAP_HTML = readFileSync(new URL('./pool-map.html', import.meta.url), 'utf8');
 
@@ -191,7 +192,7 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
 
   if (req.method !== 'GET') return false;
   if (circle) landingPage(res, `${config.publicUrl}/join/${circle}`);
-  else if (path === '/') landingPage(res);
+  else if (path === '/') rawHtml(res, LANDING_HTML.replaceAll('{{MCP_URL}}', `${config.publicUrl}/mcp`).replaceAll('{{PUBLIC_URL}}', config.publicUrl));
   else if (path === '/setup' || path === '/prototype/onboarding') rawHtml(res, ONBOARDING_HTML);
   else if (path === '/pool' || path === '/prototype/pool') rawHtml(res, POOL_MAP_HTML);
   else if (path === '/privacy') page(res, 200, '隱私權政策', PRIVACY);
