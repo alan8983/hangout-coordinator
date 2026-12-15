@@ -1,4 +1,4 @@
-// Engine test with a controllable clock: SCOPE v3 friends, circles, wish pool, +1, slot finding, lifecycle, privacy.
+// Engine test with a controllable clock: SCOPE v3.2 friends, circles, wish pool, +1, slot finding, time seeds (時 -> 事), lifecycle, privacy.
 // Runs in-process on a temp DB with Alpha timings.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 Object.assign(process.env, {
   DB_PATH: join(mkdtempSync(join(tmpdir(), 'hc-engine-')), 't.db'), DB_KEY: 'ab'.repeat(32),
   LEAD_MIN_HOURS: '2', LEAD_MAX_DAYS: '7', REPLY_WINDOW_HOURS: '2', REPLY_BEFORE_EVENT_HOURS: '1', COOLDOWN_MINUTES: '10',
-  REFILL_BEFORE_EVENT_HOURS: '1', WISH_POOL_DAYS: '30',
+  REFILL_BEFORE_EVENT_HOURS: '1', WISH_POOL_DAYS: '30', WEEKLY_PUSH_LIMIT: '2', WEEKLY_SEED_LIMIT: '3',
 });
 const { db } = await import('./db.ts');
 const { createUser } = await import('./auth.ts');
@@ -27,6 +27,10 @@ function circle(owner: string, name = '大學同學') {
 }
 const joins = (c: { token: string }, ...who: string[]) => {
   for (const w of who) assert.equal(typeof E.joinCircle(u[w], c.token, T0), 'object');
+};
+const makeFriends = (a: string, b: string) => {
+  db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id) VALUES (?, ?)').run(u[a], u[b]);
+  db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id) VALUES (?, ?)').run(u[b], u[a]);
 };
 // free(who, date, slot) makes exactly that day free: the weekday+slot goes into the weekly template and every other
 // day with the same weekday+slot is marked busy, as if the Agent had read the calendar through 12/28.
@@ -51,12 +55,19 @@ function free(who: string, date: string, slot: string) {
   freed.set(who, (freed.get(who) ?? new Set()).add(`${date}|${slot}`));
   sync(who);
 }
-function wish(owner: string, text: string, min: number, max: number, circles: string[], place: string | null = null, at = T0) {
+function wish(owner: string, text: string, min: number, max: number, circles: string[], place: string | null = null, at = T0, category = '其他') {
   const id = crypto.randomUUID(), t = new Date(at).toISOString();
-  db.prepare(`INSERT INTO wishes (id, user_id, text, place, min_people, max_people, status, pooled_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)`).run(id, u[owner], text, place, min, max, t, t);
+  db.prepare(`INSERT INTO wishes (id, user_id, text, place, category, min_people, max_people, status, pooled_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`).run(id, u[owner], text, place, category, min, max, t, t);
   for (const c of circles) db.prepare('INSERT INTO wish_circles (wish_id, circle_id) VALUES (?, ?)').run(id, c);
   return id;
+}
+function veryFree(who: string, date: string, slot: string, circles: string[], at = T0) {
+  db.prepare('INSERT OR REPLACE INTO very_free (user_id, date, slot, circle_ids, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(u[who], date, slot, JSON.stringify(circles), new Date(at).toISOString());
+}
+function setInterest(who: string, category: string, level: 'like' | 'no') {
+  db.prepare('INSERT OR REPLACE INTO interests (user_id, category, level) VALUES (?, ?, ?)').run(u[who], category, level);
 }
 function updates(who: string, now: number) {
   const r = E.updatesFor(u[who], now);
@@ -293,9 +304,112 @@ E.unfriend(u.Dan, u.Alan);
 assert.deepEqual(pool('Dan'), []);
 assert.ok(E.plusOne(u.Dan, tea, true, tS));
 
+// --- Time -> Thing (時 -> 事): waking a wish, mutual-friend clique, category filter, meal fallback, quotas ---
+const tV = Date.parse('2026-12-20T10:00:00+08:00');
+const squad = circle('Mia', '週五團');
+joins(squad, 'Ivan', 'Jade', 'Kai', 'Eve');
+// Pairwise friendships inside Mia's circle:
+// Clique A: {Mia, Ivan, Jade} all mutual friends.
+// Kai is friends with Mia only (not Ivan or Jade). Eve is friends with Mia, Ivan, Jade, but blocks KTV.
+makeFriends('Ivan', 'Jade');
+makeFriends('Eve', 'Ivan');
+makeFriends('Eve', 'Jade');
+setInterest('Eve', 'KTV', 'no');
+setInterest('Jade', 'KTV', 'like');
+for (const p of ['Mia', 'Ivan', 'Jade', 'Kai', 'Eve']) free(p, '2026-12-23', 'night');
+
+// Mia has a KTV wish (min 3) with zero +1s; she marks 12/23 night as very_free.
+const ktv = wish('Mia', '唱 KTV', 3, 4, [squad.id], null, tV, 'KTV');
+veryFree('Mia', '2026-12-23', 'night', [squad.id], tV);
+E.tick(tV);
+const [pKtv] = proposalsOf(ktv);
+assert.ok(pKtv, 'time seed wakes an open wish by expanding to non-+1 mutual friends');
+assert.deepEqual(pm(pKtv.id), ['Ivan', 'Jade', 'Mia'], 'only pairwise mutual friends who allow KTV: not Eve (no KTV), not Kai (not friends with Ivan/Jade)');
+assert.equal(forProposal('Jade', tV, pKtv.id)[0].proposal.category, 'KTV');
+
+// Waking a friend's wish respects recipient intersection: Ivan's wish goes only to {Mia, Jade}, NOT Kai.
+const ivanSolo = circle('Ivan', '電影組');
+joins(ivanSolo, 'Mia', 'Jade');
+const sci = wish('Ivan', '星際效應', 2, 4, [ivanSolo.id], null, tV, '電影');
+for (const p of ['Mia', 'Ivan', 'Jade', 'Kai']) free(p, '2026-12-24', 'afternoon');
+veryFree('Mia', '2026-12-24', 'afternoon', [squad.id], tV);
+E.tick(tV + MIN);
+const [pSci] = proposalsOf(sci);
+assert.ok(pSci, 'time seed wakes friend wish in recipient intersection');
+assert.deepEqual(pm(pSci.id), ['Ivan', 'Jade', 'Mia'], 'never leaks Ivan wish to Kai who did not receive it');
+
+// Non-mealtime with no wish does NOT create a proposal; mealtime (2-person circle) creates an anonymous meal proposal.
+const duo = circle('Leo', '兩人吃飯');
+joins(duo, 'Kai');
+for (const p of ['Leo', 'Kai']) {
+  free(p, '2026-12-22', 'afternoon');
+  free(p, '2026-12-22', 'dinner');
+}
+veryFree('Leo', '2026-12-22', 'afternoon', [duo.id], tV);
+veryFree('Leo', '2026-12-22', 'dinner', [duo.id], tV);
+E.tick(tV + 2 * MIN);
+const mealProps = db.prepare("SELECT id, date, slot, activity, status FROM proposals WHERE wish_id IS NULL AND seed_circle_id = ?")
+  .all(duo.id) as { id: string; date: string; slot: string; activity: string; status: string }[];
+assert.equal(mealProps.length, 1, 'non-mealtime afternoon left empty; mealtime dinner creates fallback');
+assert.deepEqual([mealProps[0].date, mealProps[0].slot, mealProps[0].activity], ['2026-12-22', 'dinner', '一起吃晚餐']);
+const kaiMeal = forProposal('Kai', tV + 2 * MIN, mealProps[0].id)[0];
+assert.equal(kaiMeal.proposal.wish_of, undefined, 'mealtime proposal is anonymous before confirmation');
+assert.ok(!kaiMeal.message.includes('Leo'), 'mealtime prompt never names the seed');
+assert.equal(kaiMeal.proposal.category, '吃飯');
+join_('Leo', mealProps[0].id, tV + 3 * MIN);
+join_('Kai', mealProps[0].id, tV + 3 * MIN);
+E.tick(tV + 14 * MIN);
+assert.equal(forProposal('Kai', tV + 14 * MIN, mealProps[0].id).at(-1)!.proposal.going_with[0], 'Leo');
+
+// Weekly push quota: Jade already received 2 non-+1 pushes (pKtv, pSci) -> blocked from a 3rd non-+1 meal push.
+for (const p of ['Mia', 'Jade']) free(p, '2026-12-25', 'lunch');
+veryFree('Mia', '2026-12-25', 'lunch', [squad.id], tV + 20 * MIN);
+E.tick(tV + 20 * MIN);
+const miaLunch = db.prepare("SELECT id FROM proposals WHERE wish_id IS NULL AND seed_circle_id = ? AND date = '2026-12-25' AND slot = 'lunch'").all(squad.id);
+assert.equal(miaLunch.length, 0, 'Jade reached weeklyPushLimit=2 so 3rd non-+1 push is blocked');
+
+// Past very_free rows are deleted on tick.
+veryFree('Leo', '2026-12-19', 'dinner', [duo.id], tV);
+E.tick(tV + 21 * MIN);
+assert.equal((db.prepare("SELECT COUNT(*) AS n FROM very_free WHERE date < '2026-12-20'").get() as { n: number }).n, 0);
+
+// Regression 1: Expired Layer 1 on a mealtime slot must NOT cascade into a Layer 2 meal fallback on the same (circle, date, slot).
+const tReg = Date.parse('2026-12-21T10:00:00+08:00');
+const trio = circle('Eve', '桌遊咖');
+joins(trio, 'Alan', 'Bob');
+makeFriends('Alan', 'Bob');
+for (const p of ['Eve', 'Alan', 'Bob']) free(p, '2026-12-26', 'dinner');
+const bg = wish('Eve', '阿瓦隆', 2, 2, [trio.id], null, tReg, '桌遊密室');
+veryFree('Eve', '2026-12-26', 'dinner', [trio.id], tReg);
+E.tick(tReg);
+const [pBg] = proposalsOf(bg);
+assert.ok(pBg, 'Layer 1 wakes bg wish');
+// Regression 3: max_people=2 caps clique expansion to 2 people (not all 3), preserving the 3rd friend's quota.
+assert.equal(pm(pBg.id).length, 2, 'clique capped at max_people=2 so excess friend quota is preserved');
+// Let pBg expire without replies, then tick again: must NOT spawn a Layer 2 meal fallback for the same slot.
+E.tick(tReg + 180 * MIN);
+assert.equal(proposalsOf(bg)[0].status, 'expired');
+const cascade = db.prepare("SELECT id FROM proposals WHERE source = 'time_seed' AND seed_circle_id = ? AND date = '2026-12-26' AND slot = 'dinner'").all(trio.id);
+assert.equal(cascade.length, 1, 'expired Layer 1 never cascades into Layer 2 on the same (circle, date, slot)');
+
+// Regression 5: Late +1 who is not friends with all existing members of a time_seed proposal is NOT added.
+const tLate = Date.parse('2026-12-21T14:00:00+08:00');
+const lateC = circle('Dan', '咖啡團');
+joins(lateC, 'Eve', 'Kai'); // Eve and Kai are NOT friends
+const pourOver = wish('Dan', '手沖咖啡', 2, 4, [lateC.id], null, tLate, '咖啡甜點');
+for (const p of ['Dan', 'Eve', 'Kai']) free(p, '2026-12-27', 'afternoon');
+veryFree('Dan', '2026-12-27', 'afternoon', [lateC.id], tLate);
+E.tick(tLate);
+const [pCafe] = proposalsOf(pourOver);
+assert.ok(pCafe);
+assert.equal(pm(pCafe.id).length, 2, 'only a 2-person mutual clique forms initially');
+const outsider = pm(pCafe.id).includes('Eve') ? 'Kai' : 'Eve';
+assert.equal(E.plusOne(u[outsider], pourOver, true, tLate + MIN), null);
+assert.ok(!pm(pCafe.id).includes(outsider), 'late +1 who is not mutual friends with all time_seed members is not added');
+
 // --- Privacy sweep over everything any user was shown ---
 const all = outputs.map((o) => o.text).join('\n');
-for (const word of ['seed', 'score', 'hidden', 'user_id', 'member', 'withdrawn', '"n":', 'busy', 'template']) {
+for (const word of ['seed', 'score', 'hidden', 'user_id', 'member', 'withdrawn', '"n":', 'busy', 'template', 'counts_quota', 'very_free']) {
   assert.ok(!all.includes(word), `no output mentions "${word}"`);
 }
 for (const o of outputs) {

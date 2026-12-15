@@ -1,33 +1,40 @@
-// Wish pool, +1, slot finding and the proposal lifecycle (SCOPE.md v3 "找時段" / "提案生命週期").
+// Wish pool, +1, slot finding, time seeds (時 -> 事) and the proposal lifecycle (SCOPE.md v3.2).
 // Every function takes `now` (ms) so tests can fast-forward time.
 //
 // Privacy: proposals leave this module only through viewFor(), which shows a user their own status only.
-// Other people's replies, counts and scores never leave. Before confirmation a proposal names only the wish owner;
-// the people going see each other only after confirmation. Wishes and +1s are shown only to the people who received
-// the wish (friends in the circles it was made for). Who is free is never shown to anyone.
+// Other people's replies, counts, scores and seed/quota flags never leave. Before confirmation a wish proposal
+// names only the wish owner, and a mealtime time-seed proposal names nobody; the people going see each other
+// only after confirmation. Wishes and +1s are shown only to the people who received the wish. Who is free is
+// never shown to anyone.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { config, SLOTS, SLOT_LABELS, type Slot } from './config.ts';
+import { config, MEAL_LABELS, SLOTS, SLOT_LABELS, type Slot } from './config.ts';
 import { db } from './db.ts';
 import { taipeiDate } from './time.ts';
 
 const H = 3600e3;
 const iso = (ms: number) => new Date(ms).toISOString();
 const SLOT_ORDER = (Object.keys(SLOTS) as Slot[]).sort((a, b) => SLOTS[a] - SLOTS[b]);
-// Seat order when more people go than max_people: seats kept through a refill, then the owner, then +1 order.
+// Seat order when more people go than max_people: seats kept through a refill, then the owner, then +1 order, then expanded friends.
 const KEEP_SCORE = 1;
-const OWNER_SCORE = 0; // +1s score -1, -2, ... in the order they came
+const OWNER_SCORE = 0; // +1s score -1, -2, ... in the order they came; expanded friends score <= -1000
 const WEEKDAYS = '日一二三四五六';
 const PROPOSAL_KINDS = ['proposal', 'confirmed', 'changed', 'cancelled', 'no_match'];
 
 type Proposal = {
-  id: string; wish_id: string; activity: string; date: string; slot: Slot;
+  id: string; wish_id: string | null; source: 'wish_pool' | 'time_seed'; category: string;
+  seed_circle_id: string | null;
+  activity: string; date: string; slot: Slot;
   place: string | null; min_people: number; max_people: number;
   status: 'open' | 'cooling' | 'confirmed' | 'expired' | 'cancelled'; deadline_at: string; cooling_until: string | null;
   round: number; // bumped by each refill
   created_at: string;
 };
 // reply_until is per person: a refill gives a new deadline only to the people it asks again.
-type Member = { user_id: string; state: string; hidden: number; score: number; responded_at: string | null; reply_until: string; round: number };
+type Member = {
+  user_id: string; state: string; hidden: number; score: number;
+  is_seed: number; counts_quota: number;
+  responded_at: string | null; reply_until: string; round: number;
+};
 export type Wish = {
   id: string; user_id: string; text: string; place: string | null; category: string; tags: string;
   min_people: number; max_people: number; status: 'open' | 'done' | 'expired' | 'removed'; pooled_at: string; created_at: string;
@@ -101,6 +108,112 @@ export function joinCircle(userId: string, token: string, now: number): { invite
   return { inviter: nameOf(c.owner_id) };
 }
 
+/** Friends currently in a circle (plus the circle's owner). */
+function circleGroup(circleId: string): string[] {
+  const c = db.prepare('SELECT owner_id FROM circles WHERE id = ?').get(circleId) as { owner_id: string } | undefined;
+  if (!c) return [];
+  const members = (db.prepare(`SELECT m.user_id FROM memberships m
+    JOIN friends f ON f.user_id = ? AND f.friend_id = m.user_id
+    WHERE m.circle_id = ?`).all(c.owner_id, circleId) as { user_id: string }[]).map((r) => r.user_id);
+  return [c.owner_id, ...members];
+}
+
+// --- interests and quotas -----------------------------------------------------
+
+function interestLevel(userId: string, cat: string): 'like' | 'ok' | 'no' {
+  const r = db.prepare('SELECT level FROM interests WHERE user_id = ? AND category = ?').get(userId, cat) as { level: 'like' | 'no' } | undefined;
+  return r?.level ?? 'ok';
+}
+
+// "其他" category is never filtered out by interests.
+const categoryAllowed = (userId: string, cat: string) => cat === '其他' || interestLevel(userId, cat) !== 'no';
+
+function hasTagMatch(userId: string, tagsJson: string): boolean {
+  let wTags: string[];
+  try { wTags = JSON.parse(tagsJson); } catch { return false; }
+  if (!Array.isArray(wTags) || !wTags.length) return false;
+  const mine = new Set((db.prepare('SELECT tag FROM user_tags WHERE user_id = ?').all(userId) as { tag: string }[]).map((r) => r.tag));
+  return wTags.some((t) => mine.has(t));
+}
+
+function withinPushQuota(userId: string, now: number): boolean {
+  const n = (db.prepare('SELECT COUNT(*) AS n FROM proposal_members WHERE user_id = ? AND counts_quota = 1 AND pushed_at >= ?')
+    .get(userId, iso(now - 7 * 24 * H)) as { n: number }).n;
+  return n < config.weeklyPushLimit;
+}
+
+function withinSeedQuota(userId: string, now: number): boolean {
+  const n = (db.prepare('SELECT COUNT(*) AS n FROM proposal_members WHERE user_id = ? AND is_seed = 1 AND pushed_at >= ?')
+    .get(userId, iso(now - 7 * 24 * H)) as { n: number }).n;
+  return n < config.weeklySeedLimit;
+}
+
+/**
+ * Deterministic maximum-score mutual-friend clique containing all `required` users, bounded by `maxSize`.
+ * Exact branch-and-bound for up to 25 optional candidates; greedy fallback beyond 25.
+ */
+function bestClique(required: string[], optional: string[], minSize: number, scoreOf: (id: string) => number, maxSize = Infinity): { people: string[]; score: number } | null {
+  const req = [...new Set(required)];
+  if (req.length > maxSize) return null;
+  for (let i = 0; i < req.length; i++) {
+    for (let j = i + 1; j < req.length; j++) if (!areFriends(req[i], req[j])) return null;
+  }
+  const reqSet = new Set(req);
+  const opt = [...new Set(optional)]
+    .filter((id) => !reqSet.has(id) && req.every((r) => areFriends(id, r)))
+    .sort((a, b) => scoreOf(b) - scoreOf(a) || a.localeCompare(b));
+
+  const baseScore = req.reduce((s, id) => s + scoreOf(id), 0);
+  if (req.length + opt.length < minSize) return null;
+
+  const optScores = opt.map(scoreOf);
+  let bestPeople: string[] | null = req.length >= minSize ? [...req] : null;
+  let bestScore = bestPeople ? baseScore : -Infinity;
+  let bestKey = bestPeople ? [...bestPeople].sort().join(',') : '';
+
+  const consider = (chosen: string[], score: number) => {
+    if (chosen.length < minSize || chosen.length > maxSize) return;
+    if (score > bestScore || (score === bestScore && (!bestPeople || chosen.length > bestPeople.length))) {
+      bestScore = score; bestPeople = [...chosen]; bestKey = [...chosen].sort().join(',');
+    } else if (score === bestScore && bestPeople && chosen.length === bestPeople.length) {
+      const key = [...chosen].sort().join(',');
+      if (key < bestKey) { bestPeople = [...chosen]; bestKey = key; }
+    }
+  };
+
+  if (opt.length <= 25) {
+    const adj = opt.map((a, i) => opt.map((b, j) => i !== j && areFriends(a, b)));
+    const suffix = new Array<number>(opt.length + 1).fill(0);
+    for (let i = opt.length - 1; i >= 0; i--) suffix[i] = suffix[i + 1] + Math.max(0, optScores[i]);
+    const pickedIdx: number[] = [];
+    const dfs = (idx: number, curScore: number) => {
+      consider([...req, ...pickedIdx.map((k) => opt[k])], curScore);
+      if (idx >= opt.length) return;
+      if (req.length + pickedIdx.length + (opt.length - idx) < minSize) return;
+      if (curScore + suffix[idx] < bestScore) return;
+      if (req.length + pickedIdx.length < maxSize && pickedIdx.every((k) => adj[idx][k])) {
+        pickedIdx.push(idx);
+        dfs(idx + 1, curScore + optScores[idx]);
+        pickedIdx.pop();
+      }
+      dfs(idx + 1, curScore);
+    };
+    dfs(0, baseScore);
+  } else {
+    const chosen = [...req];
+    let score = baseScore;
+    for (let i = 0; i < opt.length; i++) {
+      if (chosen.length >= maxSize) break;
+      if (chosen.every((u) => areFriends(opt[i], u))) {
+        chosen.push(opt[i]);
+        score += optScores[i];
+      }
+    }
+    consider(chosen, score);
+  }
+  return bestPeople ? { people: bestPeople, score: bestScore } : null;
+}
+
 // --- the pool -----------------------------------------------------------------
 
 /** People who receive the wish: the owner's friends in the circles it was made for. */
@@ -145,9 +258,13 @@ export function plusOne(userId: string, wishId: string, on: boolean, now: number
     if (!on) { db.prepare('DELETE FROM plus_ones WHERE wish_id = ? AND user_id = ?').run(wishId, userId); return; }
     if (!db.prepare('INSERT OR IGNORE INTO plus_ones (wish_id, user_id, created_at) VALUES (?, ?, ?)').run(wishId, userId, iso(now)).changes) return;
     // A late +1 who is free at a proposal still open for replies gets it too.
+    // On a time_seed proposal, keep the pairwise mutual-friend invariant intact.
     const p = db.prepare("SELECT * FROM proposals WHERE wish_id = ? AND status IN ('open','cooling')").get(wishId) as Proposal | undefined;
     if (p && now < Date.parse(p.deadline_at) && !has('SELECT 1 FROM proposal_members WHERE proposal_id = ? AND user_id = ?', p.id, userId)
-      && available(userId, p.date, p.slot, now)) addMember(p, w, userId, p.deadline_at, now);
+      && available(userId, p.date, p.slot, now)
+      && (p.source !== 'time_seed' || membersOf(p.id).every((m) => areFriends(userId, m.user_id)))) {
+      addMember(p, w, userId, p.deadline_at, now, 0, 0);
+    }
   });
   return null;
 }
@@ -199,26 +316,55 @@ function upcomingSlots(now: number): { date: string; slot: Slot }[] {
 
 // --- creating proposals -----------------------------------------------------
 
-const seatScore = (w: Wish, userId: string) => userId === w.user_id ? OWNER_SCORE : -(plusOners(w.id).indexOf(userId) + 1);
+function seatScore(w: Wish | null, userId: string, isSeed = 0): number {
+  if (!w) return isSeed ? OWNER_SCORE : interestLevel(userId, '吃飯') === 'like' ? -10 : -20;
+  if (userId === w.user_id) return OWNER_SCORE;
+  const idx = plusOners(w.id).indexOf(userId);
+  if (idx >= 0) return -(idx + 1);
+  const tagBonus = hasTagMatch(userId, w.tags) ? 1 : 0;
+  return (interestLevel(userId, w.category) === 'like' ? -1000 : -2000) + tagBonus;
+}
 
-function addMember(p: Proposal, w: Wish, userId: string, replyUntil: string, now: number) {
-  db.prepare(`INSERT INTO proposal_members (proposal_id, user_id, state, score, pushed_at, reply_until, round)
-    VALUES (?, ?, 'invited', ?, ?, ?, ?)`).run(p.id, userId, seatScore(w, userId), iso(now), replyUntil, p.round);
+function addMember(p: Proposal, w: Wish | null, userId: string, replyUntil: string, now: number, isSeed = 0, countsQuota = 0) {
+  db.prepare(`INSERT INTO proposal_members (proposal_id, user_id, state, score, is_seed, counts_quota, pushed_at, reply_until, round)
+    VALUES (?, ?, 'invited', ?, ?, ?, ?, ?, ?)`).run(p.id, userId, seatScore(w, userId, isSeed), isSeed, countsQuota, iso(now), replyUntil, p.round);
   addEvent(userId, 'proposal', now, { proposal_id: p.id });
 }
 
 function createProposal(w: Wish, date: string, slot: Slot, people: string[], now: number) {
   const id = randomUUID();
   const deadline = iso(deadlineFor(now, slotStart(date, slot)));
-  db.prepare(`INSERT INTO proposals (id, wish_id, activity, date, slot, place, min_people, max_people, status, deadline_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
-    .run(id, w.id, w.text, date, slot, w.place, w.min_people, w.max_people, deadline, iso(now));
+  db.prepare(`INSERT INTO proposals (id, wish_id, source, category, activity, date, slot, place, min_people, max_people, status, deadline_at, created_at)
+    VALUES (?, ?, 'wish_pool', ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
+    .run(id, w.id, w.category, w.text, date, slot, w.place, w.min_people, w.max_people, deadline, iso(now));
   const p = getProposal(id)!;
-  for (const u of people) addMember(p, w, u, deadline, now);
+  for (const u of people) addMember(p, w, u, deadline, now, 0, 0);
+}
+
+function createTimeSeedProposal(
+  seedUserId: string, circleId: string, w: Wish | null, date: string, slot: Slot,
+  people: string[], plusSet: Set<string>, now: number,
+) {
+  const id = randomUUID();
+  const deadline = iso(deadlineFor(now, slotStart(date, slot)));
+  const category = w ? w.category : '吃飯';
+  const activity = w ? w.text : MEAL_LABELS[slot]!;
+  const place = w ? w.place : null;
+  const minPeople = w ? w.min_people : 2;
+  const maxPeople = w ? w.max_people : Math.max(people.length, 6);
+  db.prepare(`INSERT INTO proposals (id, wish_id, source, category, seed_circle_id, activity, date, slot, place, min_people, max_people, status, deadline_at, created_at)
+    VALUES (?, ?, 'time_seed', ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
+    .run(id, w?.id ?? null, category, circleId, activity, date, slot, place, minPeople, maxPeople, deadline, iso(now));
+  const p = getProposal(id)!;
+  for (const u of people) {
+    const isSeed = u === seedUserId ? 1 : 0;
+    const countsQuota = isSeed || (w && (u === w.user_id || plusSet.has(u))) ? 0 : 1;
+    addMember(p, w, u, deadline, now, isSeed, countsQuota);
+  }
 }
 
 /**
- * Owner + the +1s reach min_people: among slots where the owner is free, pick the one with the most people free
+ * 事 -> 時: Owner + the +1s reach min_people: among slots where the owner is free, pick the one with the most people free
  * (at least min_people), earliest on ties. A wish that already had a proposal waits for a new +1 (or a renew)
  * before it is tried again, so nobody gets the same wish re-proposed slot after slot.
  */
@@ -240,6 +386,95 @@ export function match(now: number) {
     }
     const pick = best;
     if (pick) tx(() => createProposal(w, pick.date, pick.slot, pick.free, now));
+  }
+}
+
+/**
+ * 時 -> 事: Runs after match() so explicit +1 wishes take priority.
+ * Every participant in a time-seed proposal must be pairwise mutual friends (a clique).
+ * Layer 1: wake an open wish (intersecting the seed's circle and the wish's recipients), expanding to
+ *          same-circle friends who did not +1 but allow the category (subject to weeklyPushLimit).
+ * Layer 2: if no wish fits and the slot is a mealtime, propose a meal to the best mutual-friend clique
+ *          in the seed's circle (min 2 people, anonymous before confirmation).
+ */
+export function matchTimeSeeds(now: number) {
+  const seeds = db.prepare('SELECT user_id, date, slot, circle_ids FROM very_free ORDER BY created_at, user_id, date, slot')
+    .all() as { user_id: string; date: string; slot: Slot; circle_ids: string }[];
+  if (!seeds.length) return;
+  const upcoming = new Set(upcomingSlots(now).map((s) => `${s.date}|${s.slot}`));
+
+  type Candidate = { layer: 1 | 2; score: number; circleId: string; wish: Wish | null; people: string[]; plusSet: Set<string> };
+
+  for (const vf of seeds) {
+    if (!upcoming.has(`${vf.date}|${vf.slot}`)) continue;
+    if (!available(vf.user_id, vf.date, vf.slot, now)) continue;
+    if (!withinSeedQuota(vf.user_id, now)) continue;
+
+    let circleIds: string[];
+    try { circleIds = JSON.parse(vf.circle_ids); } catch { continue; }
+    let best: Candidate | null = null;
+
+    for (const circleId of circleIds) {
+      if (!has('SELECT 1 FROM circles WHERE id = ? AND owner_id = ?', circleId, vf.user_id)) continue;
+      // At most one time-seed attempt per (circle, date, slot) so an expired Layer 1 never cascades into Layer 2 spam.
+      if (has("SELECT 1 FROM proposals WHERE source = 'time_seed' AND seed_circle_id = ? AND date = ? AND slot = ?", circleId, vf.date, vf.slot)) continue;
+      const group = circleGroup(circleId);
+      if (group.length < 2) continue;
+
+      // Layer 1: open wishes owned by the seed for this circle, or owned by a friend in this circle and received by the seed.
+      const ownWishes = db.prepare(`SELECT w.* FROM wishes w JOIN wish_circles wc ON wc.wish_id = w.id
+        WHERE w.status = 'open' AND w.user_id = ? AND wc.circle_id = ? ORDER BY w.created_at`).all(vf.user_id, circleId) as Wish[];
+      const friendWishes = poolWishes(vf.user_id).filter((w) => group.includes(w.user_id));
+      const seenW = new Set<string>();
+      const wishes = [...ownWishes, ...friendWishes].filter((w) => !seenW.has(w.id) && (seenW.add(w.id), true));
+
+      for (const w of wishes) {
+        if (has("SELECT 1 FROM proposals WHERE wish_id = ? AND (status IN ('open','cooling') OR (date = ? AND slot = ?))", w.id, vf.date, vf.slot)) continue;
+        if (!available(w.user_id, vf.date, vf.slot, now)) continue;
+        if (!categoryAllowed(vf.user_id, w.category)) continue;
+
+        const wishPool = new Set([w.user_id, ...recipients(w.id)]);
+        const plusSet = new Set(plusOners(w.id));
+        const eligible = group.filter((id) =>
+          wishPool.has(id)
+          && available(id, vf.date, vf.slot, now)
+          && (id === w.user_id || plusSet.has(id) || categoryAllowed(id, w.category))
+          && (id === vf.user_id || id === w.user_id || plusSet.has(id) || withinPushQuota(id, now)));
+
+        const required = vf.user_id === w.user_id ? [vf.user_id] : [vf.user_id, w.user_id];
+        if (!required.every((id) => eligible.includes(id))) continue;
+
+        const scoreOf = (id: string) => {
+          if (id === w.user_id) return 100;
+          if (plusSet.has(id)) return 50;
+          const base = interestLevel(id, w.category) === 'like' ? 20 : 10;
+          return base + (hasTagMatch(id, w.tags) ? 5 : 0);
+        };
+        // Cap clique size at max_people so large circles don't burn weekly push quotas for excess non-+1 friends.
+        const clique = bestClique(required, eligible, w.min_people, scoreOf, Math.max(w.max_people, required.length));
+        if (clique && (!best || best.layer > 1 || clique.score > best.score)) {
+          best = { layer: 1, score: clique.score, circleId, wish: w, people: clique.people, plusSet };
+        }
+      }
+
+      // Layer 2: mealtime fallback only when no wish matched so far.
+      if ((!best || best.layer === 2) && MEAL_LABELS[vf.slot] && categoryAllowed(vf.user_id, '吃飯')) {
+        const eligible = group.filter((id) =>
+          available(id, vf.date, vf.slot, now)
+          && categoryAllowed(id, '吃飯')
+          && (id === vf.user_id || withinPushQuota(id, now)));
+        const scoreOf = (id: string) => id === vf.user_id ? 100 : interestLevel(id, '吃飯') === 'like' ? 20 : 10;
+        const clique = bestClique([vf.user_id], eligible, 2, scoreOf, 6);
+        if (clique && (!best || clique.score > best.score)) {
+          best = { layer: 2, score: clique.score, circleId, wish: null, people: clique.people, plusSet: new Set() };
+        }
+      }
+    }
+
+    if (best) {
+      const pick = best;
+      tx(() => createTimeSeedProposal(vf.user_id, pick.circleId, pick.wish, vf.date, vf.slot, pick.people, pick.plusSet, now));
+    }
   }
 }
 
@@ -282,15 +517,35 @@ function lapse(p: Proposal, now: number) {
   closeOut(p.id, now);
 }
 
+/** Keeps a pairwise mutual-friend subset of accepted members, prioritizing already-revealed people then score order. */
+function mutualAccepted(accepted: Member[], shown: Set<string>): Member[] {
+  const ordered = [...accepted.filter((m) => shown.has(m.user_id)), ...accepted.filter((m) => !shown.has(m.user_id))];
+  const kept: Member[] = [];
+  for (const m of ordered) {
+    if (kept.every((k) => areFriends(k.user_id, m.user_id))) kept.push(m);
+  }
+  return kept;
+}
+
 /** Moves one proposal forward: open -> cooling -> confirmed, or -> expired. */
 export function advance(id: string, now: number) {
   const p = getProposal(id);
   if (!p) return;
-  // Counts only people who still receive the wish (or already confirmed): someone unfriended or moved out of the circle
-  // is cut silently. A wish its owner removed never forms; it runs out at the deadline like any other.
-  const w = getWish(p.wish_id)!;
-  const ok = new Set([w.user_id, ...recipients(w.id), ...revealed(id)]);
-  const accepted = w.status === 'removed' ? [] : membersOf(id).filter((m) => m.state === 'accepted' && ok.has(m.user_id));
+  const shownList = revealed(id);
+  const shown = new Set(shownList);
+  const w = p.wish_id ? getWish(p.wish_id) : undefined;
+  let accepted: Member[];
+  if (w) {
+    // Counts only people who still receive the wish (or already confirmed): someone unfriended or moved out of the circle
+    // is cut silently. A wish its owner removed never forms; it runs out at the deadline like any other.
+    const ok = new Set([w.user_id, ...recipients(w.id), ...shownList]);
+    accepted = w.status === 'removed' ? [] : membersOf(id).filter((m) => m.state === 'accepted' && ok.has(m.user_id));
+  } else {
+    // Mealtime time-seed proposal: keep only people still in seed_circle_id (or already confirmed).
+    const ok = new Set([...(p.seed_circle_id ? circleGroup(p.seed_circle_id) : []), ...shownList]);
+    accepted = membersOf(id).filter((m) => m.state === 'accepted' && ok.has(m.user_id));
+  }
+  if (p.source === 'time_seed') accepted = mutualAccepted(accepted, shown);
 
   if (p.status === 'open') {
     if (accepted.length >= p.min_people) {
@@ -310,7 +565,7 @@ export function advance(id: string, now: number) {
     tx(() => {
       const first = !has("SELECT 1 FROM events WHERE proposal_id = ? AND kind = 'confirmed'", id);
       db.prepare("UPDATE proposals SET status = 'confirmed', place = ? WHERE id = ?").run(p.place ?? pickPlace(p, going), id);
-      db.prepare("UPDATE wishes SET status = 'done' WHERE id = ? AND status = 'open'").run(p.wish_id);
+      if (p.wish_id) db.prepare("UPDATE wishes SET status = 'done' WHERE id = ? AND status = 'open'").run(p.wish_id);
       const members = membersOf(id);
       for (const m of members) {
         if (going.includes(m.user_id)) addEvent(m.user_id, 'confirmed', now, { proposal_id: id });
@@ -318,7 +573,9 @@ export function advance(id: string, now: number) {
       }
       // +1s who never got this proposal (busy then) hear the wish is closed; who went is not said.
       // Everyone who got it but isn't going hears "沒對上" only at their own deadline (tick), so timing can't tell them it formed without them.
-      if (first) for (const u of plusOners(p.wish_id)) if (!members.some((m) => m.user_id === u)) addEvent(u, 'wish_closed', now, { wish_id: p.wish_id });
+      if (first && p.wish_id) {
+        for (const u of plusOners(p.wish_id)) if (!members.some((m) => m.user_id === u)) addEvent(u, 'wish_closed', now, { wish_id: p.wish_id });
+      }
     });
   }
 }
@@ -340,30 +597,75 @@ export function withdraw(userId: string, pid: string, now: number): string | nul
   return null;
 }
 
-/** Asks the wish's owner and current +1s who are free now and haven't skipped this proposal. Only an explicit "join" brings them in. */
+/** Asks eligible friends who are free now and haven't skipped this proposal. Only an explicit "join" brings them in. */
 function refill(p: Proposal, now: number) {
   const start = slotStart(p.date, p.slot);
   const deadline = deadlineFor(now, start);
   const members = membersOf(p.id);
-  const w = getWish(p.wish_id)!;
-  const plus = plusOners(w.id);
-  const fits = (id: string) => (id === w.user_id || plus.includes(id)) && available(id, p.date, p.slot, now, p.id);
+  const memberById = new Map(members.map((m) => [m.user_id, m]));
   const open = start - now >= config.refillBeforeEventHours * H && deadline > now;
-  // Never re-ask someone who skipped (hidden).
-  const again = open ? members.filter((m) => (m.state === 'invited' || m.state === 'cut') && !m.hidden && fits(m.user_id)).map((m) => m.user_id) : [];
-  const fresh = open ? plus.filter((id) => !members.some((m) => m.user_id === id) && fits(id)) : [];
+  const w = p.wish_id ? getWish(p.wish_id)! : null;
+  const plus = w ? plusOners(w.id) : [];
+  const plusSet = new Set(plus);
+
+  let again: string[] = [];
+  let fresh: string[] = [];
+
+  if (open && p.source === 'wish_pool' && w) {
+    const fits = (id: string) => (id === w.user_id || plusSet.has(id)) && available(id, p.date, p.slot, now, p.id);
+    // Never re-ask someone who skipped (hidden).
+    again = members.filter((m) => (m.state === 'invited' || m.state === 'cut') && !m.hidden && fits(m.user_id)).map((m) => m.user_id);
+    fresh = plus.filter((id) => !memberById.has(id) && fits(id));
+  } else if (open && p.source === 'time_seed') {
+    const left = revealed(p.id);
+    const leftSet = new Set(left);
+    const circlePool = p.seed_circle_id ? circleGroup(p.seed_circle_id) : [];
+    const wishPool = w ? new Set([w.user_id, ...recipients(w.id)]) : null;
+    const basePool = wishPool
+      ? (circlePool.length ? circlePool.filter((id) => wishPool.has(id)) : [...wishPool])
+      : circlePool;
+
+    const candidates = basePool.filter((id) => {
+      if (leftSet.has(id)) return false;
+      const m = memberById.get(id);
+      if (m && (m.state === 'withdrawn' || m.hidden)) return false;
+      if (!available(id, p.date, p.slot, now, p.id)) return false;
+      if (!(w && (id === w.user_id || plusSet.has(id))) && !categoryAllowed(id, p.category)) return false;
+      if (!(w && (id === w.user_id || plusSet.has(id))) && !withinPushQuota(id, now)) return false;
+      return true;
+    });
+
+    const scoreOf = (id: string) => {
+      if (w && id === w.user_id) return 100;
+      if (plusSet.has(id)) return 50;
+      const base = interestLevel(id, p.category) === 'like' ? 20 : 10;
+      return base + (w && hasTagMatch(id, w.tags) ? 5 : 0);
+    };
+    // Maintain pairwise mutual friendship among remaining confirmed people and all refill invitees, bounded by max_people.
+    const clique = bestClique(left, candidates, left.length + 1, scoreOf, Math.max(p.max_people, left.length + 1));
+    if (clique) {
+      const added = clique.people.filter((id) => !leftSet.has(id));
+      again = added.filter((id) => memberById.has(id));
+      fresh = added.filter((id) => !memberById.has(id));
+    }
+  }
+
   if (!again.length && !fresh.length) return fallback(p, now);
   const round = p.round + 1; // the deadline alone can't tell rounds apart: it may come out the same
   db.prepare("UPDATE proposals SET status = 'open', deadline_at = ?, cooling_until = NULL, round = ? WHERE id = ?").run(iso(deadline), round, p.id);
   db.prepare("UPDATE proposal_members SET score = ?, reply_until = ?, round = ? WHERE proposal_id = ? AND state = 'accepted'")
     .run(KEEP_SCORE, iso(deadline), round, p.id);
   for (const id of again) {
-    db.prepare("UPDATE proposal_members SET state = 'invited', responded_at = NULL, reply_until = ?, round = ? WHERE proposal_id = ? AND user_id = ?")
-      .run(iso(deadline), round, p.id, id);
+    const countsQuota = p.source === 'time_seed' && !(w && (id === w.user_id || plusSet.has(id))) ? 1 : 0;
+    db.prepare("UPDATE proposal_members SET state = 'invited', responded_at = NULL, pushed_at = ?, counts_quota = ?, reply_until = ?, round = ? WHERE proposal_id = ? AND user_id = ?")
+      .run(iso(now), countsQuota, iso(deadline), round, p.id, id);
     addEvent(id, 'proposal', now, { proposal_id: p.id });
   }
   const p2 = getProposal(p.id)!;
-  for (const id of fresh) addMember(p2, w, id, iso(deadline), now);
+  for (const id of fresh) {
+    const countsQuota = p.source === 'time_seed' && !(w && (id === w.user_id || plusSet.has(id))) ? 1 : 0;
+    addMember(p2, w, id, iso(deadline), now, 0, countsQuota);
+  }
 }
 
 /** No refill possible: cancel, and the wish goes back to the pool. */
@@ -373,7 +675,7 @@ function fallback(p: Proposal, now: number) {
   db.prepare(`UPDATE proposal_members SET state = 'cut' WHERE proposal_id = ? AND state = 'accepted'
     AND user_id NOT IN (${left.map(() => '?').join(',') || "''"})`).run(p.id, ...left);
   db.prepare("UPDATE proposals SET status = 'cancelled' WHERE id = ?").run(p.id);
-  db.prepare("UPDATE wishes SET status = 'open', pooled_at = ? WHERE id = ? AND status = 'done'").run(iso(now), p.wish_id);
+  if (p.wish_id) db.prepare("UPDATE wishes SET status = 'open', pooled_at = ? WHERE id = ? AND status = 'done'").run(iso(now), p.wish_id);
   for (const id of left) addEvent(id, 'cancelled', now, { proposal_id: p.id });
   // Everyone else hears "沒對上" at their own deadline, as if nothing happened in between.
   closeOut(p.id, now, true);
@@ -387,6 +689,7 @@ export function tick(now: number) {
   const today = taipeiDate(new Date(now));
   const yesterday = taipeiDate(new Date(now - 24 * H));
   db.prepare('DELETE FROM busy WHERE date < ?').run(today);
+  db.prepare('DELETE FROM very_free WHERE date < ?').run(today);
   // Wishes with no plan leave the pool after WISH_POOL_DAYS; the owner's Agent asks whether to renew.
   const stale = db.prepare(`SELECT id, user_id FROM wishes w WHERE status = 'open' AND pooled_at < ?
     AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.wish_id = w.id AND p.status IN ('open','cooling'))`)
@@ -413,6 +716,7 @@ export function tick(now: number) {
     }
   }
   match(now);
+  matchTimeSeeds(now);
 }
 
 /** "要新增好友嗎？" A pair becomes friends once both said yes; a missing yes is never shown. */
@@ -463,18 +767,19 @@ export function viewFor(userId: string, proposalId: string, now: number) {
   else if (canReply(p, me, now) && me.state !== 'withdrawn') status = me.state === 'accepted' || me.state === 'cut' ? 'going' : me.hidden ? 'skipped' : 'awaiting_reply';
   else status = 'closed';
 
-  const w = getWish(p.wish_id)!;
+  const w = p.wish_id ? getWish(p.wish_id) : undefined;
   const view: Record<string, any> = {
     proposal_id: p.id,
     activity: p.activity,
-    wish_of: w.user_id === userId ? 'me' : nameOf(w.user_id),
+    category: p.category,
     when: whenLabel(p.date, p.slot),
     date: p.date,
     slot: p.slot,
     status,
   };
+  if (w) view.wish_of = w.user_id === userId ? 'me' : nameOf(w.user_id);
   // Before confirmation only the wish's own place shows; a place picked from the anchors of the people going never does.
-  const place = status === 'confirmed' ? p.place : w.place;
+  const place = status === 'confirmed' ? p.place : (w?.place ?? null);
   if (place) view.place = place;
   if (status === 'awaiting_reply' || status === 'skipped' || status === 'going') view.reply_by = fmtTime(Date.parse(me.reply_until));
   if (status === 'confirmed') view.going_with = names(shown.filter((id) => id !== userId));
@@ -483,7 +788,7 @@ export function viewFor(userId: string, proposalId: string, now: number) {
 
 function message(kind: string, v: Record<string, any>): string {
   const where = v.place ? `，地點：${v.place}` : '';
-  const what = v.wish_of === 'me' ? `你的願望「${v.activity}」` : `${v.wish_of} 的「${v.activity}」`;
+  const what = !v.wish_of ? v.activity : v.wish_of === 'me' ? `你的願望「${v.activity}」` : `${v.wish_of} 的「${v.activity}」`;
   if (kind === 'proposal' && v.status === 'closed') return `「${v.activity}」這次時間沒對上。`;
   if (kind === 'proposal') return `${v.when}有個提案：${what}${where}。要去還是略過？請在 ${v.reply_by} 前回覆。`;
   if (kind === 'confirmed' || kind === 'changed' || kind === 'cancelled') {

@@ -22,11 +22,13 @@ export const config = {
   refillBeforeEventHours: num('REFILL_BEFORE_EVENT_HOURS', 24),
   offlineHours: num('OFFLINE_HOURS', 3), // an Agent that hasn't pulled updates this long is left out of matching
   wishPoolDays: num('WISH_POOL_DAYS', 30), // a wish with no plan leaves the pool after this; the Agent asks whether to renew
+  weeklyPushLimit: num('WEEKLY_PUSH_LIMIT', 2), // max non-+1 time-seed pushes received per user per 7 days
+  weeklySeedLimit: num('WEEKLY_SEED_LIMIT', 3), // max time-seed proposals triggered as seed per user per 7 days
   tickSeconds: num('TICK_SECONDS', 60),
   updatesLookbackHours: num('UPDATES_LOOKBACK_HOURS', 48),
 };
 
-// Activity categories (SCOPE 登記). Used for default circles.
+// Activity categories (SCOPE 登記). Used for default circles and interests.
 export const CATEGORIES = ['吃飯', '咖啡甜點', '喝一杯', '電影', 'KTV', '運動', '戶外', '展覽演出', '桌遊密室', '其他'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -37,4 +39,11 @@ export const SLOTS = {
 export type Slot = keyof typeof SLOTS;
 export const SLOT_LABELS: Record<Slot, string> = {
   breakfast: '早餐', morning: '上午', lunch: '午餐', afternoon: '下午', dinner: '晚餐', night: '夜間', late_night: '凌晨',
+};
+
+// Mealtime fallback activities when a time seed has no matching wish.
+export const MEAL_LABELS: Partial<Record<Slot, string>> = {
+  breakfast: '一起吃早餐',
+  lunch: '一起吃午餐',
+  dinner: '一起吃晚餐',
 };

@@ -1,4 +1,4 @@
-// End-to-end self test: real server on a temp DB, flows 1-2 of SCOPE.md Alpha, plus privacy checks.
+// End-to-end self test: real server on a temp DB, flows 1-2 of SCOPE.md Alpha, plus Time -> Thing tools and privacy checks.
 // npm test
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -55,6 +55,7 @@ try {
   const start = (await callA('get_my_circles')).data;
   assert.deepEqual([start.circles, start.friends], [[], []]);
   assert.match(start.next_steps[0], /REQUIRED.*set_weekly_pattern/, 'the weekly template is asked first');
+  assert.ok(start.next_steps.some((s: string) => /set_interests/.test(s)), 'onboarding asks for activity interests');
   assert.match(start.next_steps.at(-1), /30 accounts[\s\S]*never send contacts[\s\S]*create_circle/, 'contact scan stays on the Agent side');
   const created = await callA('create_circle', { name: '大學同學' });
   const invite = created.data.invite_url.split('/join/')[1];
@@ -95,6 +96,13 @@ try {
   assert.doesNotMatch((await callC('get_my_settings')).data.next_steps.join(' '), /set_weekly_pattern/);
   assert.equal((await callA('set_anchors', { home: '板橋', work: '南京復興' })).error, null);
 
+  // --- Interests and very_free (時 -> 事) ---
+  assert.ok((await callA('set_interests', { like: ['KTV'], no: ['KTV'] })).error, 'rejects overlap between like and no');
+  assert.ok((await callA('set_interests', { no: ['其他'] })).error, 'rejects marking 其他 as no');
+  assert.equal((await callA('set_interests', { like: ['電影', '桌遊密室'], no: ['KTV'], tags: ['匹克球'] })).error, null);
+  assert.equal((await callC('set_interests', { like: [], no: [] })).error, null, 'all-ok still clears onboarding step');
+  assert.doesNotMatch((await callC('get_my_settings')).data.next_steps.join(' '), /set_interests/);
+
   // --- Flow 3: calendar (busy marks only) ---
   const today = taipeiDate();
   for (const args of [{ checked_through: today, busy: [], title: '牙醫' }, { checked_through: today, busy: [{ date: today, slot: 'dinner', place: '台大醫院' }] }]) {
@@ -111,6 +119,16 @@ try {
   const settings = (await callC('get_my_settings')).data;
   assert.deepEqual(settings.weekly_template, pattern);
   assert.equal(settings.calendar_checked_through, today);
+
+  const tomorrow = taipeiDate(new Date(Date.now() + 86400e3));
+  assert.ok((await callA('set_very_free', { date: today, slot: 'late_night', circle_ids: [created.data.circle_id] })).error, 'rejects already-started slot today');
+  assert.match((await callA('set_very_free', { date: tomorrow, slot: 'dinner' })).error!, /several circles/, 'several circles: ask which ones');
+  assert.equal((await callA('set_very_free', { date: tomorrow, slot: 'dinner', circle_ids: [created.data.circle_id] })).error, null);
+  assert.equal((await callA('get_my_settings')).data.very_free.length, 1);
+  assert.deepEqual((await callA('get_my_settings')).data.interests, { like: ['電影', '桌遊密室'], no: ['KTV'] });
+  assert.deepEqual((await callA('get_my_settings')).data.tags, ['匹克球']);
+  assert.equal((await callA('set_very_free', { date: tomorrow, slot: 'dinner', on: false })).error, null);
+  assert.equal((await callA('get_my_settings')).data.very_free.length, 0);
 
   // --- Flow 3-4: wishes, defaults, pool, +1 ---
   const base = { category: '電影', min_people: 2, max_people: 4 };

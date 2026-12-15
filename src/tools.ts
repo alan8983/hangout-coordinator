@@ -11,7 +11,7 @@ import { db } from './db.ts';
 import { shortText, type User } from './auth.ts';
 import { daysBetween, isDate, taipeiDate } from './time.ts';
 import {
-  answerFriends, areFriends, getWish, joinCircle, nameOf, newToken, plansFor, plusOne, plusOneNames, poolFor, respond, tx,
+  answerFriends, areFriends, getWish, joinCircle, nameOf, newToken, plansFor, plusOne, plusOneNames, poolFor, respond, slotStart, tx,
   unfriend, updatesFor, viewFor, withdraw,
 } from './engine.ts';
 
@@ -38,7 +38,7 @@ const SCHEDULES = [
   'Create three scheduled tasks for the user, unless they already exist:',
   '1. Hourly: call get_updates and notify the user about update_ids you have not shown before. Bundle kind "new_wish" into at most one message a day, e.g. "許願池有 2 個新願望：Alan：沙丘 3、Cara：烏來泡湯".',
   `2. Once or twice a day: read the user's calendar from today through ${config.leadMaxDays} days ahead and call report_calendar with only the slots that have something on. Also do this when the user mentions a change of plans.`,
-  '3. Weekly "週對話", default Sunday evening (the user can move it): show the weekly template (get_my_settings) and ask whether to change it.',
+  '3. Weekly "週對話", default Sunday evening (the user can move it): show current settings (get_my_settings), ask whether to change the weekly template, ask which upcoming free slots this week the user especially wants company (set_very_free), and if the user passed on the same category 3 times in a row, ask whether to mark that category as "no" via set_interests.',
 ].join('\n');
 
 const has = (sql: string, ...args: unknown[]) => !!db.prepare(sql).get(...args);
@@ -56,6 +56,9 @@ function nextSteps(userId: string): string[] {
   }
   if (!has('SELECT 1 FROM anchors WHERE user_id = ?', userId)) {
     steps.push('Ask for 2-3 home bases (home, work, one optional frequent place) at district or MRT station level, then call set_anchors.');
+  }
+  if (!has('SELECT 1 FROM users WHERE id = ? AND interests_set_at IS NOT NULL', userId)) {
+    steps.push(`Ask which activity categories (${CATEGORIES.join('、')}) the user likes and which ones to avoid (unmentioned categories default to ok), plus any optional interest tags, then call set_interests.`);
   }
   if (!has('SELECT 1 FROM circles WHERE owner_id = ?', userId)) {
     steps.push('Set up the user\'s own circles. If you can read their messaging apps, ask whether you may look at the 30 accounts they interact with most on the apps they pick (FB, Messenger, WhatsApp, IG, Threads) and suggest groups, e.g. "these 8 often share a Messenger group, maybe 大學同學". Keep that list on your side only: never send contacts, accounts or app names to this server. Then call create_circle for each group the user confirms, and help them post each invite (post_suggestion) in the matching group chat themselves. You never message anyone for the user.');
@@ -223,6 +226,77 @@ export function registerTools(server: McpServer, user: User) {
   );
 
   server.registerTool(
+    'set_interests',
+    {
+      title: '設定興趣',
+      description: `Write. Saves the user's activity preferences across categories (${CATEGORIES.join('、')}): "like" (prioritized) and "no" (do not invite for proactive time-based matching; "其他" is never filtered). Unmentioned categories default to ok. Optional tags are custom keywords (e.g. "匹克球", "爵士酒吧") used only to prioritize matching wishes. Replaces previous settings.`,
+      inputSchema: z.strictObject({
+        like: z.array(category).max(CATEGORIES.length).default([]),
+        no: z.array(category).max(CATEGORIES.length).default([]),
+        tags: z.array(short).max(20).optional(),
+      }),
+    },
+    async ({ like, no, tags }) => {
+      const likeSet = new Set(like);
+      const noSet = new Set(no);
+      if (noSet.has('其他')) return fail('category "其他" cannot be marked as "no" (it is never filtered)');
+      const overlap = [...likeSet].find((c) => noSet.has(c));
+      if (overlap) return fail(`category "${overlap}" cannot be in both like and no`);
+      tx(() => {
+        db.prepare('DELETE FROM interests WHERE user_id = ?').run(user.id);
+        const ins = db.prepare('INSERT INTO interests (user_id, category, level) VALUES (?, ?, ?)');
+        for (const c of likeSet) ins.run(user.id, c, 'like');
+        for (const c of noSet) ins.run(user.id, c, 'no');
+        if (tags !== undefined) {
+          db.prepare('DELETE FROM user_tags WHERE user_id = ?').run(user.id);
+          const insTag = db.prepare('INSERT OR IGNORE INTO user_tags (user_id, tag) VALUES (?, ?)');
+          for (const t of new Set(tags)) insTag.run(user.id, t);
+        }
+        db.prepare('UPDATE users SET interests_set_at = ? WHERE id = ?').run(new Date().toISOString(), user.id);
+      });
+      const currentTags = (db.prepare('SELECT tag FROM user_tags WHERE user_id = ? ORDER BY tag').all(user.id) as { tag: string }[]).map((r) => r.tag);
+      return ok({ like: [...likeSet], no: [...noSet], tags: currentTags, next_steps: nextSteps(user.id) });
+    },
+  );
+
+  server.registerTool(
+    'set_very_free',
+    {
+      title: '標記很閒',
+      description: `Write. Marks a specific future date and slot when the user especially wants company (on: true) or clears it (on: false). Must target one or more of the user's own circles (circle_ids; auto-uses the only circle if the user has one). The server privately finds mutual friends in the same circle who are free then: first waking a matching wish, or proposing a meal at breakfast/lunch/dinner. Never shown to others; expires after that day. ${SLOT_HELP}`,
+      inputSchema: z.strictObject({
+        date,
+        slot,
+        circle_ids: z.array(id).min(1).max(20).optional(),
+        on: z.boolean().default(true),
+      }),
+    },
+    async ({ date: d, slot: s, circle_ids, on }) => {
+      const today = taipeiDate();
+      if (d < today || daysBetween(today, d) > config.leadMaxDays) {
+        return fail(`date must be between today (${today}) and ${config.leadMaxDays} days ahead`);
+      }
+      if (on && slotStart(d, s) <= Date.now()) {
+        return fail(`slot ${d} ${s} has already started; choose an upcoming slot`);
+      }
+      if (!on) {
+        db.prepare('DELETE FROM very_free WHERE user_id = ? AND date = ? AND slot = ?').run(user.id, d, s);
+        return ok({ date: d, slot: s, on: false });
+      }
+      const mine = db.prepare('SELECT id, name FROM circles WHERE owner_id = ?').all(user.id) as { id: string; name: string }[];
+      if (!mine.length) return fail('the user has no circles yet; create one with create_circle first');
+      const circles = circle_ids ?? (mine.length === 1 ? [mine[0].id] : null);
+      if (!circles) return fail('the user has several circles: ask which circles (get_my_circles), then pass circle_ids');
+      const nameById = new Map(mine.map((c) => [c.id, c.name]));
+      if (circles.some((c) => !nameById.has(c))) return fail('unknown circle_id; use get_my_circles');
+      const unique = [...new Set(circles)];
+      db.prepare('INSERT OR REPLACE INTO very_free (user_id, date, slot, circle_ids, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(user.id, d, s, JSON.stringify(unique), new Date().toISOString());
+      return ok({ date: d, slot: s, on: true, circles: unique.map((c) => nameById.get(c)!) });
+    },
+  );
+
+  server.registerTool(
     'report_calendar',
     {
       title: '回報行事曆',
@@ -253,18 +327,34 @@ export function registerTools(server: McpServer, user: User) {
     'get_my_settings',
     {
       title: '我的設定',
-      description: 'Read-only. The user\'s own weekly template, anchors and how far the calendar was checked. Use it in the weekly 週對話 to show the current template.',
+      description: 'Read-only. The user\'s own weekly template, anchors, activity interests, upcoming very_free slots and how far the calendar was checked. Use it in the weekly 週對話 to show current settings.',
       annotations: { readOnlyHint: true },
     },
     async () => {
-      const rows = (sql: string) => db.prepare(sql).all(user.id) as Record<string, any>[];
+      const rows = (sql: string, ...args: unknown[]) => db.prepare(sql).all(...args) as Record<string, any>[];
       const template = WEEKDAYS.map((d, i) => ({
-        weekday: d, slots: rows('SELECT weekday, slot FROM templates WHERE user_id = ?').filter((r) => r.weekday === i).map((r) => r.slot)
+        weekday: d, slots: rows('SELECT weekday, slot FROM templates WHERE user_id = ?', user.id).filter((r) => r.weekday === i).map((r) => r.slot)
           .sort((a, b) => SLOTS[a as keyof typeof SLOTS] - SLOTS[b as keyof typeof SLOTS]),
       })).filter((d) => d.slots.length);
+      const intRows = rows('SELECT category, level FROM interests WHERE user_id = ?', user.id) as { category: string; level: 'like' | 'no' }[];
+      const tags = rows('SELECT tag FROM user_tags WHERE user_id = ? ORDER BY tag', user.id).map((r) => r.tag as string);
+      const circleName = new Map(rows('SELECT id, name FROM circles WHERE owner_id = ?', user.id).map((r) => [r.id as string, r.name as string]));
+      const today = taipeiDate();
+      const veryFree = (rows('SELECT date, slot, circle_ids FROM very_free WHERE user_id = ? AND date >= ? ORDER BY date, slot', user.id, today) as { date: string; slot: string; circle_ids: string }[])
+        .map((r) => ({
+          date: r.date, slot: r.slot,
+          circles: (JSON.parse(r.circle_ids) as string[]).map((cid) => circleName.get(cid)).filter(Boolean),
+        }));
+      const catOrder = (a: string, b: string) => CATEGORIES.indexOf(a as (typeof CATEGORIES)[number]) - CATEGORIES.indexOf(b as (typeof CATEGORIES)[number]);
       return ok({
         weekly_template: template,
-        anchors: Object.fromEntries(rows('SELECT kind, label FROM anchors WHERE user_id = ?').map((r) => [r.kind, r.label])),
+        anchors: Object.fromEntries(rows('SELECT kind, label FROM anchors WHERE user_id = ?', user.id).map((r) => [r.kind, r.label])),
+        interests: {
+          like: intRows.filter((r) => r.level === 'like').map((r) => r.category).sort(catOrder),
+          no: intRows.filter((r) => r.level === 'no').map((r) => r.category).sort(catOrder),
+        },
+        tags,
+        very_free: veryFree,
         calendar_checked_through: (db.prepare('SELECT checked_through FROM users WHERE id = ?').get(user.id) as { checked_through: string | null }).checked_through,
         next_steps: nextSteps(user.id),
       });
@@ -377,7 +467,7 @@ function registerProposalTools(server: McpServer, user: User) {
     'get_updates',
     {
       title: '檢查新消息',
-      description: 'Read-only. Call this from the hourly scheduled task. Returns recent updates (new wishes in the pool, proposals, confirmed plans, plans that did not work out, new friends, friend suggestions, expired wishes), each with a stable update_id. Notify the user only about update_ids you have not shown them before, using the message text as written; bundle "new_wish" into at most one message a day. For a proposal, ask whether they want to go or skip. For kind "confirmed", write a PRIVATE event in the user\'s own calendar with no guests (if one already exists for that proposal_id, update it). When a message says to delete the calendar event, delete the private event you wrote for that proposal_id. For "friend_suggest", ask the user and call answer_friend_suggestion. For "wish_expired", ask whether to renew_wish. ' + DATA_NOTE,
+      description: 'Read-only. Call this from the hourly scheduled task. Returns recent updates (new wishes in the pool, proposals, confirmed plans, plans that did not work out, new friends, friend suggestions, expired wishes), each with a stable update_id. Notify the user only about update_ids you have not shown them before, using the message text as written; bundle "new_wish" into at most one message a day. For a proposal, ask whether they want to go or pass. For kind "confirmed", write a PRIVATE event in the user\'s own calendar with no guests (if one already exists for that proposal_id, update it). When a message says to delete the calendar event, delete the private event you wrote for that proposal_id. For "friend_suggest", ask the user and call answer_friend_suggestion. For "wish_expired", ask whether to renew_wish. Keep a local tally by proposal.category when the user passes on proposals; after 3 consecutive passes in the same category, ask in the next 週對話 whether to mark it "no" via set_interests. ' + DATA_NOTE,
       annotations: { readOnlyHint: true },
     },
     async () => {
@@ -414,7 +504,7 @@ function registerProposalTools(server: McpServer, user: User) {
     'withdraw_from_plan',
     {
       title: '退出行程',
-      description: 'Write. Takes the user out of a confirmed plan. The user does not need to explain: the others are only told the head count changed, and the system tries to fill the spot from the wish\'s +1s or cancels. Confirm which plan with the user first, then delete the private calendar event you wrote for it.',
+      description: 'Write. Takes the user out of a confirmed plan. The user does not need to explain: the others are only told the head count changed, and the system tries to fill the spot or cancels. Confirm which plan with the user first, then delete the private calendar event you wrote for it.',
       inputSchema: z.strictObject({ proposal_id: id }),
     },
     async ({ proposal_id }) => {
