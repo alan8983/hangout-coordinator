@@ -191,12 +191,21 @@
         <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-olive-soft text-olive">Alpha</span>
       </a>
 
-      <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-ink-muted">
+      <nav class="hidden md:flex items-center gap-4 text-sm font-medium text-ink-muted">
         <a href="#screen-problem" class="hover:text-ink transition-colors">痛點與解法</a>
         <a href="#screen-explainer" class="hover:text-ink transition-colors">6 幕示範</a>
         <a href="#screen-join" class="hover:text-ink transition-colors">一句話加入</a>
         <a href="#screen-privacy" class="hover:text-ink transition-colors">輸入與輸出</a>
         <a href="#screen-agents" class="hover:text-ink transition-colors">還沒有 Agent</a>
+        <span class="h-4 w-px bg-sand" aria-hidden="true"></span>
+        <a href="{{PUBLIC_URL}}/setup" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-linen hover:bg-sand/80 text-ink text-xs font-semibold transition-colors">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-olive"></i>
+          <span>Setup</span>
+        </a>
+        <a href="{{PUBLIC_URL}}/pool" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-linen hover:bg-sand/80 text-ink text-xs font-semibold transition-colors">
+          <i data-lucide="map" class="w-3.5 h-3.5 text-coral"></i>
+          <span>Pool</span>
+        </a>
       </nav>
 
       <div class="flex items-center gap-2">
@@ -212,6 +221,16 @@
 
     <!-- Mobile Nav Drawer -->
     <div id="mobile-menu" class="hidden md:hidden border-t border-sand/70 bg-cream px-4 py-2.5 space-y-1">
+      <div class="grid grid-cols-2 gap-2 pb-2 mb-2 border-b border-sand/70">
+        <a href="{{PUBLIC_URL}}/setup" class="mobile-nav-link flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-linen hover:bg-sand/80 text-sm font-semibold text-ink">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-olive"></i>
+          <span>Setup 設定</span>
+        </a>
+        <a href="{{PUBLIC_URL}}/pool" class="mobile-nav-link flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-linen hover:bg-sand/80 text-sm font-semibold text-ink">
+          <i data-lucide="map" class="w-4 h-4 text-coral"></i>
+          <span>Pool 許願池</span>
+        </a>
+      </div>
       <a href="#screen-problem" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">痛點與解法</a>
       <a href="#screen-explainer" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">6 幕示範</a>
       <a href="#screen-join" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">一句話加入</a>
