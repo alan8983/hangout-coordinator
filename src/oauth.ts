@@ -158,7 +158,7 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
  style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"></p>`;
       const bad = req.method === 'POST' && !known ? '<p><strong>暱稱要 1～20 個字、一行、不能有網址。</strong></p>' : '';
       page(res, 200, '連接聚會協調站', `<h1>連接聚會協調站</h1>
-<p>你的 AI 助理想連接聚會協調站，替你配對跟朋友的聚會時間。協調站只會收到你哪些時段有事，不會看到行事曆內容。</p>
+<p>你的 AI 助理想連接聚會協調站，透過許願池或你標記的很閒時段，私下替朋友圈配對聚會時間。協調站只收週模板、活動興趣、有事與很閒的粗時段，不會看到行事曆內容，成團前也不揭露名單。</p>
 <form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}${bad}${who}
 <p><button class="btn">同意並連接</button></p></form>
 ${known ? `<p><a href="${esc(config.publicUrl)}/oauth/authorize?${esc(again.toString())}">不是我，用新的暱稱</a></p>` : ''}

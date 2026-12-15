@@ -149,10 +149,17 @@ try {
   }
   assert.ok((await callA('create_circle', { name: 'www.evil.tw' })).error, 'rejects a link as circle name');
 
+  assert.equal((await callC('set_interests', { like: ['電影'], no: ['吃飯'] })).error, null);
   const poolB = (await callB('get_wish_pool')).data.wishes;
   assert.deepEqual(poolB.map((w: any) => [w.title, w.from, w.place]), [['沙丘 3', 'Alan', '信義威秀']], 'Bella only gets the wish sent to her circle');
   assert.ok(!JSON.stringify(poolB).includes('大學同學'), 'the pool never shows how the owner grouped people');
-  assert.equal((await callC('get_wish_pool')).data.wishes.length, 2, 'Chris is in both circles');
+  const poolC = (await callC('get_wish_pool')).data.wishes;
+  assert.equal(poolC.length, 2, 'Chris is in both circles');
+  assert.equal(poolC[0].title, '沙丘 3', 'liked category sorted first in pool');
+  assert.equal(poolC[0].interest, 'like');
+  assert.equal(poolC[1].interest, 'no');
+  assert.equal((await callC('get_wish_pool', { hide_no: true })).data.wishes.length, 1, 'hide_no omits categories marked no');
+  assert.equal((await callC('get_wish_pool', { category: '吃飯' })).data.wishes.length, 1, 'category filter works');
   const newWish = (await callB('get_updates')).data.updates.find((x: any) => x.kind === 'new_wish');
   assert.equal(newWish.message, 'Alan：沙丘 3');
   assert.equal((await callB('plus_one', { wish_id: wish.data.wish.wish_id })).data.wish.my_plus_one, true);

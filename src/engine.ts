@@ -236,7 +236,11 @@ export const plusOneNames = (wishId: string) => names(plusOners(wishId));
 /** A wish as someone who received it sees it: never the owner's circles. */
 function poolView(userId: string, w: Wish) {
   const plus = plusOners(w.id);
-  const v: Record<string, unknown> = { wish_id: w.id, title: w.text, category: w.category, from: nameOf(w.user_id) };
+  const v: Record<string, unknown> = {
+    wish_id: w.id, title: w.text, category: w.category, from: nameOf(w.user_id),
+    min_people: w.min_people, max_people: w.max_people,
+    interest: interestLevel(userId, w.category),
+  };
   if (w.place) v.place = w.place;
   v.plus_ones = names(plus.filter((id) => id !== userId));
   v.my_plus_one = plus.includes(userId);
@@ -249,7 +253,18 @@ const poolWishes = (userId: string) => db.prepare(`
   JOIN friends f ON f.user_id = w.user_id AND f.friend_id = ?
   WHERE w.status = 'open' ORDER BY w.created_at DESC`).all(userId, userId) as Wish[];
 
-export const poolFor = (userId: string) => poolWishes(userId).map((w) => poolView(userId, w));
+export function poolFor(userId: string, opts: { category?: string; hideNo?: boolean } = {}) {
+  const rank = (w: Wish) => {
+    const lv = interestLevel(userId, w.category);
+    if (lv === 'like') return hasTagMatch(userId, w.tags) ? 0 : 1;
+    if (lv === 'ok' || w.category === '其他') return hasTagMatch(userId, w.tags) ? 2 : 3;
+    return 4;
+  };
+  return poolWishes(userId)
+    .filter((w) => (!opts.category || w.category === opts.category) && (!opts.hideNo || categoryAllowed(userId, w.category)))
+    .sort((a, b) => rank(a) - rank(b) || b.created_at.localeCompare(a.created_at))
+    .map((w) => poolView(userId, w));
+}
 
 export function plusOne(userId: string, wishId: string, on: boolean, now: number): string | null {
   const w = getWish(wishId);
@@ -840,7 +855,7 @@ export function updatesFor(userId: string, now: number) {
     return [];
   });
   // New wishes in the pool: the Agent bundles these into at most one message a day.
-  for (const w of poolWishes(userId).filter((w) => w.created_at > since).reverse()) {
+  for (const w of poolWishes(userId).filter((w) => w.created_at > since && categoryAllowed(userId, w.category)).reverse()) {
     out.push({ update_id: `wish-${w.id}`, kind: 'new_wish', message: `${nameOf(w.user_id)}：${w.text}`, wish: poolView(userId, w) });
   }
   return out;

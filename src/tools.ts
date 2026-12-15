@@ -58,7 +58,7 @@ function nextSteps(userId: string): string[] {
     steps.push('Ask for 2-3 home bases (home, work, one optional frequent place) at district or MRT station level, then call set_anchors.');
   }
   if (!has('SELECT 1 FROM users WHERE id = ? AND interests_set_at IS NOT NULL', userId)) {
-    steps.push(`Ask which activity categories (${CATEGORIES.join('、')}) the user likes and which ones to avoid (unmentioned categories default to ok), plus any optional interest tags, then call set_interests.`);
+    steps.push(`Ask in one question which activity categories (${CATEGORIES.join('、')}) the user likes and which ones to avoid (unmentioned categories default to ok), plus any optional tags like "匹克球" or "爵士酒吧", then call set_interests.`);
   }
   if (!has('SELECT 1 FROM circles WHERE owner_id = ?', userId)) {
     steps.push('Set up the user\'s own circles. If you can read their messaging apps, ask whether you may look at the 30 accounts they interact with most on the apps they pick (FB, Messenger, WhatsApp, IG, Threads) and suggest groups, e.g. "these 8 often share a Messenger group, maybe 大學同學". Keep that list on your side only: never send contacts, accounts or app names to this server. Then call create_circle for each group the user confirms, and help them post each invite (post_suggestion) in the matching group chat themselves. You never message anyone for the user.');
@@ -442,10 +442,14 @@ function registerWishTools(server: McpServer, user: User) {
     'get_wish_pool',
     {
       title: '許願池',
-      description: 'Read-only. Wishes the user received from friends: title, category, place, whose wish, and who else pressed +1. Use it when the user asks what is in the pool. Offer +1 (plus_one) for ones they like. ' + DATA_NOTE,
+      description: 'Read-only. Wishes the user received from friends: title, category, place, headcount range, whose wish, who else pressed +1, and the user\'s own interest level for that category. Sorted with liked categories and matching tags first. Optional filters: category, hide_no (omit categories marked "no"). Offer +1 (plus_one) for wishes they like, or set_very_free if the user mentions a specific free slot they want company for. ' + DATA_NOTE,
+      inputSchema: z.strictObject({
+        category: category.optional(),
+        hide_no: z.boolean().optional(),
+      }),
       annotations: { readOnlyHint: true },
     },
-    async () => ok({ wishes: poolFor(user.id) }),
+    async ({ category: cat, hide_no }) => ok({ wishes: poolFor(user.id, { category: cat, hideNo: hide_no }) }),
   );
 
   server.registerTool(

@@ -326,6 +326,8 @@ const [pKtv] = proposalsOf(ktv);
 assert.ok(pKtv, 'time seed wakes an open wish by expanding to non-+1 mutual friends');
 assert.deepEqual(pm(pKtv.id), ['Ivan', 'Jade', 'Mia'], 'only pairwise mutual friends who allow KTV: not Eve (no KTV), not Kai (not friends with Ivan/Jade)');
 assert.equal(forProposal('Jade', tV, pKtv.id)[0].proposal.category, 'KTV');
+assert.equal(kinds('Eve', tV, 'new_wish').some((x) => x.wish?.wish_id === ktv), false, 'new_wish digest skips categories marked no');
+assert.equal(E.poolFor(u.Eve, { hideNo: true }).some((w) => w.wish_id === ktv), false, 'poolFor hideNo skips categories marked no');
 
 // Waking a friend's wish respects recipient intersection: Ivan's wish goes only to {Mia, Jade}, NOT Kai.
 const ivanSolo = circle('Ivan', '電影組');
