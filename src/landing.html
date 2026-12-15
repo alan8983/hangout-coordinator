@@ -193,7 +193,7 @@
 
       <nav class="hidden md:flex items-center gap-4 text-sm font-medium text-ink-muted">
         <a href="#screen-problem" class="hover:text-ink transition-colors">痛點與解法</a>
-        <a href="#screen-explainer" class="hover:text-ink transition-colors">6 幕示範</a>
+        <a href="#screen-explainer" class="hover:text-ink transition-colors">兩大模式</a>
         <a href="#screen-join" class="hover:text-ink transition-colors">一句話加入</a>
         <a href="#screen-privacy" class="hover:text-ink transition-colors">輸入與輸出</a>
         <a href="#screen-agents" class="hover:text-ink transition-colors">還沒有 Agent</a>
@@ -232,7 +232,7 @@
         </a>
       </div>
       <a href="#screen-problem" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">痛點與解法</a>
-      <a href="#screen-explainer" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">6 幕示範</a>
+      <a href="#screen-explainer" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">兩大模式</a>
       <a href="#screen-join" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">一句話加入</a>
       <a href="#screen-privacy" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">輸入與輸出</a>
       <a href="#screen-agents" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">還沒有 Agent</a>
@@ -243,7 +243,7 @@
   <aside aria-label="畫面進度導覽" class="hidden xl:flex fixed right-5 top-1/2 -translate-y-1/2 z-30 flex-col gap-3">
     <a href="#screen-hero" data-screen-dot="screen-hero" aria-label="第 1 屏：邀請" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-coral transition-all"></a>
     <a href="#screen-problem" data-screen-dot="screen-problem" aria-label="第 2 屏：痛點與解法" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
-    <a href="#screen-explainer" data-screen-dot="screen-explainer" aria-label="第 3 屏：6 幕示範" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
+    <a href="#screen-explainer" data-screen-dot="screen-explainer" aria-label="第 3 屏：兩大模式" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
     <a href="#screen-join" data-screen-dot="screen-join" aria-label="第 4 屏：一句話加入" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
     <a href="#screen-privacy" data-screen-dot="screen-privacy" aria-label="第 5 屏：輸入與輸出" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
     <a href="#screen-agents" data-screen-dot="screen-agents" aria-label="第 6 屏：開始使用" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
@@ -265,7 +265,7 @@
 
         <!-- Crisp Headline -->
         <h1 class="font-serif font-bold text-3xl sm:text-5xl leading-tight sm:leading-[1.2] tracking-tight text-ink mb-7 sm:mb-9">
-          想做就許願，<br />時間讓 <span class="text-coral">Agent</span> 私下喬。
+          想做就許願，有空喊很閒，<br />時間讓 <span class="text-coral">Agent</span> 私下喬。
         </h1>
 
         <!-- 3-Step Visual Icon Strip (Replaces Explanatory Paragraph) -->
@@ -274,7 +274,7 @@
             <span class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-coral/10 text-coral flex items-center justify-center mb-2.5">
               <i data-lucide="sparkles" class="w-5 h-5 sm:w-6 sm:h-6"></i>
             </span>
-            <span class="font-bold text-sm sm:text-base text-ink">許願 / +1</span>
+            <span class="font-bold text-sm sm:text-base text-ink">許願 / 喊很閒</span>
             <span class="text-[11px] sm:text-xs text-ink-muted mt-1">略過沒人知道</span>
           </div>
 
@@ -301,9 +301,11 @@
             <i data-lucide="copy" class="w-4 h-4"></i>
             <span>複製一句話加入</span>
           </a>
-          <a href="#screen-problem" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-white hover:bg-linen text-ink font-semibold text-base border border-sand transition-colors">
-            <span>看看差在哪</span>
-            <i data-lucide="arrow-down" class="w-4 h-4 text-coral bounce-cue"></i>
+          <a href="#screen-explainer" data-jump-mode="wish" class="jump-mode-link w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-full bg-white hover:bg-linen text-ink font-semibold text-sm sm:text-base border border-sand transition-colors">
+            <span>事 → 時：許願池</span>
+          </a>
+          <a href="#screen-explainer" data-jump-mode="time" class="jump-mode-link w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-full bg-white hover:bg-linen text-ink font-semibold text-sm sm:text-base border border-sand transition-colors">
+            <span>時 → 事：很閒配對</span>
           </a>
         </div>
       </div>
@@ -423,6 +425,23 @@
       <div class="max-w-5xl mx-auto w-full">
         <div id="storyboard-card" class="bg-white rounded-3xl border border-sand/90 shadow-warm overflow-hidden">
 
+          <!-- Dual-Mode Feature Switcher (v3.2: 事 -> 時 & 時 -> 事) -->
+          <div class="px-3 sm:px-5 pt-3 pb-2.5 bg-cream/80 border-b border-sand/70 flex flex-wrap items-center justify-between gap-2">
+            <div class="grid grid-cols-2 sm:inline-flex gap-1.5 w-full sm:w-auto" role="tablist" aria-label="配對模式切換">
+              <button type="button" data-mode="wish" role="tab" aria-selected="true" class="mode-tab inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold bg-coral text-white shadow-xs transition-colors">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>事 → 時：許願池</span>
+              </button>
+              <button type="button" data-mode="time" role="tab" aria-selected="false" class="mode-tab inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold bg-white text-ink-muted border border-sand hover:text-ink transition-colors">
+                <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                <span>時 → 事：很閒配對</span>
+              </button>
+            </div>
+            <span id="mode-quote" class="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted bg-linen/80 px-3 py-1 rounded-full">
+              「我想週末看沙丘 3，許給朋友圈」
+            </span>
+          </div>
+
           <!-- Compact Top Control Bar -->
           <div class="px-4 sm:px-6 py-3 bg-linen/60 border-b border-sand/70 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -437,7 +456,7 @@
               </button>
               <button id="toggle-view-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sand text-xs font-semibold text-ink hover:bg-linen transition-colors">
                 <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-olive"></i>
-                <span id="view-label">6 格圖</span>
+                <span id="view-label">分格圖</span>
               </button>
             </div>
           </div>
@@ -445,8 +464,8 @@
           <!-- Animated Orientation-Aware Stage -->
           <div id="animated-stage-wrap" class="p-3 sm:p-5">
             <div class="explainer-grid">
-              <!-- Taipei Map SVG (Used in Both Portrait & Landscape) -->
-              <div class="rounded-2xl overflow-hidden border border-sand/80 bg-[#FBF5ED] flex">
+              <!-- Feature 1: Taipei Map SVG (Wish Pool) -->
+              <div id="wish-stage-wrap" class="rounded-2xl overflow-hidden border border-sand/80 bg-[#FBF5ED] flex">
                 <svg id="taipei-map-svg" viewBox="0 0 640 360" class="w-full h-full block select-none" role="img" aria-label="台北市簡化向量地圖與願望旗幟">
                   <defs>
                     <linearGradient id="riverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -566,6 +585,30 @@
                     <text id="confirmed-banner-title" x="130" y="24" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">🎉 週六 14:00 沙丘 3</text>
                     <text x="130" y="43" text-anchor="middle" font-size="11.5" fill="#E3ECCD">✓ 已寫入私人行事曆</text>
                   </g>
+                </svg>
+              </div>
+
+              <!-- Feature 2: Time-to-Thing Mutual-Friend Pool SVG -->
+              <div id="time-stage-wrap" class="hidden rounded-2xl overflow-hidden border border-sand/80 bg-[#FBF5ED] flex">
+                <svg id="time-seed-svg" viewBox="0 0 640 360" class="w-full h-full block select-none" role="img" aria-label="時到事很閒配對與互為好友交集示意圖">
+                  <rect x="0" y="0" width="640" height="360" fill="#FBF5ED" />
+                  <!-- Soft calendar grid lines -->
+                  <g stroke="#E7D8C5" stroke-width="1.2" stroke-dasharray="5 5">
+                    <line x1="36" y1="88" x2="604" y2="88" />
+                    <line x1="36" y1="176" x2="604" y2="176" />
+                    <line x1="36" y1="264" x2="604" y2="264" />
+                  </g>
+                  <!-- Header pills -->
+                  <g transform="translate(22, 18)">
+                    <rect width="146" height="30" rx="15" fill="#FFFFFF" stroke="#E7D8C5" />
+                    <text x="73" y="19.5" text-anchor="middle" font-size="12.5" font-weight="700" fill="#535B23">週五 晚餐 18:00</text>
+                  </g>
+                  <g transform="translate(476, 18)">
+                    <rect width="142" height="30" rx="15" fill="#EEF2E3" stroke="#C5D4AE" />
+                    <text x="71" y="19.5" text-anchor="middle" font-size="12" font-weight="700" fill="#535B23">互為好友配對池</text>
+                  </g>
+                  <!-- Dynamic layer for Time->Thing 4 scenes -->
+                  <g id="time-scene-layer"></g>
                 </svg>
               </div>
 
@@ -750,9 +793,27 @@
             </div>
           </div>
 
-          <!-- 6-Panel Static Storyboard Fallback -->
+          <!-- Static Storyboard Fallback -->
           <div id="static-storyboard-wrap" class="hidden p-4 sm:p-6">
             <div class="grid grid-cols-2 lg:grid-cols-3 gap-3" id="static-storyboard-grid"></div>
+          </div>
+        </div>
+
+        <!-- How Both Modes Cooperate (v3.2) -->
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-white/90 border border-sand px-4 py-3.5 shadow-card">
+            <div class="flex items-center gap-2 font-bold text-sm text-ink mb-1">
+              <i data-lucide="git-merge" class="w-4 h-4 text-coral"></i>
+              <span>兩條路怎麼配合？</span>
+            </div>
+            <p class="text-xs sm:text-sm text-ink-muted leading-relaxed">有明確 +1 的願望永遠優先佔位；剛好有空想找人時，用「很閒」喚醒同圈願望或在早／午／晚餐期匿名約吃飯。</p>
+          </div>
+          <div class="rounded-2xl bg-white/90 border border-sand px-4 py-3.5 shadow-card">
+            <div class="flex items-center gap-2 font-bold text-sm text-ink mb-1">
+              <i data-lucide="shield-check" class="w-4 h-4 text-olive"></i>
+              <span>共同的隱私底線</span>
+            </div>
+            <p class="text-xs sm:text-sm text-ink-muted leading-relaxed">不收行事曆內容、不公開圈子與興趣設定；成團前不顯示誰收到提案或誰很閒，每人每週主動推播上限 2 次。</p>
           </div>
         </div>
       </div>
@@ -824,8 +885,8 @@
                   <i data-lucide="clock" class="w-4 h-4"></i>
                 </span>
                 <div>
-                  <div class="text-xs sm:text-sm font-bold text-ink">3. 設空檔據點</div>
-                  <div class="text-[11px] text-ink-muted hidden sm:block">之後就能許願</div>
+                  <div class="text-xs sm:text-sm font-bold text-ink">3. 設空檔與興趣</div>
+                  <div class="text-[11px] text-ink-muted hidden sm:block">週模板、據點、喜好大類</div>
                 </div>
               </div>
             </div>
@@ -894,7 +955,7 @@
               <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-olive-soft/60 border border-olive/20">
                 <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-ink">
                   <i data-lucide="clock" class="w-4 h-4 text-olive shrink-0"></i>
-                  <span>粗時段有事標記</span>
+                  <span>粗時段有事／很閒＋興趣</span>
                 </span>
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-olive text-white text-[11px] font-bold shrink-0">
                   <i data-lucide="lock" class="w-3 h-3"></i>加密傳送
@@ -945,7 +1006,7 @@
                   </span>
                   <span class="text-xs sm:text-sm font-bold text-ink">週六下午要去嗎？</span>
                 </div>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-semibold text-ink-muted shrink-0">一對一問</span>
+                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-semibold text-ink-muted shrink-0">一對一匿名問</span>
               </div>
 
               <div class="px-3.5 py-3 rounded-2xl bg-olive text-white flex items-center justify-between gap-2">
@@ -1355,6 +1416,173 @@
         },
       ];
 
+      // ---- 1b. Time -> Thing (4-Scene Data) ----
+      const TIME_SCENES = [
+        {
+          id: 1,
+          title: '標記某時段很閒',
+          icon: 'clock',
+          accent: '#EC5A38',
+          main: 'Alan：「這週五晚上好閒，幫我找朋友圈」',
+          chips: ['只保留未來日期', '永遠不對別人顯示'],
+          svg: `
+            <g transform="translate(150, 148)" filter="url(#softShadow)">
+              <circle cx="0" cy="0" r="28" fill="#EC5A38" stroke="#FFFFFF" stroke-width="3.5" />
+              <text x="0" y="6" text-anchor="middle" font-size="15" font-weight="700" fill="#FFFFFF">Alan</text>
+            </g>
+            <g transform="translate(212, 108)" filter="url(#softShadow)">
+              <rect width="308" height="84" rx="18" fill="#FFFFFF" stroke="#EC5A38" stroke-width="2" />
+              <text x="154" y="34" text-anchor="middle" font-size="15.5" font-weight="700" fill="#2B231E">週五晚餐很閒 → 指定好友圈</text>
+              <text x="154" y="60" text-anchor="middle" font-size="12.5" fill="#645850">或在週對話直接勾選這週想找人的空檔</text>
+            </g>
+            <g transform="translate(178, 232)">
+              <rect width="284" height="36" rx="18" fill="#EEF2E3" stroke="#C5D4AE" />
+              <text x="142" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#535B23">🔒 密封交給協調站，過期自動刪除</text>
+            </g>
+          `,
+          cloudL: {
+            alan: { x: 84, y: 288, o: 1, badge: '' },
+            bob: { x: 160, y: 288, o: 0.45, badge: '' },
+            cara: { x: 236, y: 288, o: 0.45, badge: '' },
+            dan: { x: 282, y: 288, o: 0.2, badge: '' },
+          },
+          cloudP: {
+            alan: { x: 310, y: 100, o: 1, badge: '' },
+            bob: { x: 392, y: 100, o: 0.45, badge: '' },
+            cara: { x: 474, y: 100, o: 0.45, badge: '' },
+            dan: { x: 556, y: 100, o: 0.2, badge: '' },
+          },
+          showEnvelopes: true,
+        },
+        {
+          id: 2,
+          title: '找同圈互為好友交集',
+          icon: 'users',
+          accent: '#535B23',
+          main: '只配同一圈「兩兩互為好友」、有空且不排斥該類別的人',
+          chips: ['完全互為好友才成局', '設為別找我自動略過'],
+          svg: `
+            <g stroke="#535B23" stroke-width="3" stroke-linecap="round" opacity="0.85">
+              <line x1="270" y1="112" x2="176" y2="232" />
+              <line x1="270" y1="112" x2="364" y2="232" />
+              <line x1="176" y1="232" x2="364" y2="232" />
+            </g>
+            <g transform="translate(270, 112)" filter="url(#softShadow)">
+              <circle cx="0" cy="0" r="26" fill="#EC5A38" stroke="#FFFFFF" stroke-width="3.5" />
+              <text x="0" y="5" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">Alan</text>
+            </g>
+            <g transform="translate(176, 232)" filter="url(#softShadow)">
+              <circle cx="0" cy="0" r="26" fill="#6A9BE0" stroke="#FFFFFF" stroke-width="3.5" />
+              <text x="0" y="5" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">Bob</text>
+            </g>
+            <g transform="translate(364, 232)" filter="url(#softShadow)">
+              <circle cx="0" cy="0" r="26" fill="#A688BD" stroke="#FFFFFF" stroke-width="3.5" />
+              <text x="0" y="5" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">Cara</text>
+            </g>
+            <g transform="translate(508, 178)" opacity="0.52">
+              <circle cx="0" cy="0" r="24" fill="#9A8E85" stroke="#FFFFFF" stroke-width="3" />
+              <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Eve</text>
+              <rect x="-46" y="32" width="92" height="24" rx="12" fill="#EFE7DF" stroke="#D5C8BA" />
+              <text x="0" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="#645850">設為別找我</text>
+            </g>
+            <g transform="translate(110, 294)">
+              <rect width="420" height="34" rx="17" fill="#FFFFFF" stroke="#E7D8C5" />
+              <text x="210" y="21.5" text-anchor="middle" font-size="12.5" font-weight="700" fill="#535B23">受邀成員兩兩互為好友，不把陌生人硬湊一桌</text>
+            </g>
+          `,
+          cloudL: {
+            alan: { x: 84, y: 288, o: 1, badge: '' },
+            bob: { x: 160, y: 288, o: 1, badge: '' },
+            cara: { x: 236, y: 288, o: 1, badge: '' },
+            dan: { x: 282, y: 288, o: 0.25, badge: 'skip' },
+          },
+          cloudP: {
+            alan: { x: 310, y: 100, o: 1, badge: '' },
+            bob: { x: 392, y: 100, o: 1, badge: '' },
+            cara: { x: 474, y: 100, o: 1, badge: '' },
+            dan: { x: 556, y: 100, o: 0.25, badge: 'skip' },
+          },
+          showEnvelopes: false,
+        },
+        {
+          id: 3,
+          title: '喚醒願望或餐期匿名開局',
+          icon: 'message-circle',
+          accent: '#6A9BE0',
+          main: '優先喚醒同圈願望；沒願望則在餐期送出匿名「一起吃晚餐」',
+          chips: ['成團前不揭露誰很閒', '每週主動推播上限 2 次'],
+          svg: `
+            <g transform="translate(116, 108)" filter="url(#softShadow)">
+              <rect width="408" height="122" rx="20" fill="#FFFFFF" stroke="#535B23" stroke-width="2" />
+              <text x="204" y="38" text-anchor="middle" font-size="16" font-weight="700" fill="#2B231E">週五晚餐有個提案：一起吃晚餐</text>
+              <text x="204" y="62" text-anchor="middle" font-size="12.5" fill="#645850">匿名餐期備案 · 成團前不顯示發起人或受邀名單</text>
+              <rect x="96" y="78" width="96" height="30" rx="15" fill="#535B23" />
+              <text x="144" y="98" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">我要去</text>
+              <rect x="216" y="78" width="96" height="30" rx="15" fill="#F6ECE1" stroke="#EBDCCB" />
+              <text x="264" y="98" text-anchor="middle" font-size="13" font-weight="700" fill="#645850">略過</text>
+            </g>
+            <g transform="translate(132, 260)">
+              <rect width="376" height="34" rx="17" fill="#EEF2E3" stroke="#C5D4AE" />
+              <text x="188" y="21.5" text-anchor="middle" font-size="12.5" font-weight="700" fill="#535B23">每人每週最多收到 2 次主動推播，絕不打擾</text>
+            </g>
+          `,
+          cloudL: {
+            alan: { x: 84, y: 288, o: 1, badge: '要去' },
+            bob: { x: 160, y: 288, o: 1, badge: '要去' },
+            cara: { x: 236, y: 288, o: 1, badge: '要去' },
+            dan: { x: 282, y: 288, o: 0.15, badge: '' },
+          },
+          cloudP: {
+            alan: { x: 310, y: 100, o: 1, badge: '要去' },
+            bob: { x: 392, y: 100, o: 1, badge: '要去' },
+            cara: { x: 474, y: 100, o: 1, badge: '要去' },
+            dan: { x: 556, y: 100, o: 0.15, badge: '' },
+          },
+          showEnvelopes: false,
+        },
+        {
+          id: 4,
+          title: '成團揭露 · 寫進行事曆',
+          icon: 'calendar-check-2',
+          accent: '#535B23',
+          main: '週五 18:00 跟 Alan、Bob、Cara 一起吃晚餐',
+          chips: ['✓ 已寫入私人行事曆', '人到現場就好'],
+          svg: `
+            <g transform="translate(106, 84)" filter="url(#softShadow)">
+              <rect width="428" height="96" rx="22" fill="#535B23" />
+              <text x="214" y="42" text-anchor="middle" font-size="18" font-weight="700" fill="#FFFFFF">🎉 週五 18:00 一起吃晚餐</text>
+              <text x="214" y="70" text-anchor="middle" font-size="13.5" fill="#E3ECCD">同行：Alan、Bob、Cara · 已寫入私人行事曆</text>
+            </g>
+            <g transform="translate(230, 232)" filter="url(#softShadow)">
+              <circle cx="0" cy="0" r="24" fill="#EC5A38" stroke="#FFFFFF" stroke-width="3" />
+              <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Alan</text>
+            </g>
+            <g transform="translate(320, 232)" filter="url(#softShadow)">
+              <circle cx="0" cy="0" r="24" fill="#6A9BE0" stroke="#FFFFFF" stroke-width="3" />
+              <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Bob</text>
+            </g>
+            <g transform="translate(410, 232)" filter="url(#softShadow)">
+              <circle cx="0" cy="0" r="24" fill="#A688BD" stroke="#FFFFFF" stroke-width="3" />
+              <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Cara</text>
+            </g>
+          `,
+          cloudL: {
+            alan: { x: 64, y: 288, o: 0, badge: '' },
+            bob: { x: 128, y: 288, o: 0, badge: '' },
+            cara: { x: 192, y: 288, o: 0, badge: '' },
+            dan: { x: 256, y: 288, o: 0.3, badge: '' },
+          },
+          cloudP: {
+            alan: { x: 310, y: 100, o: 0, badge: '' },
+            bob: { x: 392, y: 100, o: 0, badge: '' },
+            cara: { x: 474, y: 100, o: 0, badge: '' },
+            dan: { x: 556, y: 100, o: 0.3, badge: '' },
+          },
+          showEnvelopes: false,
+        },
+      ];
+
+      let activeMode = 'wish';
       let currentSceneIdx = 0;
       let isPlaying = true;
       let isStaticView = false;
@@ -1362,8 +1590,14 @@
       let autoPlayTimer = null;
 
       const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const activeScenes = () => (activeMode === 'wish' ? SCENES : TIME_SCENES);
 
       const elStoryboardCard = document.getElementById('storyboard-card');
+      const elWishStageWrap = document.getElementById('wish-stage-wrap');
+      const elTimeStageWrap = document.getElementById('time-stage-wrap');
+      const elTimeSceneLayer = document.getElementById('time-scene-layer');
+      const elModeQuote = document.getElementById('mode-quote');
+      const modeTabs = document.querySelectorAll('.mode-tab');
       const elBadge = document.getElementById('scene-badge');
       const elTitle = document.getElementById('scene-title');
       const elDots = document.getElementById('scene-dots');
@@ -1389,15 +1623,16 @@
       const elConfirmed = document.getElementById('confirmed-banner');
 
       function renderDots() {
+        const list = activeScenes();
         elDots.innerHTML = '';
-        SCENES.forEach((s, idx) => {
+        list.forEach((s, idx) => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.setAttribute('role', 'tab');
           btn.setAttribute('aria-label', `第 ${s.id} 幕：${s.title}`);
           btn.setAttribute('aria-selected', idx === currentSceneIdx ? 'true' : 'false');
           btn.className = idx === currentSceneIdx
-            ? 'h-2.5 w-7 rounded-full bg-coral transition-all'
+            ? `h-2.5 w-7 rounded-full ${activeMode === 'wish' ? 'bg-coral' : 'bg-olive'} transition-all`
             : 'h-2.5 w-2.5 rounded-full bg-sand hover:bg-peach transition-all';
           btn.addEventListener('click', () => {
             goToScene(idx);
@@ -1408,8 +1643,9 @@
       }
 
       function buildStaticStoryboard() {
+        const list = activeScenes();
         elStaticGrid.innerHTML = '';
-        SCENES.forEach((s) => {
+        list.forEach((s) => {
           const card = document.createElement('div');
           card.className = 'rounded-2xl border border-sand bg-cream/70 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5';
           card.innerHTML = `
@@ -1453,8 +1689,10 @@
       }
 
       function renderScene(idx) {
-        const s = SCENES[idx];
-        elBadge.textContent = `0${s.id} / 06`;
+        const list = activeScenes();
+        const s = list[idx];
+        elBadge.textContent = `0${s.id} / 0${list.length}`;
+        elBadge.style.backgroundColor = activeMode === 'wish' ? '#EC5A38' : '#535B23';
         elTitle.textContent = s.title;
         elHtmlMain.textContent = s.main;
 
@@ -1463,24 +1701,32 @@
         elCueIconWrap.innerHTML = `<i data-lucide="${s.icon}" class="w-4 h-4"></i>`;
 
         elHtmlChips.innerHTML = s.chips
-          .map((c) => `<span class="px-2.5 py-0.5 rounded-full bg-white border border-sand text-[11px] sm:text-xs font-medium text-ink-muted">${c}</span>`)
+          .map((c) => `<span class="px-2.5 py-0.5 rounded-full bg-white border border-sand text-[11px] sm:text-xs font-medium text-ink-muted">${escHtml(c)}</span>`)
           .join('');
 
-        // Update Map nodes
-        Object.keys(mapNodes).forEach((k) => {
-          const st = s.map[k];
-          const node = mapNodes[k];
-          node.el.setAttribute('transform', `translate(${st.x}, ${st.y})`);
-          node.el.setAttribute('opacity', String(st.o));
-          if (node.badge && node.text) {
-            if (st.badge) {
-              node.text.textContent = st.badge;
-              node.badge.setAttribute('opacity', '1');
-            } else {
-              node.badge.setAttribute('opacity', '0');
+        if (activeMode === 'wish') {
+          elWishStageWrap.classList.remove('hidden');
+          elTimeStageWrap.classList.add('hidden');
+          Object.keys(mapNodes).forEach((k) => {
+            const st = s.map[k];
+            const node = mapNodes[k];
+            node.el.setAttribute('transform', `translate(${st.x}, ${st.y})`);
+            node.el.setAttribute('opacity', String(st.o));
+            if (node.badge && node.text) {
+              if (st.badge) {
+                node.text.textContent = st.badge;
+                node.badge.setAttribute('opacity', '1');
+              } else {
+                node.badge.setAttribute('opacity', '0');
+              }
             }
-          }
-        });
+          });
+          elConfirmed.setAttribute('opacity', s.showConfirmed ? '1' : '0');
+        } else {
+          elWishStageWrap.classList.add('hidden');
+          elTimeStageWrap.classList.remove('hidden');
+          elTimeSceneLayer.innerHTML = s.svg;
+        }
 
         // Update Both Landscape & Portrait Cloud nodes
         updateCloudGroup('l', s.cloudL);
@@ -1489,14 +1735,44 @@
         document.querySelectorAll('.envelopes-layer').forEach((el) => {
           el.setAttribute('opacity', s.showEnvelopes ? '1' : '0');
         });
-        elConfirmed.setAttribute('opacity', s.showConfirmed ? '1' : '0');
 
         renderDots();
         if (window.lucide) window.lucide.createIcons();
       }
 
+      function switchMode(mode) {
+        if (mode !== 'wish' && mode !== 'time') return;
+        activeMode = mode;
+        currentSceneIdx = 0;
+        modeTabs.forEach((btn) => {
+          const on = btn.getAttribute('data-mode') === mode;
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+          if (on) {
+            btn.className = `mode-tab inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold ${mode === 'wish' ? 'bg-coral' : 'bg-olive'} text-white shadow-xs transition-colors`;
+          } else {
+            btn.className = 'mode-tab inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold bg-white text-ink-muted border border-sand hover:text-ink transition-colors';
+          }
+        });
+        if (elModeQuote) {
+          elModeQuote.textContent = mode === 'wish'
+            ? `「我想週末看${wishTitle}，許給朋友圈」`
+            : '「這週五晚上好閒，幫我找朋友圈」';
+        }
+        buildStaticStoryboard();
+        renderScene(0);
+        restartAutoPlayIfActive();
+      }
+
+      modeTabs.forEach((btn) => {
+        btn.addEventListener('click', () => switchMode(btn.getAttribute('data-mode')));
+      });
+      document.querySelectorAll('.jump-mode-link').forEach((link) => {
+        link.addEventListener('click', () => switchMode(link.getAttribute('data-jump-mode')));
+      });
+
       function goToScene(idx) {
-        currentSceneIdx = (idx + SCENES.length) % SCENES.length;
+        const len = activeScenes().length;
+        currentSceneIdx = (idx + len) % len;
         renderScene(currentSceneIdx);
       }
 
@@ -1533,7 +1809,7 @@
           elStaticWrap.classList.add('hidden');
           elAnimatedWrap.classList.remove('hidden');
           elTogglePlayBtn.classList.remove('hidden');
-          elViewLabel.textContent = '6 格圖';
+          elViewLabel.textContent = '分格圖';
           startAutoPlay();
         }
       }
