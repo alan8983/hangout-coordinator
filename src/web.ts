@@ -97,12 +97,14 @@ function ctaCard(idPrefix: string, title: string, sentence: string, mcpUrl: stri
       <button type="button" class="lp-tab" role="tab" aria-selected="true" data-agent="muse">Muse（實測）</button>
       <button type="button" class="lp-tab" role="tab" aria-selected="false" data-agent="claude">Claude</button>
       <button type="button" class="lp-tab" role="tab" aria-selected="false" data-agent="chatgpt">ChatGPT</button>
+      <button type="button" class="lp-tab" role="tab" aria-selected="false" data-agent="gemini">Gemini</button>
       <button type="button" class="lp-tab" role="tab" aria-selected="false" data-agent="grok">Grok</button>
     </div>
   </div>
   <p class="lp-step-tip" data-tip="muse">直接貼進 Muse 對話，會自動新增 connector；跳出兩次批准時按同意即可。</p>
   <p class="lp-step-tip" data-tip="claude" hidden>1. 到「設定 → Connectors」新增自訂 connector，網址填 <code>${escMcp}</code>。<br>2. 回到對話貼上下方這句話。</p>
   <p class="lp-step-tip" data-tip="chatgpt" hidden>1. 到「設定 → Connectors」（開啟開發者模式）新增，網址填 <code>${escMcp}</code>。<br>2. 回到對話貼上下方這句話。</p>
+  <p class="lp-step-tip" data-tip="gemini" hidden>1. 用電腦開 gemini.google.com：設定 → Connected Apps（沒看到就先點 Personal Intelligence）→ Custom apps → Add a custom app，網址填 <code>${escMcp}</code>，Client ID 留空。之後手機版也能用。<br>2. 回到對話（不要用臨時對話）貼上下方這句話。</p>
   <p class="lp-step-tip" data-tip="grok" hidden>1. 新增自訂 connector，網址填 <code>${escMcp}</code>。<br>2. 回到對話貼上下方這句話。</p>
   <textarea class="lp-prompt" id="${idPrefix}-prompt" readonly aria-label="貼給 Personal Agent 的指令">${esc(sentence)}</textarea>
   <div class="lp-actions">
@@ -172,7 +174,7 @@ ${EXPLAINER}
   ${ctaCard('bot', '複製這句話貼給你的 Personal Agent', sentence, mcpUrl)}
   <div class="lp-no-agent">
     <h2>還沒有 Personal Agent？</h2>
-    <p>支援自訂 MCP 的 Personal Agent（Muse、Claude、ChatGPT、Grok）都可以用，好友之間也能混用不同廠牌。Alpha 期間實測過的是 Muse，其他家邊做邊改。</p>
+    <p>支援自訂 MCP 的 Personal Agent（Muse、Claude、ChatGPT、Gemini、Grok）都可以用，好友之間也能混用不同廠牌。Alpha 期間實測過的是 Muse，其他家邊做邊改。</p>
   </div>
 </section>
 

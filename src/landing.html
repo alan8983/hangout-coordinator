@@ -761,6 +761,9 @@
             <button type="button" data-agent="chatgpt" class="agent-tab px-3.5 sm:px-4 py-2 rounded-t-2xl text-xs sm:text-sm font-semibold border border-b-0 transition-colors">
               ChatGPT Dot
             </button>
+            <button type="button" data-agent="gemini" class="agent-tab px-3.5 sm:px-4 py-2 rounded-t-2xl text-xs sm:text-sm font-semibold border border-b-0 transition-colors">
+              Gemini
+            </button>
             <button type="button" data-agent="grok" class="agent-tab px-3.5 sm:px-4 py-2 rounded-t-2xl text-xs sm:text-sm font-semibold border border-b-0 transition-colors">
               Grok
             </button>
@@ -977,7 +980,7 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8">
             <a href="#screen-join" data-select-agent="muse" class="select-agent-link group bg-white rounded-2xl p-4 border-2 border-olive/35 hover:border-coral shadow-card transition-colors flex flex-col justify-between gap-3">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-bold text-sm sm:text-base text-ink">Meta Muse</span>
@@ -1004,6 +1007,17 @@
               <div class="flex items-center justify-between gap-2">
                 <span class="font-bold text-sm sm:text-base text-ink">ChatGPT Dot</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">支援</span>
+              </div>
+              <span class="inline-flex items-center gap-1 text-xs font-semibold text-coral group-hover:translate-x-0.5 transition-transform">
+                <span>取得指令</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </span>
+            </a>
+
+            <a href="#screen-join" data-select-agent="gemini" class="select-agent-link group bg-white rounded-2xl p-4 border border-sand hover:border-coral shadow-card transition-colors flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-sm sm:text-base text-ink">Gemini</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">測試中</span>
               </div>
               <span class="inline-flex items-center gap-1 text-xs font-semibold text-coral group-hover:translate-x-0.5 transition-transform">
                 <span>取得指令</span>
@@ -1118,6 +1132,11 @@
               <td class="py-3 px-4 font-semibold text-ink">ChatGPT Dot</td>
               <td class="py-3 px-4">適配中</td>
               <td class="py-3 px-4">透過自訂工具接入對話許願</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-semibold text-ink">Gemini</td>
+              <td class="py-3 px-4">測試中</td>
+              <td class="py-3 px-4">網頁版新增 Custom app，手機版沿用</td>
             </tr>
             <tr>
               <td class="py-3 px-4 font-semibold text-ink">Grok</td>
@@ -1602,6 +1621,7 @@
         muse: `請幫我接上「聚會協調站」：新增自訂 connector，網址 ${mcpEndpoint}。接好後${inviteJoinPart}`,
         claude: `請幫我接上「聚會協調站」（先在設定 → Connectors 新增自訂 connector，網址 ${mcpEndpoint}）。接好後${inviteJoinPart}`,
         chatgpt: `請幫我接上「聚會協調站」（先在設定 → Connectors 新增自訂 connector，網址 ${mcpEndpoint}）。接好後${inviteJoinPart}`,
+        gemini: `請幫我接上「聚會協調站」（先在 gemini.google.com 設定 → Connected Apps → Custom apps 新增，網址 ${mcpEndpoint}）。接好後${inviteJoinPart}`,
         grok: `請幫我接上「聚會協調站」（新增自訂 connector，網址 ${mcpEndpoint}）。接好後${inviteJoinPart}`,
       };
 
