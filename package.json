@@ -10,8 +10,7 @@
     "privacy-check": "node --disable-warning=ExperimentalWarning src/privacy-check.ts",
     "rekey": "node --disable-warning=ExperimentalWarning src/admin.ts rekey"
   },
-  "license": "ISC",
-  "private": "true",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -24,5 +23,10 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "typescript": "^7.0.2"
+  },
+  "description": "Matchmaking MCP server for Personal Agents: wishes, +1, private time matching",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alan8983/hangout-coordinator.git"
   }
 }

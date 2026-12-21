@@ -47,9 +47,10 @@ function invitePage(res: ServerResponse, inviteUrl: string) {
 <details name="agent" open><summary>Muse</summary><p>直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。</p></details>
 <details name="agent"><summary>Claude</summary><p>先到「設定 → Connectors」新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。</p></details>
 <details name="agent"><summary>ChatGPT</summary><p>先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${mcp}，再把這句話貼到對話裡。</p></details>
+<details name="agent"><summary>Gemini</summary><p>要用電腦開 gemini.google.com：設定 → Connected Apps（沒看到就先點 Personal Intelligence）→ Custom apps → Add a custom app，網址填 ${mcp}，Client ID 留空，登入後按 Connect。之後手機版也能用。再把這句話貼到對話裡（不要用臨時對話）。</p></details>
 <details name="agent"><summary>Grok</summary><p>新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。</p></details>
 <h2>還沒有 Personal Agent？</h2>
-<p>Muse、Claude、ChatGPT、Grok 都可以用。Alpha 期間實測過的是 Muse，其他家邊做邊改。</p>
+<p>Muse、Claude、ChatGPT、Gemini、Grok 都可以用。Alpha 期間實測過的是 Muse，其他家邊做邊改。</p>
 <p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
 }
 

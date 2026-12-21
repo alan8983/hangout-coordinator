@@ -134,7 +134,7 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
     const challenge = p.get('code_challenge') ?? '';
     const uris = await redirectUris(clientId);
     // Never redirect to an unregistered URI: show the error here instead.
-    if (!uris || !uris.includes(redirectUri)) { page(res, 400, '授權失敗', '<h1>這個連接請求無效</h1><p>請回到 Muse 重新新增 connector。</p>'); return true; }
+    if (!uris || !uris.includes(redirectUri)) { page(res, 400, '授權失敗', '<h1>這個連接請求無效</h1><p>請回到你的 Agent 重新新增 connector。</p>'); return true; }
     const back = (params: Record<string, string>) => {
       const to = new URL(redirectUri);
       for (const [k, v] of Object.entries({ ...params, ...(p.get('state') ? { state: p.get('state')! } : {}) })) to.searchParams.set(k, v);
