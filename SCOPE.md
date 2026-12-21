@@ -11,7 +11,7 @@
 - **願景**：在 Personal Agent 世代，改變既有社群辦線下活動的方式。
 - **核心假設**：Personal Agent 的採用率會持續上升。滲透率先不處理。
 - **不繞遠路**：不做給沒有 Agent 的人用的網頁或 Bot。
-- **成長**：先用 Marketing 教育市場，推廣 Personal Agent（Claude Duet、Muse、ChatGPT Dot、Grok）。再把邀請朋友嵌進採用流程，讓使用者邀朋友用「Personal Agent＋協調站」這個組合。
+- **成長**：先用 Marketing 教育市場，推廣 Personal Agent（Claude Duet、Muse、ChatGPT Dot、Gemini、Grok）。再把邀請朋友嵌進採用流程，讓使用者邀朋友用「Personal Agent＋協調站」這個組合。
 
 ## 目標使用者
 
@@ -23,13 +23,13 @@
 1. **使用者有沒有空，是最隱私的資料。** 協調站只拿它來配對，不讓任何人直接或間接看到別人哪些時段有空。唯一的例外是成團後，一起去的人知道彼此那個時段會到。
 2. **沒有人會被看到略過或沒回覆。**
 3. **先「事」再「時」。** Alpha 以許願池為核心：先有想做的事，再找時間。拿空閒時間找事做（「時 → 事」）是下一階段。不做「指定約某個人」，那交給聊天軟體。
-4. **我們只做協調站。** 不做 Agent，也不做 App。協調站走 MCP 標準 OAuth，任何支援自訂 MCP 的 Agent 都能接，好友之間可以混用不同廠牌。目前只在 Meta Muse 實測過。
+4. **我們只做協調站。** 不做 Agent，也不做 App。協調站走 MCP 標準 OAuth，任何支援自訂 MCP 的 Agent 都能接，好友之間可以混用不同廠牌。目前只在 Meta Muse 實測過；Gemini 要從網頁版加 Custom app（官方限美國、英文介面的個人帳號）。
 5. **協調站是保密的資料庫，不是 Agent 之間的聊天室。** Agent 之間不直接對話，只各自跟協調站講。協調站永遠不用 LLM，所有邏輯是寫死的程式，所以沒有東西可以被 prompt 注入。
 
 ## 架構
 
 ```
-使用者 ⇄ 自己的 Agent（Muse、Claude、ChatGPT…）──MCP（OAuth）──▶ 協調站
+使用者 ⇄ 自己的 Agent（Muse、Claude、ChatGPT、Gemini…）──MCP（OAuth）──▶ 協調站
                 ▲                                                  │
                 └──── Agent 排程每小時拉一次 ◀──────────────────────┘
 ```
