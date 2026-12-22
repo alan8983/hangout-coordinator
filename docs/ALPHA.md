@@ -14,7 +14,7 @@ Alpha 不用帳號密碼：點邀請連結 → 把那一句話貼給自己的 Ag
    ```
 2. Alan 自己先走一次：接上 Muse → 答週模板、據點 → 讓 Muse 盤點常互動的朋友、建自己的圈子。
 3. 請 Agent 替每位朋友產一條邀請連結（一條只能用一次，7 天內有效），自己傳給對方。用連結加入的人會變成你的好友、自動放進那個圈子。
-4. 先跟朋友講兩件事：設定文字只出現一次，貼完就好；同一個連結不要按兩次，按兩次會變成兩個帳號。
+4. 先跟朋友講兩件事：設定文字只出現一次，貼完就好；要接第二個自己的 Agent 時，先跟原本的 Agent 說「我要接另一個 Agent」拿連接碼，不要再填一次暱稱，那樣會變成兩個帳號。
 
 ## 最先跑：兩個人、兩家 Agent
 
@@ -102,6 +102,18 @@ console.table(db.prepare(process.argv[1]).all())" "<SQL>"
 
 Muse 每小時才拉一次，所以回覆期限低於 2 小時的話，朋友可能來不及看到。
 
+## 備份
+
+筆電的 Windows 工作排程器每天 12:30 跑 `deploy/backup.sh`（工作名稱 `hangout-backup`，當時沒開機就等開機後補跑），從 VM 抓一份加密的資料庫快照到 `D:\Backups\hangout-coordinator`，只留最新 7 份。結果記在同資料夾的 `backup.log`。
+
+**`DB_KEY` 要另外保管。** 它只在 VM 的 `~/hangout-data/env` 裡，VM 壞掉又沒有這把金鑰，備份就打不開。在筆電執行下面這行會把它放進剪貼簿（不會顯示），貼進密碼管理器，不要存在 D 槽：
+
+```sh
+ssh oci "sed -n 's/^DB_KEY=//p' ~/hangout-data/env" | clip
+```
+
+還原：`systemctl --user stop hangout` → 把備份檔傳成 `~/hangout-data/hc.db`，刪掉舊的 `hc.db-wal`、`hc.db-shm` → `systemctl --user start hangout`。
+
 ## 出事時
 
 | 狀況 | 處理 |
@@ -114,7 +126,7 @@ Muse 每小時才拉一次，所以回覆期限低於 2 小時的話，朋友可
 
 ## Alpha 結束
 
-1. 照隱私權政策的承諾刪資料：停服務 → 刪 `~/hangout-data/hc.db*`。
+1. 照隱私權政策的承諾刪資料：停服務 → 刪 `~/hangout-data/hc.db*` 和 `~/hangout-data/backup-*`，停掉筆電的 `hangout-backup` 排程並刪 `D:\Backups\hangout-coordinator`。
 2. Spike 清理（如果還沒拆）：`tmux kill-session -t spike`、Caddyfile 拿掉 `/hangout-spike/*` 區塊並 reload、在 Muse 移除 `custom.hangout-spike` connector。
 
 ## 紀錄表
