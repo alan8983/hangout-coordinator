@@ -106,6 +106,21 @@ CREATE TABLE IF NOT EXISTS wish_circles (
   circle_id TEXT NOT NULL REFERENCES circles(id),
   PRIMARY KEY (wish_id, circle_id)
 );
+-- Friends the owner asked by name, on top of (or instead of) circles.
+CREATE TABLE IF NOT EXISTS wish_people (
+  wish_id TEXT NOT NULL REFERENCES wishes(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  PRIMARY KEY (wish_id, user_id)
+);
+-- Text one friend's Agent sent to another's. Deleted after MESSAGE_DAYS and when the two unfriend.
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY,
+  from_id TEXT NOT NULL REFERENCES users(id),
+  to_id TEXT NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS messages_to ON messages (to_id, created_at);
 CREATE TABLE IF NOT EXISTS plus_ones (
   wish_id TEXT NOT NULL REFERENCES wishes(id),
   user_id TEXT NOT NULL REFERENCES users(id),
@@ -166,6 +181,7 @@ CREATE INDEX IF NOT EXISTS memberships_user ON memberships (user_id);
 // ponytail: add-column-if-missing instead of migrations; enough for the one Alpha DB.
 for (const [table, col, def] of [
   ['users', 'checked_through', 'TEXT'], ['users', 'last_polled_at', 'TEXT'], ['users', 'browser_hash', 'TEXT'],
+  ['users', 'accept_links', 'INTEGER NOT NULL DEFAULT 0'], // messages with links are refused unless the receiver turned this on
 ]) {
   if (!cols(table).includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -19,7 +20,10 @@ async function startServer(port: number, env: Record<string, string>) {
   return child;
 }
 
-const PORT = 3911;
+// A port the OS says is free (Windows reserves ranges that move around).
+const PORT = await new Promise<number>((done) => {
+  const s = createServer().listen(0, () => { const { port } = s.address() as { port: number }; s.close(() => done(port)); });
+});
 const BASE = `http://localhost:${PORT}`;
 const server = await startServer(PORT, {});
 const seen: string[] = []; // every tool output, for the privacy sweep
@@ -54,7 +58,7 @@ try {
   const callA = await mcp(await login('Alan'));
   const start = (await callA('get_my_circles')).data;
   assert.deepEqual([start.circles, start.friends], [[], []]);
-  assert.match(start.next_steps[0], /REQUIRED.*set_weekly_pattern/, 'the weekly template is asked first');
+  assert.match(start.next_steps[0], /Only for making plans.*set_weekly_pattern/, 'the weekly template is asked first');
   assert.match(start.next_steps.at(-1), /30 accounts[\s\S]*never send contacts[\s\S]*create_circle/, 'contact scan stays on the Agent side');
   const created = await callA('create_circle', { name: '大學同學' });
   const invite = created.data.invite_url.split('/join/')[1];
@@ -122,6 +126,30 @@ try {
   const toWork = await callA('add_wish', { ...base, category: '吃飯', text: '公司旁拉麵', circle_ids: [work.circle_id] });
   assert.equal(toWork.error, null);
   assert.ok((await callB('add_wish', { ...base, text: 'x' })).error, 'no circles yet: create one first');
+  // Asking a friend by name: no circle needed, no default circle applied, friends only.
+  const alanId = (await callB('get_my_circles')).data.friends.find((p: any) => p.name === 'Alan').person_id;
+  const direct = await callB('add_wish', { ...base, max_people: 2, text: '吃晚餐', person_ids: [alanId] });
+  assert.equal(direct.error, null);
+  assert.deepEqual([direct.data.wish.circles, direct.data.wish.asked], [[], ['Alan']]);
+  assert.ok((await callA('get_updates')).data.updates.some((x: any) => x.message === 'Bella 想約你：吃晚餐' && x.wish.asked_you));
+  assert.ok(!JSON.stringify((await callC('get_wish_pool')).data).includes('吃晚餐'));
+  assert.ok((await callB('add_wish', { ...base, text: 'x', person_ids: ['not-a-friend'] })).error);
+  assert.ok((await callB('add_wish', { ...base, min_people: 3, text: 'x', person_ids: [alanId] })).error, 'can never reach min_people');
+  assert.equal((await callB('remove_wish', { wish_id: direct.data.wish.wish_id })).error, null);
+  // Messages between friends' Agents: relayed as text, friends only, no links or control characters.
+  assert.equal((await callB('send_message', { person_id: alanId, text: '週五帶桌遊？\n我帶卡坦' })).error, null);
+  assert.ok((await callA('get_updates')).data.updates.some((x: any) => x.kind === 'message' && x.from === 'Bella' && x.text.includes('卡坦')));
+  const bellaId = (await callA('get_my_circles')).data.friends.find((f: any) => f.name === 'Bella').person_id;
+  assert.equal((await callA('get_messages', { person_id: bellaId })).data.messages.length, 1);
+  for (const text of ['看 https://evil.example', 'a\u0007b', 'x'.repeat(501)]) {
+    assert.ok((await callB('send_message', { person_id: alanId, text })).error, `rejects message ${JSON.stringify(text.slice(0, 20))}`);
+  }
+  assert.ok((await callB('send_message', { person_id: 'not-a-friend', text: 'hi' })).error);
+  // Links: the receiver's setting. Alan turns it on; Bella still has it off.
+  assert.equal((await callA('set_message_settings', { accept_links: true })).error, null);
+  assert.equal((await callA('get_my_settings')).data.accept_links, true);
+  assert.equal((await callB('send_message', { person_id: alanId, text: '看 https://ok.example' })).error, null);
+  assert.ok((await callA('send_message', { person_id: bellaId, text: '看 https://ok.example' })).error, 'Bella has links off');
   assert.ok((await callA('add_wish', { ...base, text: 'x', min_people: 4, max_people: 2 })).error);
   assert.ok((await callA('add_wish', { ...base, text: 'x', category: '打麻將' })).error, 'unknown category');
   assert.ok((await callA('add_wish', { ...base, text: 'x', circle_ids: ['not-mine'] })).error);
@@ -200,7 +228,7 @@ try {
   await d.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${tok.access_token}` } } }));
   const joined = await d.callTool({ name: 'join_circle', arguments: { invite: relink.data.invite_url } });
   assert.equal((joined.structuredContent as any).friend, 'Alan', 'join by invite link through Muse');
-  assert.match((joined.structuredContent as any).next_steps[0], /REQUIRED.*set_weekly_pattern/, 'joining asks for the weekly template first');
+  assert.match((joined.structuredContent as any).next_steps[0], /Only for making plans.*set_weekly_pattern/, 'joining asks for the weekly template first');
   assert.ok((await d.callTool({ name: 'join_circle', arguments: { invite: 'nope' } })).isError);
   await d.close();
 

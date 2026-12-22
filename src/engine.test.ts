@@ -293,6 +293,46 @@ E.unfriend(u.Dan, u.Alan);
 assert.deepEqual(pool('Dan'), []);
 assert.ok(E.plusOne(u.Dan, tea, true, tS));
 
+// --- Asking one friend by name: only they get it, two people make a plan ---
+db.prepare("UPDATE wishes SET status = 'removed' WHERE id = ?").run(leo); // back in the pool since the cancelled plan; would take the slot
+const ask = wish('Alan', '吃晚餐', 2, 2, [], null, tS);
+db.prepare('INSERT INTO wish_people (wish_id, user_id) VALUES (?, ?)').run(ask, u.Leo);
+const poolHas = (who: string) => pool(who).some((w) => w.wish_id === ask);
+assert.equal(pool('Leo').find((w) => w.wish_id === ask)!.asked_you, true);
+assert.ok(!poolHas('Bob') && !poolHas('Eve'), 'nobody else gets it, friend or not');
+assert.ok(E.plusOne(u.Bob, ask, true, tS), 'and cannot +1 it');
+assert.ok(kinds('Leo', tS, 'new_wish').some((x) => x.message === 'Alan 想約你：吃晚餐'));
+free('Alan', '2026-12-21', 'dinner'); free('Leo', '2026-12-21', 'dinner');
+const tA = Date.parse('2026-12-20T18:00:00+08:00');
+plus('Leo', ask, tA);
+E.tick(tA);
+const [pA] = proposalsOf(ask);
+assert.deepEqual([pA.date, pA.slot, pm(pA.id)], ['2026-12-21', 'dinner', ['Alan', 'Leo']]);
+join_('Alan', pA.id, tA + 1 * MIN); join_('Leo', pA.id, tA + 1 * MIN);
+E.tick(tA + 12 * MIN);
+assert.equal(proposalsOf(ask)[0].status, 'confirmed');
+const ask2 = wish('Alan', '看展', 2, 2, [], null, tA);
+db.prepare('INSERT INTO wish_people (wish_id, user_id) VALUES (?, ?)').run(ask2, u.Leo);
+E.unfriend(u.Leo, u.Alan);
+assert.deepEqual(pool('Leo'), [], 'unfriending takes back a direct ask');
+
+// --- Messages between friends' Agents ---
+const tM = tA + 60 * MIN;
+assert.equal(typeof E.sendMessage(u.Alan, u.Leo, 'x', tM), 'string', 'friends only (Leo unfriended Alan)');
+const sent = E.sendMessage(u.Alan, u.Bob, '週五要不要帶桌遊？', tM) as { message_id: string };
+assert.ok(sent.message_id);
+const got = kinds('Bob', tM, 'message');
+assert.deepEqual(got.map((x) => [x.from, x.text, x.message]), [['Alan', '週五要不要帶桌遊？', 'Alan 傳了訊息給你。']]);
+assert.deepEqual(kinds('Cara', tM, 'message'), [], 'only the addressee gets it');
+E.sendMessage(u.Bob, u.Alan, '好', tM + MIN);
+assert.deepEqual(E.messagesWith(u.Alan, u.Bob).map((m) => [m.from, m.text]), [['me', '週五要不要帶桌遊？'], ['Bob', '好']]);
+for (let i = 0; i < 40; i++) E.sendMessage(u.Cara, u.Alan, 'spam', tM);
+assert.equal((db.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ?').get(u.Cara) as any).n, 30, 'rate limit per sender');
+E.unfriend(u.Alan, u.Bob);
+assert.deepEqual([kinds('Bob', tM, 'message'), E.messagesWith(u.Alan, u.Bob)], [[], []], 'unfriending deletes the thread');
+E.tick(tM + 31 * 24 * 60 * MIN);
+assert.equal((db.prepare('SELECT COUNT(*) AS n FROM messages').get() as any).n, 0, 'messages are deleted after MESSAGE_DAYS');
+
 // --- Privacy sweep over everything any user was shown ---
 const all = outputs.map((o) => o.text).join('\n');
 for (const word of ['seed', 'score', 'hidden', 'user_id', 'member', 'withdrawn', '"n":', 'busy', 'template']) {

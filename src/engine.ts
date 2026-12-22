@@ -4,10 +4,11 @@
 // Privacy: proposals leave this module only through viewFor(), which shows a user their own status only.
 // Other people's replies, counts and scores never leave. Before confirmation a proposal names only the wish owner;
 // the people going see each other only after confirmation. Wishes and +1s are shown only to the people who received
-// the wish (friends in the circles it was made for). Who is free is never shown to anyone.
+// the wish (friends in the circles it was made for, or asked by name). Who is free is never shown to anyone.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { config, SLOTS, SLOT_LABELS, type Slot } from './config.ts';
 import { db } from './db.ts';
+import { LINK } from './auth.ts';
 import { taipeiDate } from './time.ts';
 
 const H = 3600e3;
@@ -77,7 +78,9 @@ export function unfriend(a: string, b: string) {
     for (const [x, y] of [[a, b], [b, a]]) {
       db.prepare('DELETE FROM friends WHERE user_id = ? AND friend_id = ?').run(x, y);
       db.prepare('DELETE FROM memberships WHERE user_id = ? AND circle_id IN (SELECT id FROM circles WHERE owner_id = ?)').run(y, x);
+      db.prepare('DELETE FROM wish_people WHERE user_id = ? AND wish_id IN (SELECT id FROM wishes WHERE user_id = ?)').run(y, x);
       db.prepare('DELETE FROM friend_yes WHERE user_id = ? AND other_id = ?').run(x, y); // an old "yes" can't re-friend them
+      db.prepare('DELETE FROM messages WHERE from_id = ? AND to_id = ?').run(x, y);
     }
   });
 }
@@ -101,15 +104,47 @@ export function joinCircle(userId: string, token: string, now: number): { invite
   return { inviter: nameOf(c.owner_id) };
 }
 
+// --- messages -----------------------------------------------------------------
+// The bridge between friends' Agents: plain text relayed as is. The server never reads or acts on it.
+
+type Msg = { id: string; from_id: string; text: string; created_at: string };
+const msgView = (userId: string, m: Msg) =>
+  ({ message_id: m.id, from: m.from_id === userId ? 'me' : nameOf(m.from_id), text: m.text, sent_at: m.created_at });
+
+export function sendMessage(from: string, to: string, text: string, now: number): { message_id: string } | string {
+  if (!areFriends(from, to)) return 'person_id is not a friend of the user; use get_my_circles';
+  // Links are the receiver's call (set_message_settings); off unless they turned it on.
+  if (LINK.test(text) && !has('SELECT 1 FROM users WHERE id = ? AND accept_links = 1', to)) {
+    return 'this friend does not accept links in messages; send it without the link';
+  }
+  const recent = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?').get(from, iso(now - H)) as { n: number };
+  if (recent.n >= config.messagesPerHour) return 'too many messages this hour; try again later';
+  const id = randomUUID();
+  db.prepare('INSERT INTO messages (id, from_id, to_id, text, created_at) VALUES (?, ?, ?, ?, ?)').run(id, from, to, text, iso(now));
+  return { message_id: id };
+}
+
+/** The last 30 messages between the user and one friend, oldest first. */
+export function messagesWith(userId: string, otherId: string) {
+  if (!areFriends(userId, otherId)) return [];
+  return (db.prepare(`SELECT id, from_id, text, created_at FROM messages
+    WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY created_at DESC, rowid DESC LIMIT 30`)
+    .all(userId, otherId, otherId, userId) as Msg[]).reverse().map((m) => msgView(userId, m));
+}
+
 // --- the pool -----------------------------------------------------------------
 
-/** People who receive the wish: the owner's friends in the circles it was made for. */
+/** SQL condition: friend f of the owner of wish w receives it. The one rule for who sees a wish. */
+const RECEIVES = `(
+  EXISTS (SELECT 1 FROM wish_people wp WHERE wp.wish_id = w.id AND wp.user_id = f.friend_id)
+  OR EXISTS (SELECT 1 FROM wish_circles wc JOIN memberships m ON m.circle_id = wc.circle_id
+    WHERE wc.wish_id = w.id AND m.user_id = f.friend_id))`;
+
+/** People who receive the wish: the owner's friends in the circles it was made for, plus friends asked by name. */
 function recipients(wishId: string): string[] {
   return (db.prepare(`
-    SELECT DISTINCT m.user_id FROM wish_circles wc JOIN wishes w ON w.id = wc.wish_id
-    JOIN memberships m ON m.circle_id = wc.circle_id
-    JOIN friends f ON f.user_id = w.user_id AND f.friend_id = m.user_id
-    WHERE wc.wish_id = ?`).all(wishId) as { user_id: string }[]).map((r) => r.user_id);
+    SELECT f.friend_id AS user_id FROM wishes w JOIN friends f ON f.user_id = w.user_id
+    WHERE w.id = ? AND ${RECEIVES}`).all(wishId) as { user_id: string }[]).map((r) => r.user_id);
 }
 
 /** +1s from people who still receive the wish, in the order they came. */
@@ -120,10 +155,13 @@ export function plusOners(wishId: string): string[] {
 }
 export const plusOneNames = (wishId: string) => names(plusOners(wishId));
 
+const askedByName = (userId: string, wishId: string) => has('SELECT 1 FROM wish_people WHERE wish_id = ? AND user_id = ?', wishId, userId);
+
 /** A wish as someone who received it sees it: never the owner's circles. */
 function poolView(userId: string, w: Wish) {
   const plus = plusOners(w.id);
   const v: Record<string, unknown> = { wish_id: w.id, title: w.text, category: w.category, from: nameOf(w.user_id) };
+  if (askedByName(userId, w.id)) v.asked_you = true;
   if (w.place) v.place = w.place;
   v.plus_ones = names(plus.filter((id) => id !== userId));
   v.my_plus_one = plus.includes(userId);
@@ -131,10 +169,8 @@ function poolView(userId: string, w: Wish) {
 }
 
 const poolWishes = (userId: string) => db.prepare(`
-  SELECT DISTINCT w.* FROM wishes w JOIN wish_circles wc ON wc.wish_id = w.id
-  JOIN memberships m ON m.circle_id = wc.circle_id AND m.user_id = ?
-  JOIN friends f ON f.user_id = w.user_id AND f.friend_id = ?
-  WHERE w.status = 'open' ORDER BY w.created_at DESC`).all(userId, userId) as Wish[];
+  SELECT w.* FROM wishes w JOIN friends f ON f.user_id = w.user_id AND f.friend_id = ?
+  WHERE w.status = 'open' AND ${RECEIVES} ORDER BY w.created_at DESC`).all(userId) as Wish[];
 
 export const poolFor = (userId: string) => poolWishes(userId).map((w) => poolView(userId, w));
 
@@ -387,6 +423,7 @@ export function tick(now: number) {
   const today = taipeiDate(new Date(now));
   const yesterday = taipeiDate(new Date(now - 24 * H));
   db.prepare('DELETE FROM busy WHERE date < ?').run(today);
+  db.prepare('DELETE FROM messages WHERE created_at < ?').run(iso(now - config.messageDays * 24 * H));
   // Wishes with no plan leave the pool after WISH_POOL_DAYS; the owner's Agent asks whether to renew.
   const stale = db.prepare(`SELECT id, user_id FROM wishes w WHERE status = 'open' AND pooled_at < ?
     AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.wish_id = w.id AND p.status IN ('open','cooling'))`)
@@ -534,9 +571,16 @@ export function updatesFor(userId: string, now: number) {
     }
     return [];
   });
-  // New wishes in the pool: the Agent bundles these into at most one message a day.
+  // Messages from friends. `message` is ours; `text` is the friend's words and stays in its own field.
+  const msgs = db.prepare(`SELECT m.id, m.from_id, m.text, m.created_at FROM messages m
+    JOIN friends f ON f.user_id = m.to_id AND f.friend_id = m.from_id
+    WHERE m.to_id = ? AND m.created_at > ? ORDER BY m.created_at, m.rowid`).all(userId, since) as Msg[];
+  for (const m of msgs) {
+    out.push({ update_id: `msg-${m.id}`, kind: 'message', message: `${nameOf(m.from_id)} 傳了訊息給你。`, person_id: m.from_id, ...msgView(userId, m) });
+  }
+  // New wishes in the pool: the Agent bundles these into at most one message a day, except when the user was asked by name.
   for (const w of poolWishes(userId).filter((w) => w.created_at > since).reverse()) {
-    out.push({ update_id: `wish-${w.id}`, kind: 'new_wish', message: `${nameOf(w.user_id)}：${w.text}`, wish: poolView(userId, w) });
+    out.push({ update_id: `wish-${w.id}`, kind: 'new_wish', message: askedByName(userId, w.id) ? `${nameOf(w.user_id)} 想約你：${w.text}` : `${nameOf(w.user_id)}：${w.text}`, wish: poolView(userId, w) });
   }
   return out;
 }

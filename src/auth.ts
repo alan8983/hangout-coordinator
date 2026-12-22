@@ -29,10 +29,11 @@ export function issueToken(userId: string): string {
  * at most 20 chars, one line, no links. Short and link-free leaves little room for prompt injection.
  * Returns the cleaned text, or null if it is not allowed.
  */
+export const LINK = /:\/\/|www\.|\.(com|net|org|io|ai|app|dev|me|ly|co|tw|cc|xyz)\b/i;
 export function shortText(s: string): string | null {
   const t = s.trim();
   if (!t || [...t].length > 20 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(t)) return null;
-  if (/:\/\/|www\.|\.(com|net|org|io|ai|app|dev|me|ly|co|tw|cc|xyz)\b/i.test(t)) return null;
+  if (LINK.test(t)) return null;
   return t;
 }
 
