@@ -35,7 +35,9 @@ async function login(name: string) {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: [redirect_uri] }) })).json();
   const verifier = randomBytes(32).toString('base64url');
   const params = { client_id, redirect_uri, response_type: 'code', state: 's', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' };
-  const granted = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...params, name }) });
+  const form = await fetch(`${BASE}/oauth/authorize?${new URLSearchParams(params)}`);
+  assert.equal(form.headers.get('referrer-policy'), 'same-origin', 'with no-referrer, browsers post the form with Origin: null and get a 403');
+  const granted = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', headers: { origin: BASE }, body: new URLSearchParams({ ...params, name }) });
   const code = new URL(granted.headers.get('location')!).searchParams.get('code')!;
   const tok = await (await fetch(`${BASE}/oauth/token`, {
     method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id, redirect_uri, code_verifier: verifier }) })).json();
@@ -60,6 +62,8 @@ async function mcp(key: string) {
 }
 
 try {
+  assert.equal((await fetch(`${BASE}/oauth/authorize`, { method: 'POST', headers: { origin: 'https://evil.example' }, body: 'name=X' })).status, 403, 'a form on another site cannot log in');
+  assert.match(await (await fetch(`${BASE}/`)).text(), new RegExp(`${BASE}/mcp`), 'the landing page is served, with the MCP URL filled in');
   // --- Flow 1+2: own circle, invite link (wish first), friends ---
   const callA = await mcp(await login('Alan'));
   const start = (await callA('get_my_circles')).data;

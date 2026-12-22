@@ -28,7 +28,9 @@ export function page(res: ServerResponse, status: number, title: string, body: s
   res.writeHead(status, {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store',
-    'referrer-policy': 'no-referrer',
+    // Not no-referrer: browsers then send "Origin: null" with the login form, which the origin check in oauth.ts refuses.
+    // Other sites still get no referrer.
+    'referrer-policy': 'same-origin',
   });
   res.end(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
