@@ -4,10 +4,13 @@
 // Privacy: proposals leave this module only through viewFor(), which shows a user their own status only.
 // Other people's replies, counts and scores never leave. Before confirmation a proposal names only the wish owner;
 // the people going see each other only after confirmation. Wishes and +1s are shown only to the people who received
-// the wish (friends in the circles it was made for). Who is free is never shown to anyone.
+// the wish (friends in the circles it was made for, or asked by name). Who is free is never shown to anyone.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { config, SLOTS, SLOT_LABELS, type Slot } from './config.ts';
+import { wake } from './wake.ts';
 import { db } from './db.ts';
+import { hasLink, keysOf } from './auth.ts';
+import { open, seal, type Opener } from './seal.ts';
 import { taipeiDate } from './time.ts';
 
 const H = 3600e3;
@@ -50,6 +53,7 @@ type Refs = { proposal_id?: string; wish_id?: string; other_id?: string; circle_
 function addEvent(userId: string, kind: string, now: number, r: Refs = {}) {
   db.prepare('INSERT INTO events (id, user_id, proposal_id, wish_id, other_id, circle_id, kind, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(randomUUID(), userId, r.proposal_id ?? null, r.wish_id ?? null, r.other_id ?? null, r.circle_id ?? null, kind, iso(now));
+  wake(userId, now);
 }
 const lastEvent = (userId: string, pid: string) =>
   (db.prepare(`SELECT kind FROM events WHERE user_id = ? AND proposal_id = ? AND kind IN (${PROPOSAL_KINDS.map(() => '?').join(',')})
@@ -77,39 +81,150 @@ export function unfriend(a: string, b: string) {
     for (const [x, y] of [[a, b], [b, a]]) {
       db.prepare('DELETE FROM friends WHERE user_id = ? AND friend_id = ?').run(x, y);
       db.prepare('DELETE FROM memberships WHERE user_id = ? AND circle_id IN (SELECT id FROM circles WHERE owner_id = ?)').run(y, x);
+      db.prepare('DELETE FROM wish_people WHERE user_id = ? AND wish_id IN (SELECT id FROM wishes WHERE user_id = ?)').run(y, x);
       db.prepare('DELETE FROM friend_yes WHERE user_id = ? AND other_id = ?').run(x, y); // an old "yes" can't re-friend them
+      db.prepare('DELETE FROM messages WHERE from_id = ? AND to_id = ?').run(x, y);
     }
   });
 }
 
 export const newToken = () => randomBytes(12).toString('base64url'); // 16 chars
 
-/** Invite link: become friends with its owner and land in that circle. The joiner never sees the circle's name. */
-export function joinCircle(userId: string, token: string, now: number): { inviter: string } | string {
-  const c = db.prepare('SELECT id, owner_id FROM circles WHERE invite_token = ?').get(token) as { id: string; owner_id: string } | undefined;
-  if (!c) return 'invite not found; ask your friend for the link again';
+export const AGENTS = ['muse', 'claude', 'chatgpt', 'gemini', 'grok'] as const;
+type Invite = { owner_id: string; circle_id: string | null; agent: string | null; agent_code: string | null };
+
+/** A new invite link: works once, for config.inviteDays. At most 50 unused ones per user. */
+export function createInvite(ownerId: string, circleId: string | null, agent: string | null, agentCode: string | null, now: number): { token: string } | string {
+  const live = db.prepare('SELECT COUNT(*) AS n FROM invites WHERE owner_id = ? AND expires_at > ?').get(ownerId, iso(now)) as { n: number };
+  if (live.n >= 50) return 'too many unused invite links; wait until some are used or expire';
+  const token = newToken();
+  db.prepare('INSERT INTO invites (token, owner_id, circle_id, agent, agent_code, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(token, ownerId, circleId, agent, agentCode, iso(now + config.inviteDays * 24 * H));
+  return { token };
+}
+
+export const liveInvite = (token: string, now: number) =>
+  db.prepare('SELECT owner_id, circle_id, agent, agent_code FROM invites WHERE token = ? AND expires_at > ?').get(token, iso(now)) as Invite | undefined;
+
+/** Uses up an invite link: become friends with its owner and land in their circle, if it names one. The joiner never sees the circle's name. */
+export function joinCircle(userId: string, token: string, now: number): { inviter: string; inviter_id: string } | string {
+  const c = liveInvite(token, now);
+  if (!c) return 'invite not found, already used, or expired; ask your friend for a new link';
   if (c.owner_id === userId) return 'this is your own invite link; send it to friends instead';
   tx(() => {
-    if (!areFriends(userId, c.owner_id)) {
+    db.prepare('DELETE FROM invites WHERE token = ?').run(token);
+    const fresh = !areFriends(userId, c.owner_id);
+    if (fresh) {
       befriend(userId, c.owner_id);
       addEvent(userId, 'friend_added', now, { other_id: c.owner_id });
     }
-    if (db.prepare('INSERT OR IGNORE INTO memberships (circle_id, user_id) VALUES (?, ?)').run(c.id, userId).changes) {
-      addEvent(c.owner_id, 'friend_joined', now, { other_id: userId, circle_id: c.id });
-    }
+    const landed = c.circle_id && db.prepare('INSERT OR IGNORE INTO memberships (circle_id, user_id) VALUES (?, ?)').run(c.circle_id, userId).changes;
+    if (landed || fresh) addEvent(c.owner_id, 'friend_joined', now, { other_id: userId, circle_id: c.circle_id ?? undefined });
   });
-  return { inviter: nameOf(c.owner_id) };
+  return { inviter: nameOf(c.owner_id), inviter_id: c.owner_id };
+}
+
+// --- messages -----------------------------------------------------------------
+// The bridge between friends' Agents: text relayed as is and stored sealed. The server never acts on it.
+
+export const KINDS = ['link', 'media', 'file'] as const;
+export const LEVELS = ['always', 'ask', 'never'] as const;
+type Kind = (typeof KINDS)[number];
+export type Permissions = Record<Kind, (typeof LEVELS)[number]>;
+export type Attachment = { kind: 'media' | 'file'; url: string };
+const KIND_LABELS: Record<Kind, string> = { link: '網址', media: '多媒體', file: '檔案' };
+
+/** What the user accepts from this friend. chosen: false until the user has decided on all three. */
+export function permissionsFor(userId: string, friendId: string): { accepts: Permissions; chosen: boolean } {
+  const p = db.prepare('SELECT allow_link AS link, allow_media AS media, allow_file AS file FROM friends WHERE user_id = ? AND friend_id = ?')
+    .get(userId, friendId) as Record<Kind, Permissions[Kind] | null>;
+  return { accepts: { link: p.link ?? 'ask', media: p.media ?? 'ask', file: p.file ?? 'ask' }, chosen: KINDS.every((k) => p[k]) };
+}
+
+/** Kinds left out stay. Messages already waiting follow the new choice. */
+export function setPermissions(userId: string, friendId: string, change: Partial<Permissions>) {
+  tx(() => {
+    for (const k of KINDS) {
+      if (change[k]) db.prepare(`UPDATE friends SET allow_${k} = ? WHERE user_id = ? AND friend_id = ?`).run(change[k], userId, friendId);
+    }
+    const { accepts } = permissionsFor(userId, friendId);
+    const held = db.prepare("SELECT id, kinds FROM messages WHERE to_id = ? AND from_id = ? AND state = 'held'").all(userId, friendId) as { id: string; kinds: string }[];
+    for (const m of held) db.prepare('UPDATE messages SET state = ? WHERE id = ?').run(stateFor(m.kinds.split(',') as Kind[], accepts), m.id);
+  });
+}
+const stateFor = (kinds: Kind[], accepts: Permissions) =>
+  kinds.some((k) => accepts[k] === 'never') ? 'declined' : kinds.some((k) => accepts[k] === 'ask') ? 'held' : 'ok';
+
+type Msg = { id: string; from_id: string; to_id: string; text: string; keys: string | null; kinds: string; state: string; created_at: string };
+const msgAad = (m: { id: string; from_id: string; to_id: string }) => `${m.id}|${m.from_id}|${m.to_id}`;
+/** text is null when the asking Agent was connected after the message was sent: it was never sealed to that Agent. */
+function msgView(userId: string, m: Msg, opener?: Opener) {
+  const base = { message_id: m.id, from: m.from_id === userId ? 'me' : nameOf(m.from_id), sent_at: m.created_at };
+  // Waiting for the receiver's yes: their Agent learns what kind of thing it is, not what it says.
+  if (m.state === 'held' && m.to_id === userId) return { ...base, text: null, waiting_for_ok: m.kinds.split(',') };
+  if (m.keys === null) return { ...base, text: m.text }; // from before sealing
+  const box = opener ? open({ text: m.text, keys: m.keys }, opener, msgAad(m)) : null;
+  return { ...base, text: null, ...(box !== null && JSON.parse(box) as { text: string; attachment?: Attachment }) };
+}
+
+export function sendMessage(from: string, to: string, text: string, now: number, attachment?: Attachment): { message_id: string; waiting_for_ok?: true } | string {
+  if (!areFriends(from, to)) return 'person_id is not a friend of the user; use get_my_circles';
+  // The receiver decides: no messages at all (set_message_settings), or per friend and kind (set_friend_permissions).
+  if (!has('SELECT 1 FROM users WHERE id = ? AND accept_messages = 1', to)) return 'this friend is not accepting messages';
+  // ponytail: media or file is what the sender's Agent calls it; nothing here fetches the URL to check.
+  const kinds: Kind[] = [...(hasLink(text) ? ['link' as const] : []), ...(attachment ? [attachment.kind] : [])];
+  const { accepts } = permissionsFor(to, from);
+  const refused = kinds.filter((k) => accepts[k] === 'never');
+  if (refused.length) return `this friend does not accept this from the user: ${refused.join(', ')}; send it without that`;
+  const state = stateFor(kinds, accepts);
+  const recent = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?').get(from, iso(now - H)) as { n: number };
+  if (recent.n >= config.messagesPerHour) return 'too many messages this hour; try again later';
+  const theirs = keysOf(to);
+  if (!theirs.length) return 'this friend has no Agent that can receive messages yet; it can once their Agent has checked in again';
+  const id = randomUUID();
+  const box = seal(JSON.stringify({ text, attachment }), [...theirs, ...keysOf(from)], msgAad({ id, from_id: from, to_id: to }));
+  db.prepare('INSERT INTO messages (id, from_id, to_id, text, keys, kinds, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, from, to, box.text, box.keys, kinds.join(','), state, iso(now));
+  wake(to, now);
+  return { message_id: id, ...(state === 'held' && { waiting_for_ok: true as const }) };
+}
+
+/** The receiver's answer to one waiting message. The sender is not told about a no. */
+export function answerWaiting(userId: string, messageId: string, accept: boolean, opener?: Opener) {
+  const m = db.prepare("SELECT * FROM messages WHERE id = ? AND to_id = ? AND state = 'held'").get(messageId, userId) as Msg | undefined;
+  if (!m) return 'no message with this message_id is waiting for an answer';
+  const state = accept ? 'ok' : 'declined';
+  db.prepare('UPDATE messages SET state = ? WHERE id = ?').run(state, m.id);
+  return accept ? { update_id: `msg-${m.id}`, ...msgView(userId, { ...m, state }, opener) } : { declined: true };
+}
+
+/** The last 30 messages between the user and one friend, oldest first. */
+export function messagesWith(userId: string, otherId: string, opener?: Opener) {
+  if (!areFriends(userId, otherId)) return [];
+  return (db.prepare(`SELECT * FROM messages
+    WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ? AND state != 'declined') ORDER BY created_at DESC, rowid DESC LIMIT 30`)
+    .all(userId, otherId, otherId, userId) as Msg[]).reverse().map((m) => msgView(userId, m, opener));
+}
+
+/** Either side can erase the whole thread, for both. */
+export function deleteMessages(userId: string, otherId: string): number {
+  return db.prepare('DELETE FROM messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)')
+    .run(userId, otherId, otherId, userId).changes as number;
 }
 
 // --- the pool -----------------------------------------------------------------
 
-/** People who receive the wish: the owner's friends in the circles it was made for. */
+/** SQL condition: friend f of the owner of wish w receives it. The one rule for who sees a wish. */
+const RECEIVES = `(
+  EXISTS (SELECT 1 FROM wish_people wp WHERE wp.wish_id = w.id AND wp.user_id = f.friend_id)
+  OR EXISTS (SELECT 1 FROM wish_circles wc JOIN memberships m ON m.circle_id = wc.circle_id
+    WHERE wc.wish_id = w.id AND m.user_id = f.friend_id))`;
+
+/** People who receive the wish: the owner's friends in the circles it was made for, plus friends asked by name. */
 function recipients(wishId: string): string[] {
   return (db.prepare(`
-    SELECT DISTINCT m.user_id FROM wish_circles wc JOIN wishes w ON w.id = wc.wish_id
-    JOIN memberships m ON m.circle_id = wc.circle_id
-    JOIN friends f ON f.user_id = w.user_id AND f.friend_id = m.user_id
-    WHERE wc.wish_id = ?`).all(wishId) as { user_id: string }[]).map((r) => r.user_id);
+    SELECT f.friend_id AS user_id FROM wishes w JOIN friends f ON f.user_id = w.user_id
+    WHERE w.id = ? AND ${RECEIVES}`).all(wishId) as { user_id: string }[]).map((r) => r.user_id);
 }
 
 /** +1s from people who still receive the wish, in the order they came. */
@@ -120,10 +235,13 @@ export function plusOners(wishId: string): string[] {
 }
 export const plusOneNames = (wishId: string) => names(plusOners(wishId));
 
+const askedByName = (userId: string, wishId: string) => has('SELECT 1 FROM wish_people WHERE wish_id = ? AND user_id = ?', wishId, userId);
+
 /** A wish as someone who received it sees it: never the owner's circles. */
 function poolView(userId: string, w: Wish) {
   const plus = plusOners(w.id);
   const v: Record<string, unknown> = { wish_id: w.id, title: w.text, category: w.category, from: nameOf(w.user_id) };
+  if (askedByName(userId, w.id)) v.asked_you = true;
   if (w.place) v.place = w.place;
   v.plus_ones = names(plus.filter((id) => id !== userId));
   v.my_plus_one = plus.includes(userId);
@@ -131,10 +249,8 @@ function poolView(userId: string, w: Wish) {
 }
 
 const poolWishes = (userId: string) => db.prepare(`
-  SELECT DISTINCT w.* FROM wishes w JOIN wish_circles wc ON wc.wish_id = w.id
-  JOIN memberships m ON m.circle_id = wc.circle_id AND m.user_id = ?
-  JOIN friends f ON f.user_id = w.user_id AND f.friend_id = ?
-  WHERE w.status = 'open' ORDER BY w.created_at DESC`).all(userId, userId) as Wish[];
+  SELECT w.* FROM wishes w JOIN friends f ON f.user_id = w.user_id AND f.friend_id = ?
+  WHERE w.status = 'open' AND ${RECEIVES} ORDER BY w.created_at DESC`).all(userId) as Wish[];
 
 export const poolFor = (userId: string) => poolWishes(userId).map((w) => poolView(userId, w));
 
@@ -387,6 +503,8 @@ export function tick(now: number) {
   const today = taipeiDate(new Date(now));
   const yesterday = taipeiDate(new Date(now - 24 * H));
   db.prepare('DELETE FROM busy WHERE date < ?').run(today);
+  db.prepare('DELETE FROM messages WHERE created_at < ?').run(iso(now - config.messageDays * 24 * H));
+  db.prepare('DELETE FROM invites WHERE expires_at <= ?').run(iso(now));
   // Wishes with no plan leave the pool after WISH_POOL_DAYS; the owner's Agent asks whether to renew.
   const stale = db.prepare(`SELECT id, user_id FROM wishes w WHERE status = 'open' AND pooled_at < ?
     AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.wish_id = w.id AND p.status IN ('open','cooling'))`)
@@ -497,7 +615,7 @@ function message(kind: string, v: Record<string, any>): string {
 type Ev = { id: string; kind: string; proposal_id: string | null; wish_id: string | null; other_id: string | null; circle_id: string | null };
 
 /** Pure read: recent updates with stable ids. The caller (the Agent) remembers which ids it already showed. */
-export function updatesFor(userId: string, now: number) {
+export function updatesFor(userId: string, now: number, opener?: Opener) {
   const since = iso(now - config.updatesLookbackHours * H);
   const events = db.prepare(`SELECT id, kind, proposal_id, wish_id, other_id, circle_id FROM events
     WHERE user_id = ? AND created_at > ? ORDER BY created_at, rowid`).all(userId, since) as Ev[];
@@ -528,15 +646,31 @@ export function updatesFor(userId: string, now: number) {
     if (e.kind === 'friend_joined' || e.kind === 'friend_added') {
       if (!areFriends(userId, e.other_id!)) return [];
       const circle = e.circle_id && (db.prepare('SELECT name FROM circles WHERE id = ?').get(e.circle_id) as { name: string } | undefined)?.name;
-      return [{ ...base, message: e.kind === 'friend_joined'
-        ? `${nameOf(e.other_id!)} 透過你的連結加入了，已放進「${circle}」。`
+      return [{ ...base, person_id: e.other_id, ...(!permissionsFor(userId, e.other_id!).chosen && { ask_permissions: true }), message: e.kind === 'friend_joined'
+        ? `${nameOf(e.other_id!)} 透過你的連結加入了${circle ? `，已放進「${circle}」` : ''}。`
         : `你和 ${nameOf(e.other_id!)} 成為好友。` }];
     }
     return [];
   });
-  // New wishes in the pool: the Agent bundles these into at most one message a day.
+  // Messages from friends. `message` is ours; `text` is the friend's words and stays in its own field.
+  const msgs = db.prepare(`SELECT m.* FROM messages m
+    JOIN friends f ON f.user_id = m.to_id AND f.friend_id = m.from_id
+    JOIN users me ON me.id = m.to_id AND me.accept_messages = 1
+    WHERE m.to_id = ? AND m.created_at > ? AND m.state != 'declined' ORDER BY m.created_at, m.rowid`).all(userId, since) as Msg[];
+  for (const m of msgs) {
+    const v = msgView(userId, m, opener);
+    if (m.state === 'held') {
+      out.push({ update_id: `msg-${m.id}-ask`, kind: 'message_waiting', person_id: m.from_id, ...v,
+        message: `${v.from} 想傳給你一則含${(m.kinds.split(',') as Kind[]).map((k) => KIND_LABELS[k]).join('和')}的訊息，要收嗎？` });
+      continue;
+    }
+    out.push({ update_id: `msg-${m.id}`, kind: 'message', person_id: m.from_id, ...v, message: v.text === null
+      ? `${v.from} 傳過一則訊息給你，但那時這個 Agent 還沒接上，打不開。沒看過的話，請對方再傳一次。`
+      : `${v.from} 傳了訊息給你。` });
+  }
+  // New wishes in the pool: the Agent bundles these into at most one message a day, except when the user was asked by name.
   for (const w of poolWishes(userId).filter((w) => w.created_at > since).reverse()) {
-    out.push({ update_id: `wish-${w.id}`, kind: 'new_wish', message: `${nameOf(w.user_id)}：${w.text}`, wish: poolView(userId, w) });
+    out.push({ update_id: `wish-${w.id}`, kind: 'new_wish', message: askedByName(userId, w.id) ? `${nameOf(w.user_id)} 想約你：${w.text}` : `${nameOf(w.user_id)}：${w.text}`, wish: poolView(userId, w) });
   }
   return out;
 }

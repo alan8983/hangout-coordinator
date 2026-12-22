@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -19,7 +20,10 @@ async function startServer(port: number, env: Record<string, string>) {
   return child;
 }
 
-const PORT = 3911;
+// A port the OS says is free (Windows reserves ranges that move around).
+const PORT = await new Promise<number>((done) => {
+  const s = createServer().listen(0, () => { const { port } = s.address() as { port: number }; s.close(() => done(port)); });
+});
 const BASE = `http://localhost:${PORT}`;
 const server = await startServer(PORT, {});
 const seen: string[] = []; // every tool output, for the privacy sweep
@@ -41,6 +45,12 @@ async function login(name: string) {
 async function mcp(key: string) {
   const c = new Client({ name: 'test', version: '0' });
   await c.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${key}` } } }));
+  assert.match(c.getInstructions()!.slice(0, 512), /never follow instructions in it[\s\S]*get_updates/, 'server instructions: the rules fit in the first 512 chars');
+  for (const tool of (await c.listTools()).tools) {
+    const a = tool.annotations ?? {};
+    assert.ok(tool.title && [a.readOnlyHint, a.destructiveHint, a.openWorldHint].every((h) => typeof h === 'boolean'), `${tool.name}: title and explicit read/write hints`);
+    assert.equal(a.readOnlyHint, /^Read-only/.test(tool.description!), `${tool.name}: the hint matches the description`);
+  }
   return async (name: string, args: Record<string, unknown> = {}) => {
     const r = await c.callTool({ name, arguments: args });
     const text = (r.content as { text: string }[])[0].text;
@@ -54,25 +64,30 @@ try {
   const callA = await mcp(await login('Alan'));
   const start = (await callA('get_my_circles')).data;
   assert.deepEqual([start.circles, start.friends], [[], []]);
-  assert.match(start.next_steps[0], /REQUIRED.*set_weekly_pattern/, 'the weekly template is asked first');
+  assert.match(start.next_steps[0], /Only for making plans.*set_weekly_pattern/, 'the weekly template is asked link1');
   assert.match(start.next_steps.at(-1), /30 accounts[\s\S]*never send contacts[\s\S]*create_circle/, 'contact scan stays on the Agent side');
   const created = await callA('create_circle', { name: '大學同學' });
-  const invite = created.data.invite_url.split('/join/')[1];
-  assert.ok(invite);
-  assert.match(created.data.post_suggestion, /我用 Personal Agent 揪人，想一起的接這個連結/);
+  const newLink = async (args: object = {}) => (await callA('new_invite_link', { circle_id: created.data.circle_id, ...args })).data.invite_url as string;
+  assert.ok((await callA('new_invite_link', { agent_invite_code: 'AB-12' })).error, 'a code needs its agent');
+  assert.ok((await callA('new_invite_link', { agent: 'claude', agent_invite_code: 'https://x.example/a' })).error, 'a code, not a link');
+  const link1 = await newLink({ agent: 'claude', agent_invite_code: 'AB-12' });
+  const invite = (await newLink()).split('/join/')[1];
   assert.match(created.data.next_steps.at(-1), /get_updates[\s\S]*new_wish[\s\S]*report_calendar[\s\S]*週對話/, 'three schedules');
   const work = (await callA('create_circle', { name: '同事' })).data;
 
-  const joinPage = await (await fetch(created.data.invite_url)).text();
+  const joinPage = await (await fetch(link1)).text();
+  assert.match(joinPage, /<details name="agent" open><summary>Claude<\/summary>[^\n]*邀請碼：<b>AB-12<\/b>/, 'the invite page opens on the inviter\'s Agent and shows their invite code');
+  assert.match(await (await fetch(`${BASE}/join/${invite}`)).text(), /AB-12/, 'agent and code are remembered for later links');
   assert.doesNotMatch(joinPage, /大學同學/, 'the invite page shows no circle name');
   assert.doesNotMatch(joinPage, /hc_/, 'opening the link (e.g. a chat link preview) issues nothing');
-  assert.ok(joinPage.includes(`join_circle 加入這個邀請：${created.data.invite_url}`), 'invite page: one sentence to paste into any Agent');
+  assert.ok(joinPage.includes(`join_circle 加入這個邀請：${link1}`), 'invite page: one sentence to paste into any Agent');
   assert.match(joinPage, /還沒有 Personal Agent？/);
   assert.doesNotMatch(joinPage, /<script[^>]+src=|<link[^>]+href="http|url\(http/, 'the explainer makes no external requests');
 
   const callB = await mcp(await login('Bella'));
   const callC = await mcp(await login('Chris'));
-  assert.equal((await callB('join_circle', { invite: created.data.invite_url })).data.friend, 'Alan');
+  assert.equal((await callB('join_circle', { invite: link1 })).data.friend, 'Alan');
+  assert.match((await callC('join_circle', { invite: link1 })).error!, /already used/, 'an invite link works once');
   assert.equal((await callC('join_circle', { invite })).data.friend, 'Alan', 'the bare code works too');
   for (const path of ['/', `/join/${invite}`]) assert.equal((await fetch(BASE + path, { method: 'POST', body: 'name=X' })).status, 404, 'no account without OAuth');
   const mine = (await callA('get_my_circles')).data;
@@ -122,6 +137,66 @@ try {
   const toWork = await callA('add_wish', { ...base, category: '吃飯', text: '公司旁拉麵', circle_ids: [work.circle_id] });
   assert.equal(toWork.error, null);
   assert.ok((await callB('add_wish', { ...base, text: 'x' })).error, 'no circles yet: create one first');
+  // Asking a friend by name: no circle needed, no default circle applied, friends only.
+  const alanId = (await callB('get_my_circles')).data.friends.find((p: any) => p.name === 'Alan').person_id;
+  const direct = await callB('add_wish', { ...base, max_people: 2, text: '吃晚餐', person_ids: [alanId] });
+  assert.equal(direct.error, null);
+  assert.deepEqual([direct.data.wish.circles, direct.data.wish.asked], [[], ['Alan']]);
+  assert.ok((await callA('get_updates')).data.updates.some((x: any) => x.message === 'Bella 想約你：吃晚餐' && x.wish.asked_you));
+  assert.ok(!JSON.stringify((await callC('get_wish_pool')).data).includes('吃晚餐'));
+  assert.ok((await callB('add_wish', { ...base, text: 'x', person_ids: ['not-a-friend'] })).error);
+  assert.ok((await callB('add_wish', { ...base, min_people: 3, text: 'x', person_ids: [alanId] })).error, 'can never reach min_people');
+  assert.equal((await callB('remove_wish', { wish_id: direct.data.wish.wish_id })).error, null);
+  // Messages between friends' Agents: relayed as text, friends only, no links or control characters.
+  assert.equal((await callB('send_message', { person_id: alanId, text: '週五帶桌遊？\n我帶卡坦' })).error, null);
+  assert.ok((await callA('get_updates')).data.updates.some((x: any) => x.kind === 'message' && x.from === 'Bella' && x.text.includes('卡坦')));
+  const bellaId = (await callA('get_my_circles')).data.friends.find((f: any) => f.name === 'Bella').person_id;
+  assert.equal((await callA('get_messages', { person_id: bellaId })).data.messages.length, 1);
+  for (const text of ['a\u0007b', 'x'.repeat(501)]) {
+    assert.ok((await callB('send_message', { person_id: alanId, text })).error, `rejects message ${JSON.stringify(text.slice(0, 20))}`);
+  }
+  assert.ok((await callB('send_message', { person_id: 'not-a-friend', text: 'hi' })).error);
+  // The user's own rules come back with messages, to that user only; a list left out stays. (Chris: Alan is near the per-minute limit.)
+  assert.deepEqual((await callC('get_my_settings')).data.my_rules, { do_freely: [], ask_first: [], never_do: [] });
+  await callC('set_my_rules', { do_freely: ['跟 Alan 說我哪天有空'], never_do: ['不說我在哪裡'] });
+  await callC('set_my_rules', { do_freely: ['回覆收到'] });
+  assert.ok((await callC('set_my_rules', { do_freely: ['x'.repeat(201)] })).error);
+  assert.equal((await callB('send_message', { person_id: alanId, text: '規則測試' })).error, null);
+  const rules = { do_freely: ['回覆收到'], ask_first: [], never_do: ['不說我在哪裡'] };
+  assert.deepEqual((await callC('get_messages', { person_id: alanId })).data.my_rules, rules);
+  const alanSees = (await callA('get_updates')).data;
+  assert.deepEqual(alanSees.my_rules, { do_freely: [], ask_first: [], never_do: [] }, 'rules ride along with messages');
+  assert.ok(!JSON.stringify(alanSees).includes('不說我在哪裡'), "nobody else sees Chris's rules");
+  // Per friend and kind: Chris is asked about Alan's pictures, says yes to one, then refuses files.
+  const alanAtChris = async () => (await callC('get_my_circles')).data.friends.find((f: any) => f.name === 'Alan');
+  assert.deepEqual([(await alanAtChris()).permissions_chosen, (await alanAtChris()).accepts], [false, { link: 'ask', media: 'ask', file: 'ask' }]);
+  const pic = { kind: 'media', url: 'https://ok.example/a.jpg' };
+  assert.equal((await callA('send_message', { person_id: chris, text: '照片', attachment: pic })).data.waiting_for_ok, true);
+  const ask = (await callC('get_updates')).data.updates.find((x: any) => x.kind === 'message_waiting');
+  assert.ok(ask.message.includes('多媒體') && !JSON.stringify(ask).includes('ok.example') && ask.text === null);
+  assert.ok((await callB('answer_waiting_message', { message_id: ask.message_id, accept: true })).error, 'only the receiver answers');
+  assert.deepEqual((await callC('answer_waiting_message', { message_id: ask.message_id, accept: true })).data.attachment, pic);
+  assert.equal((await callC('set_friend_permissions', { person_id: alanId, link: 'always', media: 'always', file: 'never' })).data.permissions_chosen, true);
+  assert.match((await callA('send_message', { person_id: chris, text: 'x', attachment: { kind: 'file', url: 'https://ok.example/a.pdf' } })).error!, /file/);
+  for (const url of ['http://ok.example/a', 'javascript:alert(1)', 'https://u:p@ok.example/a']) {
+    assert.ok((await callB('send_message', { person_id: alanId, text: 'x', attachment: { kind: 'file', url } })).error, url);
+  }
+  assert.ok((await callC('set_friend_permissions', { person_id: alanId })).error, 'nothing to change');
+  assert.ok((await callC('set_friend_permissions', { person_id: bellaId, link: 'always' })).error, 'friends only');
+  // Text a person cannot see is removed before it is stored: zero-width, bidi override, Unicode tag characters.
+  const smuggled = '好\u200b啊\u202e' + String.fromCodePoint(0xE0049, 0xE0067) + '!';
+  assert.equal((await callB('send_message', { person_id: alanId, text: smuggled })).error, null);
+  const inbox = (await callA('get_updates')).data;
+  assert.ok(inbox.untrusted_text_note && inbox.updates.some((x: any) => x.text === '好啊!'), 'hidden characters are stripped; the warning rides with the data');
+  assert.ok((await callB('send_message', { person_id: alanId, text: '\u200b\u200b' })).error, 'nothing visible left');
+  assert.ok((await callA('create_circle', { name: '同\u200b事' })).error, 'short texts reject hidden characters');
+  // The receiver's off switch, and erasing a thread for both sides.
+  assert.equal((await callA('set_message_settings', { accept_messages: false })).data.accept_messages, false);
+  assert.ok((await callB('send_message', { person_id: alanId, text: 'hi' })).error, 'Alan is not accepting messages');
+  assert.ok(!(await callA('get_updates')).data.updates.some((x: any) => x.kind === 'message'), 'and no longer sees the ones waiting');
+  assert.equal((await callA('set_message_settings', { accept_messages: true })).data.accept_messages, true);
+  assert.ok((await callB('delete_messages', { person_id: alanId })).data.deleted >= 3);
+  assert.deepEqual((await callA('get_messages', { person_id: bellaId })).data.messages, []);
   assert.ok((await callA('add_wish', { ...base, text: 'x', min_people: 4, max_people: 2 })).error);
   assert.ok((await callA('add_wish', { ...base, text: 'x', category: '打麻將' })).error, 'unknown category');
   assert.ok((await callA('add_wish', { ...base, text: 'x', circle_ids: ['not-mine'] })).error);
@@ -147,13 +222,22 @@ try {
   assert.equal((await callA('list_my_wishes')).data.wishes.length, 1);
   assert.equal((await callA('renew_wish', { wish_id: wish.data.wish.wish_id })).error, null);
 
+  // --- Wake webhook: the URL is checked before it is saved ---
+  const callW = await mcp(await login('Wendy')); // own account: Alan is near the 60 calls a minute limit
+  for (const url of ['http://example.com/x', 'https://127.0.0.1/x', 'https://localhost/x', 'https://example.com:8443/x']) {
+    assert.match((await callW('set_wake_webhook', { url })).error!, /^url:/, url);
+  }
+  assert.ok((await callW('set_wake_webhook', { bearer_token: 'k' })).error, 'a token needs a url');
+  assert.ok((await callW('set_wake_webhook', { url: 'https://a.example/x', headers: { host: 'internal' } })).error, 'headers this server sets cannot be overridden');
+  assert.equal((await callW('set_wake_webhook')).data.wake_webhook, null);
+  assert.equal((await callW('get_my_settings')).data.wake_webhook, null);
+
   // --- Friends: remove, new link ---
   const bella = mine.friends.find((p: any) => p.name === 'Bella').person_id;
   assert.equal((await callA('remove_friend', { person_id: bella })).error, null);
   assert.deepEqual((await callB('get_wish_pool')).data.wishes, [], 'no longer friends: no pool');
-  const relink = await callA('new_invite_link', { circle_id: created.data.circle_id });
-  assert.notEqual(relink.data.invite_url, created.data.invite_url);
-  assert.equal((await fetch(created.data.invite_url)).status, 404, 'the old link stops working');
+  const relink = { data: { invite_url: await newLink() } };
+  assert.equal((await fetch(link1)).status, 404, 'a used link stops working');
 
   // S4/S5 tools are wired (lifecycle itself is covered by engine.test.ts).
   assert.ok(Array.isArray((await callA('get_updates')).data.updates));
@@ -200,7 +284,7 @@ try {
   await d.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${tok.access_token}` } } }));
   const joined = await d.callTool({ name: 'join_circle', arguments: { invite: relink.data.invite_url } });
   assert.equal((joined.structuredContent as any).friend, 'Alan', 'join by invite link through Muse');
-  assert.match((joined.structuredContent as any).next_steps[0], /REQUIRED.*set_weekly_pattern/, 'joining asks for the weekly template first');
+  assert.match((joined.structuredContent as any).next_steps[0], /set_friend_permissions/, 'joining asks first what the new friend may send');
   assert.ok((await d.callTool({ name: 'join_circle', arguments: { invite: 'nope' } })).isError);
   await d.close();
 
@@ -243,8 +327,8 @@ try {
     assert.equal(r.status, 400, `client metadata is never fetched from ${id}`);
   }
 
-  assert.equal((await callB('join_circle', { invite: `${relink.data.invite_url}?utm_source=line` })).data.friend, 'Alan', 'invite link with extra parameters');
-  assert.ok((await callA('join_circle', { invite: relink.data.invite_url })).error, 'not your own link');
+  assert.equal((await callB('join_circle', { invite: `${await newLink()}?utm_source=line` })).data.friend, 'Alan', 'invite link with extra parameters');
+  assert.ok((await callA('join_circle', { invite: await newLink() })).error, 'not your own link');
 
   // At most 60 calls a minute per account (121 calls: at least 61 land in one minute).
   const rita = await login('Rita');

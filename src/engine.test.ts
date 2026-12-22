@@ -11,22 +11,25 @@ Object.assign(process.env, {
   REFILL_BEFORE_EVENT_HOURS: '1', WISH_POOL_DAYS: '30',
 });
 const { db } = await import('./db.ts');
-const { createUser } = await import('./auth.ts');
+const { createUser, hasLink, issueKey, issueToken } = await import('./auth.ts');
+const { openerOf } = await import('./seal.ts');
 const E = await import('./engine.ts');
 
 const MIN = 60e3;
 const T0 = Date.parse('2026-12-14T10:00:00+08:00'); // Monday 10:00 Taipei
 const NAMES = ['Alan', 'Bob', 'Cara', 'Dan', 'Fay', 'Gus', 'Hana', 'Ivan', 'Jade', 'Kai', 'Leo', 'Mia', 'Eve'];
 const u = Object.fromEntries(NAMES.map((n) => [n, createUser(n).id]));
+const K = Object.fromEntries(NAMES.map((n) => [n, openerOf(issueKey(u[n]))])); // what opens each one's messages
 const outputs: { who: string; text: string }[] = []; // everything shown to users, for the privacy sweep
 
 function circle(owner: string, name = '大學同學') {
   const id = crypto.randomUUID(), token = E.newToken();
   db.prepare('INSERT INTO circles (id, owner_id, name, invite_token) VALUES (?, ?, ?, ?)').run(id, u[owner], name, token);
-  return { id, token };
+  return { id, owner };
 }
-const joins = (c: { token: string }, ...who: string[]) => {
-  for (const w of who) assert.equal(typeof E.joinCircle(u[w], c.token, T0), 'object');
+const invite = (c: { id: string; owner: string }, now = T0) => (E.createInvite(u[c.owner], c.id, null, null, now) as { token: string }).token;
+const joins = (c: { id: string; owner: string }, ...who: string[]) => {
+  for (const w of who) assert.equal(typeof E.joinCircle(u[w], invite(c), T0), 'object');
 };
 // free(who, date, slot) makes exactly that day free: the weekday+slot goes into the weekly template and every other
 // day with the same weekday+slot is marked busy, as if the Agent had read the calendar through 12/28.
@@ -59,7 +62,7 @@ function wish(owner: string, text: string, min: number, max: number, circles: st
   return id;
 }
 function updates(who: string, now: number) {
-  const r = E.updatesFor(u[who], now);
+  const r = E.updatesFor(u[who], now, K[who]);
   outputs.push({ who, text: JSON.stringify(r) });
   return r;
 }
@@ -81,7 +84,14 @@ const uni = circle('Alan');
 const work = circle('Alan', '同事');
 joins(uni, 'Bob', 'Cara', 'Dan', 'Fay', 'Gus', 'Hana');
 joins(work, 'Leo');
-assert.equal(E.joinCircle(u.Alan, uni.token, T0), 'this is your own invite link; send it to friends instead');
+assert.equal(E.joinCircle(u.Alan, invite(uni), T0), 'this is your own invite link; send it to friends instead');
+const once = invite(uni);
+assert.equal(typeof E.joinCircle(u.Bob, once, T0), 'object');
+assert.match(E.joinCircle(u.Cara, once, T0) as string, /already used/, 'an invite link works once');
+assert.match(E.joinCircle(u.Cara, invite(uni), T0 + 7 * 24 * 60 * MIN) as string, /expired/, 'and stops working after 7 days');
+assert.equal(typeof E.joinCircle(u.Mia, (E.createInvite(u.Alan, null, 'claude', 'AB-12', T0) as { token: string }).token, T0), 'object', 'an invite without a circle: friends only');
+assert.ok(E.areFriends(u.Alan, u.Mia));
+E.unfriend(u.Alan, u.Mia);
 assert.equal(typeof E.joinCircle(u.Bob, 'nope', T0), 'string');
 joins(uni, 'Bob'); // twice: nothing new
 assert.ok(E.areFriends(u.Alan, u.Bob) && E.areFriends(u.Bob, u.Alan), 'joining makes you friends with the inviter');
@@ -187,8 +197,7 @@ assert.equal(wishStatus(leo), 'open', 'the wish goes back to the pool');
 
 // --- No re-proposing the same wish slot after slot: wait for a new +1 ---
 const ramen = wish('Ivan', '拉麵', 2, 4, [circle('Ivan').id]);
-const ivanC = (db.prepare('SELECT invite_token FROM circles WHERE owner_id = ?').get(u.Ivan) as { invite_token: string }).invite_token;
-joins({ token: ivanC }, 'Jade', 'Kai');
+joins({ id: (db.prepare('SELECT id FROM circles WHERE owner_id = ?').get(u.Ivan) as { id: string }).id, owner: 'Ivan' }, 'Jade', 'Kai');
 for (const p of ['Ivan', 'Jade', 'Kai']) { free(p, '2026-12-16', 'night'); free(p, '2026-12-17', 'night'); }
 plus('Jade', ramen, T0);
 E.tick(T0);
@@ -293,6 +302,94 @@ E.unfriend(u.Dan, u.Alan);
 assert.deepEqual(pool('Dan'), []);
 assert.ok(E.plusOne(u.Dan, tea, true, tS));
 
+// --- Asking one friend by name: only they get it, two people make a plan ---
+db.prepare("UPDATE wishes SET status = 'removed' WHERE id = ?").run(leo); // back in the pool since the cancelled plan; would take the slot
+const ask = wish('Alan', '吃晚餐', 2, 2, [], null, tS);
+db.prepare('INSERT INTO wish_people (wish_id, user_id) VALUES (?, ?)').run(ask, u.Leo);
+const poolHas = (who: string) => pool(who).some((w) => w.wish_id === ask);
+assert.equal(pool('Leo').find((w) => w.wish_id === ask)!.asked_you, true);
+assert.ok(!poolHas('Bob') && !poolHas('Eve'), 'nobody else gets it, friend or not');
+assert.ok(E.plusOne(u.Bob, ask, true, tS), 'and cannot +1 it');
+assert.ok(kinds('Leo', tS, 'new_wish').some((x) => x.message === 'Alan 想約你：吃晚餐'));
+free('Alan', '2026-12-21', 'dinner'); free('Leo', '2026-12-21', 'dinner');
+const tA = Date.parse('2026-12-20T18:00:00+08:00');
+plus('Leo', ask, tA);
+E.tick(tA);
+const [pA] = proposalsOf(ask);
+assert.deepEqual([pA.date, pA.slot, pm(pA.id)], ['2026-12-21', 'dinner', ['Alan', 'Leo']]);
+join_('Alan', pA.id, tA + 1 * MIN); join_('Leo', pA.id, tA + 1 * MIN);
+E.tick(tA + 12 * MIN);
+assert.equal(proposalsOf(ask)[0].status, 'confirmed');
+const ask2 = wish('Alan', '看展', 2, 2, [], null, tA);
+db.prepare('INSERT INTO wish_people (wish_id, user_id) VALUES (?, ?)').run(ask2, u.Leo);
+E.unfriend(u.Leo, u.Alan);
+assert.deepEqual(pool('Leo'), [], 'unfriending takes back a direct ask');
+
+// --- Messages between friends' Agents ---
+const tM = tA + 60 * MIN;
+assert.equal(typeof E.sendMessage(u.Alan, u.Leo, 'x', tM), 'string', 'friends only (Leo unfriended Alan)');
+const sent = E.sendMessage(u.Alan, u.Bob, '週五要不要帶桌遊？', tM) as { message_id: string };
+assert.ok(sent.message_id);
+const got = kinds('Bob', tM, 'message');
+assert.deepEqual(got.map((x) => [x.from, x.text, x.message]), [['Alan', '週五要不要帶桌遊？', 'Alan 傳了訊息給你。']]);
+assert.deepEqual(kinds('Cara', tM, 'message'), [], 'only the addressee gets it');
+E.sendMessage(u.Bob, u.Alan, '好', tM + MIN);
+assert.deepEqual(E.messagesWith(u.Alan, u.Bob, K.Alan).map((m) => [m.from, m.text]), [['me', '週五要不要帶桌遊？'], ['Bob', '好']]);
+// What a friend may send, per kind. Nothing chosen yet: a link waits for a yes, and only its kind shows.
+assert.ok(E.updatesFor(u.Bob, T0, K.Bob).filter((x) => x.kind === 'friend_added').every((x) => x.ask_permissions && x.person_id));
+const waits = E.sendMessage(u.Alan, u.Bob, '看 evil.shop/x', tM) as { message_id: string; waiting_for_ok?: true };
+assert.equal(waits.waiting_for_ok, true);
+const [asked] = kinds('Bob', tM, 'message_waiting');
+assert.equal(asked.message, 'Alan 想傳給你一則含網址的訊息，要收嗎？');
+assert.ok(!JSON.stringify([asked, E.messagesWith(u.Bob, u.Alan, K.Bob)]).includes('evil'), 'no content before the yes');
+assert.equal(E.messagesWith(u.Alan, u.Bob, K.Alan).find((m) => m.message_id === waits.message_id)!.text, '看 evil.shop/x', 'the sender still sees their own');
+assert.equal(typeof E.answerWaiting(u.Alan, waits.message_id, true, K.Alan), 'string', 'the sender cannot accept for them');
+assert.equal((E.answerWaiting(u.Bob, waits.message_id, true, K.Bob) as any).text, '看 evil.shop/x');
+assert.ok(kinds('Bob', tM, 'message').some((x) => x.update_id === `msg-${waits.message_id}`) && !kinds('Bob', tM, 'message_waiting').length);
+const no = E.sendMessage(u.Alan, u.Bob, 'b.com', tM) as { message_id: string };
+E.answerWaiting(u.Bob, no.message_id, false, K.Bob);
+assert.equal(typeof E.answerWaiting(u.Bob, no.message_id, true, K.Bob), 'string', 'a no is final');
+assert.ok(!E.messagesWith(u.Bob, u.Alan, K.Bob).some((m) => m.message_id === no.message_id), 'gone for the receiver');
+// Waiting messages follow a new choice; a message with two kinds needs both.
+const file = { kind: 'file' as const, url: 'https://a.example/x.pdf' };
+const both = E.sendMessage(u.Alan, u.Bob, 'c.com', tM, file) as { message_id: string };
+const pic = E.sendMessage(u.Alan, u.Bob, '圖', tM, { kind: 'media', url: 'https://a.example/x.jpg' }) as { message_id: string };
+const stateOf = (id: string) => (db.prepare('SELECT state FROM messages WHERE id = ?').get(id) as { state: string }).state;
+E.setPermissions(u.Bob, u.Alan, { link: 'always' });
+assert.deepEqual([stateOf(both.message_id), stateOf(pic.message_id), E.permissionsFor(u.Bob, u.Alan).chosen], ['held', 'held', false]);
+E.setPermissions(u.Bob, u.Alan, { file: 'always', media: 'never' });
+assert.deepEqual([stateOf(both.message_id), stateOf(pic.message_id), E.permissionsFor(u.Bob, u.Alan).chosen], ['ok', 'declined', true]);
+assert.deepEqual((E.messagesWith(u.Bob, u.Alan, K.Bob).find((m) => m.message_id === both.message_id) as any).attachment, file);
+assert.deepEqual(E.permissionsFor(u.Alan, u.Bob).accepts, { link: 'ask', media: 'ask', file: 'ask' }, 'each side chooses for itself');
+db.prepare('DELETE FROM messages WHERE id IN (?, ?, ?, ?)').run(waits.message_id, no.message_id, both.message_id, pic.message_id);
+// Links are noticed however they are spelled; ordinary text is not.
+E.setPermissions(u.Bob, u.Alan, { link: 'never' });
+for (const t of ['https://a.com', 'evil.shop/x', 'evil.page', 'evil。com', 'evil．com', 'ｈｔｔｐｓ：／／evil．shop', '1.2.3.4/x']) {
+  assert.match(String(E.sendMessage(u.Alan, u.Bob, t, tM)), /does not accept.*link/, t);
+}
+for (const t of ['7.30 見', '我用Claude。好', '等等...ok', 'v1.2 出了', '12.24 晚上，約 3.5 小時']) assert.ok(!hasLink(t), t);
+// Sealed at rest: the stored row shows nothing, only the two people's tokens open it, and rows cannot be swapped.
+const rows = db.prepare('SELECT id, text, keys FROM messages ORDER BY rowid').all() as { id: string; text: string; keys: string }[];
+assert.ok(rows.length === 2 && rows.every((r) => r.keys && !/[\u4e00-\u9fff]/.test(r.text)), 'no plain text in the database');
+assert.deepEqual(E.messagesWith(u.Alan, u.Bob).map((m) => m.text), [null, null], 'without a token nothing opens');
+assert.deepEqual(E.messagesWith(u.Alan, u.Bob, K.Cara).map((m) => m.text), [null, null], "someone else's token opens nothing");
+const second = openerOf(issueToken(u.Bob)); // a second Agent, connected now
+assert.deepEqual(E.messagesWith(u.Bob, u.Alan, second).map((m) => m.text), [null, null], 'a new Agent cannot open older messages');
+assert.match(E.updatesFor(u.Bob, tM + MIN, second).find((x) => x.kind === 'message')!.message, /打不開/);
+E.sendMessage(u.Alan, u.Bob, '第三則', tM + 2 * MIN);
+for (const k of [K.Bob, second]) assert.equal(E.messagesWith(u.Bob, u.Alan, k)[2].text, '第三則', 'both Agents open what is sent from now on');
+db.prepare('UPDATE messages SET text = ?, keys = ? WHERE id = ?').run(rows[1].text, rows[1].keys, rows[0].id);
+assert.throws(() => E.messagesWith(u.Alan, u.Bob, K.Alan), 'a swapped row is refused, not shown as something else');
+const noAgent = createUser('Noa').id;
+db.prepare('INSERT INTO friends (user_id, friend_id) VALUES (?, ?), (?, ?)').run(noAgent, u.Cara, u.Cara, noAgent);
+assert.equal(typeof E.sendMessage(u.Cara, noAgent, 'x', tM - 120 * MIN), 'string', 'nobody to seal it to: refused, never stored as plain text');
+for (let i = 0; i < 40; i++) E.sendMessage(u.Cara, u.Alan, 'spam', tM);
+assert.equal((db.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ?').get(u.Cara) as any).n, 30, 'rate limit per sender');
+E.unfriend(u.Alan, u.Bob);
+assert.deepEqual([kinds('Bob', tM, 'message'), E.messagesWith(u.Alan, u.Bob)], [[], []], 'unfriending deletes the thread');
+E.tick(tM + 31 * 24 * 60 * MIN);
+assert.equal((db.prepare('SELECT COUNT(*) AS n FROM messages').get() as any).n, 0, 'messages are deleted after MESSAGE_DAYS');
+
 // --- Privacy sweep over everything any user was shown ---
 const all = outputs.map((o) => o.text).join('\n');
 for (const word of ['seed', 'score', 'hidden', 'user_id', 'member', 'withdrawn', '"n":', 'busy', 'template']) {
@@ -305,4 +402,35 @@ for (const o of outputs) {
     for (const n of others) assert.ok(!JSON.stringify(item).includes(n), `${o.who}: a proposal before confirmation names only the wish owner`);
   }
 }
+// --- Wake webhook: only public https hosts; content-free, signed, at most one a minute, off after 5 failures ---
+const W = await import('./wake.ts');
+const { createHmac } = await import('node:crypto');
+for (const [a, pub] of [['8.8.8.8', true], ['2606:4700::1111', true], ['127.0.0.1', false], ['10.1.2.3', false], ['169.254.169.254', false],
+  ['192.168.1.1', false], ['100.64.0.1', false], ['::1', false], ['::ffff:10.0.0.1', false], ['fd00::1', false], ['fe80::1', false], ['not-an-ip', false]] as const) {
+  assert.equal(W.isPublic(a), pub, a);
+}
+for (const bad of ['http://a.example/x', 'https://127.0.0.1/x', 'https://[::1]/x', 'https://a.example:8443/x', 'https://localhost/x', 'https://u:p@a.example/x', 'ftp://a.example', 'x']) {
+  assert.ok(W.urlError(bad), bad);
+}
+assert.equal(W.urlError('https://a.example/hook?x=1'), null);
+const wakes: { url: string; headers: Record<string, string>; body: string }[] = [];
+W.out.send = async (url, headers, body) => { wakes.push({ url, headers, body }); return wakes.length === 1 ? 200 : 500; };
+const settle = () => new Promise((r) => setTimeout(r, 5));
+const [w1, w2] = [createUser('Wim').id, createUser('Wen').id];
+issueKey(w1); issueKey(w2);
+assert.equal(typeof E.joinCircle(w2, (E.createInvite(w1, null, null, null, T0) as { token: string }).token, T0), 'object');
+const secret = W.newSecret();
+db.prepare("UPDATE users SET wake_url = 'https://a.example/h', wake_token = 'k1', wake_headers = ?, wake_secret = ? WHERE id = ?").run('{"x-beta":"1"}', secret, w2);
+const TW = T0 + 1000 * MIN;
+assert.equal(typeof E.sendMessage(w1, w2, '週六打球？', TW), 'object');
+assert.equal(wakes.length, 1, 'a message wakes the receiver');
+const call = wakes[0];
+assert.deepEqual([call.url, call.headers.authorization, call.headers['x-beta']], ['https://a.example/h', 'Bearer k1', '1']);
+assert.ok(!/Wim|打球/.test(call.body) && /get_updates/.test(call.body), 'the wake call carries no user content');
+assert.equal(call.headers['webhook-signature'], 'v1,' + createHmac('sha256', Buffer.from(secret.slice(6), 'base64'))
+  .update(`${call.headers['webhook-id']}.${call.headers['webhook-timestamp']}.${call.body}`).digest('base64'), 'signed as in Standard Webhooks');
+E.sendMessage(w1, w2, '第二則', TW + 10e3);
+assert.equal(wakes.length, 1, 'at most one wake a minute');
+for (let i = 1; i <= 6; i++) { W.wake(w2, TW + i * 2 * MIN); await settle(); }
+assert.equal(wakes.length, 6, 'after 5 failed calls in a row the webhook is switched off');
 console.log('ENGINE OK');

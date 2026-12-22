@@ -8,6 +8,7 @@ if (!/^[0-9a-f]{64}$/.test(config.dbKey)) throw new Error('DB_KEY must be 64 hex
 export const db = new Database(config.dbPath);
 db.pragma("cipher='sqlcipher'");
 db.pragma(`key="x'${config.dbKey}'"`); // raw 256-bit key; a wrong key fails on the first read below
+db.pragma('secure_delete = ON'); // deleted rows (messages, past busy marks) are overwritten, not just unlinked
 
 const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
 
@@ -106,6 +107,31 @@ CREATE TABLE IF NOT EXISTS wish_circles (
   circle_id TEXT NOT NULL REFERENCES circles(id),
   PRIMARY KEY (wish_id, circle_id)
 );
+-- Friends the owner asked by name, on top of (or instead of) circles.
+CREATE TABLE IF NOT EXISTS wish_people (
+  wish_id TEXT NOT NULL REFERENCES wishes(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  PRIMARY KEY (wish_id, user_id)
+);
+-- Text one friend's Agent sent to another's, sealed (seal.ts); a row without keys predates that and is plain text. Deleted after MESSAGE_DAYS and when the two unfriend.
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY,
+  from_id TEXT NOT NULL REFERENCES users(id),
+  to_id TEXT NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+-- One row per invite link: single use (deleted when used), gone after INVITE_DAYS. agent/agent_code: the inviter's
+-- Agent product and their invite code for it, shown on the invite page.
+CREATE TABLE IF NOT EXISTS invites (
+  token TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id),
+  circle_id TEXT REFERENCES circles(id),
+  agent TEXT,
+  agent_code TEXT,
+  expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS messages_to ON messages (to_id, created_at);
 CREATE TABLE IF NOT EXISTS plus_ones (
   wish_id TEXT NOT NULL REFERENCES wishes(id),
   user_id TEXT NOT NULL REFERENCES users(id),
@@ -166,6 +192,20 @@ CREATE INDEX IF NOT EXISTS memberships_user ON memberships (user_id);
 // ponytail: add-column-if-missing instead of migrations; enough for the one Alpha DB.
 for (const [table, col, def] of [
   ['users', 'checked_through', 'TEXT'], ['users', 'last_polled_at', 'TEXT'], ['users', 'browser_hash', 'TEXT'],
+  // What user_id accepts from friend_id: always, ask or never. NULL = not chosen yet, treated as ask.
+  ['friends', 'allow_link', 'TEXT'], ['friends', 'allow_media', 'TEXT'], ['friends', 'allow_file', 'TEXT'],
+  ['users', 'agent', 'TEXT'], ['users', 'agent_code', 'TEXT'], // the user's Agent product and their invite code for it, put on their invite pages
+  // wake webhook (wake.ts). The token has to be stored readable to be sent; it is protected by the database encryption.
+  ['users', 'wake_url', 'TEXT'], ['users', 'wake_token', 'TEXT'], ['users', 'wake_headers', 'TEXT'], ['users', 'wake_secret', 'TEXT'],
+  ['users', 'wake_fails', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'wake_at', 'INTEGER NOT NULL DEFAULT 0'],
+  ['users', 'rules', 'TEXT'], // JSON {do_freely, ask_first, never_do}: the user's own words for their own Agent, never shown to anyone else
+  ['users', 'accept_messages', 'INTEGER NOT NULL DEFAULT 1'], // the receiver's off switch for all messages
+  ['messages', 'keys', 'TEXT'], // who can open text: the message key wrapped for each token (seal.ts)
+  ['messages', 'kinds', "TEXT NOT NULL DEFAULT ''"], // what it carries besides text: link, media, file (comma separated)
+  ['messages', 'state', "TEXT NOT NULL DEFAULT 'ok'"], // ok, held (the receiver is asked first), declined (gone for the receiver)
 ]) {
   if (!cols(table).includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }
+
+// Fold the write-ahead log into the main file at start, so a copy of the .db file alone is a usable backup.
+db.pragma('wal_checkpoint(TRUNCATE)');

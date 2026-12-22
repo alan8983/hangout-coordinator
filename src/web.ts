@@ -1,10 +1,11 @@
-// Onboarding & Landing Page (One-Pager).
-// Hybrid Manifesto Hero + Top CTA -> Old vs New + Data Customs + Playable Dual-View Drama -> Bottom CTA.
-// Privacy: invite pages are identical for every circle: no circle name, members, counts, or who sent the invite.
+// Landing page (/), setup and pool pages, and onboarding. The invite page shows the explainer animation, then one sentence to paste into any Agent; the Agent
+// connects over OAuth (oauth.ts asks for the nickname) and calls join_circle, which returns the setup steps.
+// Privacy: an invite page shows no circle name, members, counts, or who sent the invite; only which Agent product the
+// inviter uses and their invite code for it, when they chose to add them. Opening the page does not use the invite up.
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from './config.ts';
-import { db } from './db.ts';
+import { liveInvite } from './engine.ts';
 
 // Inline HTML + CSS + JS, no external requests (invite page).
 const EXPLAINER = readFileSync(new URL('./explainer.html', import.meta.url), 'utf8');
@@ -80,7 +81,6 @@ textarea{width:100%;box-sizing:border-box;height:340px;background:var(--soft);co
 </style></head><body><main>${body}</main></body></html>`);
 }
 
-const validToken = (token: string) => !!db.prepare('SELECT 1 FROM circles WHERE invite_token = ?').get(token);
 
 /** The one sentence a friend pastes into their own Agent. */
 const inviteSentence = (inviteUrl?: string) =>
@@ -88,112 +88,37 @@ const inviteSentence = (inviteUrl?: string) =>
     ? `請幫我接上「聚會協調站」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`
     : `請幫我接上「聚會協調站」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。`;
 
-function ctaCard(idPrefix: string, title: string, sentence: string, mcpUrl: string): string {
-  const escMcp = esc(mcpUrl);
-  return `<div class="lp-cta" data-cta="${idPrefix}">
-  <div class="lp-cta-top">
-    <p class="lp-cta-title">${esc(title)}</p>
-    <div class="lp-tabs" role="tablist" aria-label="選擇你的 Personal Agent">
-      <button type="button" class="lp-tab" role="tab" aria-selected="true" data-agent="muse">Muse（實測）</button>
-      <button type="button" class="lp-tab" role="tab" aria-selected="false" data-agent="claude">Claude</button>
-      <button type="button" class="lp-tab" role="tab" aria-selected="false" data-agent="chatgpt">ChatGPT</button>
-      <button type="button" class="lp-tab" role="tab" aria-selected="false" data-agent="gemini">Gemini</button>
-      <button type="button" class="lp-tab" role="tab" aria-selected="false" data-agent="grok">Grok</button>
-    </div>
-  </div>
-  <p class="lp-step-tip" data-tip="muse">直接貼進 Muse 對話，會自動新增 connector；跳出兩次批准時按同意即可。</p>
-  <p class="lp-step-tip" data-tip="claude" hidden>1. 到「設定 → Connectors」新增自訂 connector，網址填 <code>${escMcp}</code>。<br>2. 回到對話貼上下方這句話。</p>
-  <p class="lp-step-tip" data-tip="chatgpt" hidden>1. 到「設定 → Connectors」（開啟開發者模式）新增，網址填 <code>${escMcp}</code>。<br>2. 回到對話貼上下方這句話。</p>
-  <p class="lp-step-tip" data-tip="gemini" hidden>1. 用電腦開 gemini.google.com：設定 → Connected Apps（沒看到就先點 Personal Intelligence）→ Custom apps → Add a custom app，網址填 <code>${escMcp}</code>，Client ID 留空。之後手機版也能用。<br>2. 回到對話（不要用臨時對話）貼上下方這句話。</p>
-  <p class="lp-step-tip" data-tip="grok" hidden>1. 新增自訂 connector，網址填 <code>${escMcp}</code>。<br>2. 回到對話貼上下方這句話。</p>
-  <textarea class="lp-prompt" id="${idPrefix}-prompt" readonly aria-label="貼給 Personal Agent 的指令">${esc(sentence)}</textarea>
-  <div class="lp-actions">
-    <button type="button" class="btn" data-copy-target="${idPrefix}-prompt">複製指令貼給 Agent</button>
-    <button type="button" class="btn btn-ghost" data-copy-text="${escMcp}">複製 MCP 網址</button>
-  </div>
-</div>`;
-}
-
-const CTA_SCRIPT = `<script>
-(() => {
-  const copy = async (text, btn, doneLabel) => {
-    const orig = btn.dataset.orig || (btn.dataset.orig = btn.textContent);
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-    }
-    btn.textContent = doneLabel;
-    setTimeout(() => { btn.textContent = orig; }, 2200);
-  };
-  document.querySelectorAll('[data-cta]').forEach((card) => {
-    const tabs = card.querySelectorAll('[role="tab"]');
-    const tips = card.querySelectorAll('[data-tip]');
-    tabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const a = tab.dataset.agent;
-        tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.agent === a)));
-        tips.forEach((p) => { p.hidden = p.dataset.tip !== a; });
-      });
-    });
-    card.querySelectorAll('[data-copy-target]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const el = document.getElementById(btn.dataset.copyTarget);
-        if (el) copy(el.value, btn, '已複製，去貼給 Agent ✓');
-      });
-    });
-    card.querySelectorAll('[data-copy-text]').forEach((btn) => {
-      btn.addEventListener('click', () => copy(btn.dataset.copyText, btn, '已複製 MCP 網址 ✓'));
-    });
-  });
-})();
-</script>`;
-
-function landingPage(res: ServerResponse, inviteUrl?: string) {
-  const mcpUrl = `${config.publicUrl}/mcp`;
-  const sentence = inviteSentence(inviteUrl);
-  const kicker = inviteUrl ? '好友邀請你加入 · 聚會協調站' : 'MANIFESTO · 聚會協調站';
-  const topCtaTitle = inviteUrl ? '1 分鐘把 MCP 接上 Agent 加入邀請' : '1 分鐘把 MCP 接上你的 Personal Agent';
-
-  page(res, 200, '聚會協調站', `
-<header class="lp-hero">
-  <span class="lp-kicker">${kicker}</span>
-  <h1>我們有 40 個群組，<br>卻越來越難<em>見一面</em>。</h1>
-  <p class="lp-hero-sub">把想做的事放進許願池，時間交給各自的 Personal Agent 私下對好。不開投票、不攤開行事曆、按略過也沒人知道。</p>
-  ${ctaCard('top', topCtaTitle, sentence, mcpUrl)}
-  <a class="lp-jump" href="#how-it-works">↓ 往下看：怎麼保護隱私？一場週六約局怎麼發生？</a>
-</header>
-
-${EXPLAINER}
-
-<section id="get-started" class="lp-close" aria-labelledby="lp-bottom-cta">
-  <h2 id="lp-bottom-cta">把時間還給見面，不要花在喬時間。</h2>
-  <p>授權只填暱稱、不用帳號密碼，也不用碰 API key。</p>
-  ${ctaCard('bot', '複製這句話貼給你的 Personal Agent', sentence, mcpUrl)}
-  <div class="lp-no-agent">
-    <h2>還沒有 Personal Agent？</h2>
-    <p>支援自訂 MCP 的 Personal Agent（Muse、Claude、ChatGPT、Gemini、Grok）都可以用，好友之間也能混用不同廠牌。Alpha 期間實測過的是 Muse，其他家邊做邊改。</p>
-  </div>
-</section>
-
-<footer class="lp-foot">
-  <span>聚會協調站 · Alpha</span>
-  <span><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></span>
-</footer>
-${CTA_SCRIPT}`);
+function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string | null; agent_code: string | null }) {
+  const mcp = esc(`${config.publicUrl}/mcp`);
+  const how: [string, string, string][] = [
+    ['muse', 'Muse', '直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。'],
+    ['claude', 'Claude', `先到「設定 → Connectors」新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。`],
+    ['chatgpt', 'ChatGPT', `先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${mcp}，再把這句話貼到對話裡。`],
+    ['gemini', 'Gemini', `要用電腦開 gemini.google.com：設定 → Connected Apps（沒看到就先點 Personal Intelligence）→ Custom apps → Add a custom app，網址填 ${mcp}，Client ID 留空，登入後按 Connect。之後手機版也能用。再把這句話貼到對話裡（不要用臨時對話）。`],
+    ['grok', 'Grok', `新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。`],
+  ];
+  const open = inv.agent ?? 'muse';
+  page(res, 200, '聚會協調站', `${EXPLAINER}
+<h1>聚會協調站</h1>
+<p>把這句話貼給你的 Personal Agent：</p>
+<textarea id="t" readonly style="height:120px">${esc(inviteSentence(inviteUrl))}</textarea>
+<p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>
+${how.map(([key, label, text]) => `<details name="agent"${key === open ? ' open' : ''}><summary>${label}</summary><p>${text}</p>${
+    key === inv.agent && inv.agent_code ? `<p>朋友的 ${label} 邀請碼：<b>${esc(inv.agent_code)}</b></p>` : ''}</details>`).join('\n')}
+<h2>還沒有 Personal Agent？</h2>
+<p>Muse、Claude、ChatGPT、Gemini、Grok 都可以用。Alpha 期間實測過的是 Muse，其他家邊做邊改。</p>
+<p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
 }
 
 /** Returns true if the request was a web route. */
 export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const path = url.pathname;
   const join = path.match(/^\/join\/([\w-]+)$/);
-  const circle = join && validToken(join[1]) ? join[1] : undefined;
-  if (join && !circle) { page(res, 404, '連結失效', '<h1>這個邀請連結已經失效</h1>'); return true; }
+  const inv = join ? liveInvite(join[1], Date.now()) : undefined;
+  if (join && !inv) { page(res, 404, '連結失效', '<h1>這個邀請連結已經失效</h1><p>每個連結只能用一次，7 天內有效。請朋友再給你一個新的。</p>'); return true; }
 
   if (req.method !== 'GET') return false;
-  if (circle) landingPage(res, `${config.publicUrl}/join/${circle}`);
+  if (inv) invitePage(res, `${config.publicUrl}/join/${join![1]}`, inv);
   else if (path === '/') rawHtml(res, LANDING_HTML.replaceAll('{{MCP_URL}}', `${config.publicUrl}/mcp`).replaceAll('{{PUBLIC_URL}}', config.publicUrl));
   else if (path === '/setup' || path === '/prototype/onboarding') rawHtml(res, ONBOARDING_HTML);
   else if (path === '/pool' || path === '/prototype/pool') rawHtml(res, POOL_MAP_HTML);
@@ -209,15 +134,19 @@ const contact = config.contactEmail
   : '邀請你加入的朋友（Alpha 期間由營運者直接處理）';
 
 const PRIVACY = `<h1>隱私權政策</h1>
-<p>最後更新：2026-12-15。聚會協調站目前是 Alpha 測試版，只開放受邀的朋友使用。</p>
+<p>最後更新：2026-12-22。聚會協調站目前是 Alpha 測試版，只開放受邀的朋友使用。</p>
 <h2>我們收集什麼</h2>
 <ul>
 <li><b>暱稱</b>：你授權時填的稱呼。你的好友看得到。我們不需要你的真名、Email 或電話。</li>
-<li><b>好友和圈子</b>：誰透過邀請連結和你成為好友，以及你自己替好友分的組（圈子）。<b>不收通訊軟體的聯絡人</b>：如果你讓 AI 助理盤點常互動的朋友，那份名單只留在你的助理那邊。</li>
+<li><b>好友和圈子</b>：誰透過邀請連結（每條只能用一次，7 天後失效）和你成為好友，以及你自己替好友分的組（圈子）。<b>不收通訊軟體的聯絡人</b>：如果你讓 AI 助理盤點常互動的朋友，那份名單只留在你的助理那邊。</li>
 <li><b>時間</b>：你每週固定可以約的時段（週模板），以及你的 AI 助理讀行事曆後告訴我們「哪些時段有事」。<b>不收行事曆內容</b>：事件標題、地點、參與者都不會離開你的助理，系統也沒有欄位可以存。你哪些時段有空，任何其他人都看不到。</li>
 <li><b>據點</b>：你提供的 2～3 個區域或捷運站，用來挑見面地點。不需要詳細地址。</li>
 <li><b>願望和 +1</b>：你想做的事的短標題、類別、地點和人數範圍，以及你對好友的願望按過的 +1。</li>
 <li><b>提案紀錄</b>：你收到哪些提案、要去或略過。</li>
+<li><b>訊息</b>：你的 AI 助理替你傳給好友的文字和附件網址，以及好友傳給你的。附件只存網址，不存檔案本身。每則訊息含哪些類型（網址、多媒體、檔案）和你收不收，另外記錄。協調站只負責轉送，不會用任何 AI 模型讀或分析內容。訊息 7 天後自動刪除；你或對方可以隨時要助理刪掉整段對話，刪除好友時也會一併刪除。存放的訊息用你和好友的登入 token 才打得開，協調站不保存 token 原文，所以營運者拿著資料庫也讀不到。但這不是端對端加密：訊息在傳送和讀取的當下會經過伺服器，營運者如果修改程式，技術上仍能看到。請不要用它傳密碼或其他機密。</li>
+<li><b>你的規則</b>（選填）：你寫給自己助理的「可以自己做、先問我、絕對不做」。只會回傳給你自己的助理，好友看不到。</li>
+<li><b>你用哪一家 AI 助理和邀請碼</b>（選填）：你的助理產生邀請連結時可以附上，會顯示在你發出的邀請頁上。</li>
+<li><b>喚醒網址</b>（選填）：你的助理可以登記一個網址和它的 token，有新消息時我們會呼叫它，內容不含任何訊息或姓名。token 需要原樣送出，所以存在加密的資料庫裡，不是雜湊值。</li>
 <li><b>API key 和登入 token</b>：只存雜湊值，我們看不到原文。</li>
 </ul>
 <h2>誰看得到什麼</h2>
@@ -225,6 +154,7 @@ const PRIVACY = `<h1>隱私權政策</h1>
 <li>你的圈子（名字、成員）和好友名單只有你看得到。別人不會知道你怎麼分組。</li>
 <li>你許的願望，只有你選的圈子裡的好友看得到，他們會看到是你許的。收到同一個願望的人看得到彼此按的 +1。</li>
 <li>提案成團前，沒有人看得到還有誰收到、誰要去、誰略過。成團後，名單只揭露給一起去的人。</li>
+<li>訊息只有傳送和接收的兩個人看得到。你可以要助理關掉接收訊息，也可以對每位好友分別決定網址、多媒體、檔案要永遠許可、逐條許可或禁止（還沒決定時逐條問你）。</li>
 <li>永遠不揭露：誰哪些時段有空、誰略過或沒回覆。有人退出時，系統也不點名是誰。</li>
 <li>我們不讀你的聊天群組，也不把資料賣給或分享給廣告商或其他第三方。</li>
 </ul>
@@ -238,6 +168,7 @@ const TERMS = `<h1>服務條款</h1>
 <ul>
 <li>聚會協調站是 Alpha 測試版，免費提供，可能隨時變更、中斷或結束，不保證提案一定成功。</li>
 <li>你透過自己的 AI 助理（例如 Meta Muse）使用本服務。助理代表你做的回覆，視為你的回覆。</li>
+<li>要和誰成為好友、收對方傳來的什麼內容，由你自己決定並負責。</li>
 <li>見面的安排、交通和費用由參加者自己負責。本服務只協調時間和活動，不是活動主辦方。</li>
 <li>請不要上傳他人的個人資料，或用本服務騷擾別人。違反的話，我們可以停用你的帳號。</li>
 <li>你的 API key 等同你的帳號，請不要外流。外流時請重新產生，舊的會立即失效。</li>
