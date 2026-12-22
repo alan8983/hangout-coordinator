@@ -10,7 +10,7 @@ db.pragma("cipher='sqlcipher'");
 db.pragma(`key="x'${config.dbKey}'"`); // raw 256-bit key; a wrong key fails on the first read below
 db.pragma('secure_delete = ON'); // deleted rows (messages, past busy marks) are overwritten, not just unlinked
 
-const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
+export const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
 
 // v3 (SCOPE v3.1): circles became personal (owner_id), proposals hang off a wish instead of a circle.
 // Rebuild those tables only if they hold nothing; real v2 data stops the server instead of being dropped.
@@ -187,6 +187,7 @@ CREATE INDEX IF NOT EXISTS events_user_time ON events (user_id, created_at);
 CREATE INDEX IF NOT EXISTS pm_user ON proposal_members (user_id);
 CREATE INDEX IF NOT EXISTS proposals_status ON proposals (status);
 CREATE INDEX IF NOT EXISTS memberships_user ON memberships (user_id);
+CREATE INDEX IF NOT EXISTS proposals_wish ON proposals (wish_id);
 `);
 
 // ponytail: add-column-if-missing instead of migrations; enough for the one Alpha DB.
@@ -199,6 +200,8 @@ for (const [table, col, def] of [
   ['users', 'wake_url', 'TEXT'], ['users', 'wake_token', 'TEXT'], ['users', 'wake_headers', 'TEXT'], ['users', 'wake_secret', 'TEXT'],
   ['users', 'wake_fails', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'wake_at', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'rules', 'TEXT'], // JSON {do_freely, ask_first, never_do}: the user's own words for their own Agent, never shown to anyone else
+  ['users', 'primary_hash', 'TEXT'], // token_hash of the primary Agent (auth.ts). NULL = the next Agent that calls becomes it
+  ['proposal_members', 'missing_asked', 'INTEGER NOT NULL DEFAULT 0'], // the user was asked about this plan missing from their calendar: never twice
   ['users', 'accept_messages', 'INTEGER NOT NULL DEFAULT 1'], // the receiver's off switch for all messages
   ['messages', 'keys', 'TEXT'], // who can open text: the message key wrapped for each token (seal.ts)
   ['messages', 'kinds', "TEXT NOT NULL DEFAULT ''"], // what it carries besides text: link, media, file (comma separated)
@@ -206,6 +209,16 @@ for (const [table, col, def] of [
 ]) {
   if (!cols(table).includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }
+
+// Reuse compiled statements: matching runs the same few queries thousands of times per tick, and compiling dominated its cost.
+// ponytail: never evicts; the SQL is a fixed set of strings, never built from user input. Don't call pluck()/raw()/iterate() on these: they are shared.
+const compile = db.prepare.bind(db);
+const statements = new Map<string, Database.Statement>();
+db.prepare = ((sql: string) => {
+  let s = statements.get(sql);
+  if (!s) statements.set(sql, s = compile(sql));
+  return s;
+}) as typeof db.prepare;
 
 // Fold the write-ahead log into the main file at start, so a copy of the .db file alone is a usable backup.
 db.pragma('wal_checkpoint(TRUNCATE)');

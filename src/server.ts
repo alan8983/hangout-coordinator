@@ -36,9 +36,20 @@ function overLimit(userId: string): boolean {
   return ++c.n > 60;
 }
 
+// Hourly timing line, numbers only: tells us when one process is no longer enough. A tick blocks every request while it runs.
+const requestMs: number[] = [];
+let slowestTick = 0;
+setInterval(() => {
+  const ms = requestMs.splice(0).sort((a, b) => a - b);
+  console.log(`last hour: ${ms.length} mcp requests, p95 ${Math.round(ms[Math.floor(ms.length * 0.95)] ?? 0)} ms, slowest tick ${Math.round(slowestTick)} ms`);
+  slowestTick = 0;
+}, 3600e3);
+
 http
   .createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
+    const started = performance.now();
+    if (url.pathname === '/mcp') res.on('finish', () => requestMs.push(performance.now() - started));
     try {
       if (url.pathname === '/healthz') return send(res, 200, '{"ok":true}');
       if (url.pathname !== '/mcp') return (await handleOAuth(req, res, url)) || (await handleWeb(req, res, url)) || send(res, 404);
@@ -69,5 +80,7 @@ http
 
 // ponytail: in-process timer, so only one instance may run. Gate it behind an env flag when scaling out.
 setInterval(() => {
+  const started = performance.now();
   try { tick(Date.now()); } catch (e) { console.error('tick failed', e); }
+  slowestTick = Math.max(slowestTick, performance.now() - started);
 }, config.tickSeconds * 1000);
