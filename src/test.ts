@@ -152,15 +152,37 @@ try {
   assert.ok((await callA('get_updates')).data.updates.some((x: any) => x.kind === 'message' && x.from === 'Bella' && x.text.includes('卡坦')));
   const bellaId = (await callA('get_my_circles')).data.friends.find((f: any) => f.name === 'Bella').person_id;
   assert.equal((await callA('get_messages', { person_id: bellaId })).data.messages.length, 1);
-  for (const text of ['看 https://evil.example', 'a\u0007b', 'x'.repeat(501)]) {
+  for (const text of ['a\u0007b', 'x'.repeat(501)]) {
     assert.ok((await callB('send_message', { person_id: alanId, text })).error, `rejects message ${JSON.stringify(text.slice(0, 20))}`);
   }
   assert.ok((await callB('send_message', { person_id: 'not-a-friend', text: 'hi' })).error);
-  // Links: the receiver's setting. Alan turns it on; Bella still has it off.
-  assert.equal((await callA('set_message_settings', { accept_links: true })).error, null);
-  assert.equal((await callA('get_my_settings')).data.accept_links, true);
-  assert.equal((await callB('send_message', { person_id: alanId, text: '看 https://ok.example' })).error, null);
-  assert.ok((await callA('send_message', { person_id: bellaId, text: '看 https://ok.example' })).error, 'Bella has links off');
+  // The user's own rules come back with messages, to that user only; a list left out stays. (Chris: Alan is near the per-minute limit.)
+  assert.deepEqual((await callC('get_my_settings')).data.my_rules, { do_freely: [], ask_first: [], never_do: [] });
+  await callC('set_my_rules', { do_freely: ['跟 Alan 說我哪天有空'], never_do: ['不說我在哪裡'] });
+  await callC('set_my_rules', { do_freely: ['回覆收到'] });
+  assert.ok((await callC('set_my_rules', { do_freely: ['x'.repeat(201)] })).error);
+  assert.equal((await callB('send_message', { person_id: alanId, text: '規則測試' })).error, null);
+  const rules = { do_freely: ['回覆收到'], ask_first: [], never_do: ['不說我在哪裡'] };
+  assert.deepEqual((await callC('get_messages', { person_id: alanId })).data.my_rules, rules);
+  const alanSees = (await callA('get_updates')).data;
+  assert.deepEqual(alanSees.my_rules, { do_freely: [], ask_first: [], never_do: [] }, 'rules ride along with messages');
+  assert.ok(!JSON.stringify(alanSees).includes('不說我在哪裡'), "nobody else sees Chris's rules");
+  // Per friend and kind: Chris is asked about Alan's pictures, says yes to one, then refuses files.
+  const alanAtChris = async () => (await callC('get_my_circles')).data.friends.find((f: any) => f.name === 'Alan');
+  assert.deepEqual([(await alanAtChris()).permissions_chosen, (await alanAtChris()).accepts], [false, { link: 'ask', media: 'ask', file: 'ask' }]);
+  const pic = { kind: 'media', url: 'https://ok.example/a.jpg' };
+  assert.equal((await callA('send_message', { person_id: chris, text: '照片', attachment: pic })).data.waiting_for_ok, true);
+  const ask = (await callC('get_updates')).data.updates.find((x: any) => x.kind === 'message_waiting');
+  assert.ok(ask.message.includes('多媒體') && !JSON.stringify(ask).includes('ok.example') && ask.text === null);
+  assert.ok((await callB('answer_waiting_message', { message_id: ask.message_id, accept: true })).error, 'only the receiver answers');
+  assert.deepEqual((await callC('answer_waiting_message', { message_id: ask.message_id, accept: true })).data.attachment, pic);
+  assert.equal((await callC('set_friend_permissions', { person_id: alanId, link: 'always', media: 'always', file: 'never' })).data.permissions_chosen, true);
+  assert.match((await callA('send_message', { person_id: chris, text: 'x', attachment: { kind: 'file', url: 'https://ok.example/a.pdf' } })).error!, /file/);
+  for (const url of ['http://ok.example/a', 'javascript:alert(1)', 'https://u:p@ok.example/a']) {
+    assert.ok((await callB('send_message', { person_id: alanId, text: 'x', attachment: { kind: 'file', url } })).error, url);
+  }
+  assert.ok((await callC('set_friend_permissions', { person_id: alanId })).error, 'nothing to change');
+  assert.ok((await callC('set_friend_permissions', { person_id: bellaId, link: 'always' })).error, 'friends only');
   // Text a person cannot see is removed before it is stored: zero-width, bidi override, Unicode tag characters.
   const smuggled = '好\u200b啊\u202e' + String.fromCodePoint(0xE0049, 0xE0067) + '!';
   assert.equal((await callB('send_message', { person_id: alanId, text: smuggled })).error, null);
@@ -169,10 +191,10 @@ try {
   assert.ok((await callB('send_message', { person_id: alanId, text: '\u200b\u200b' })).error, 'nothing visible left');
   assert.ok((await callA('create_circle', { name: '同\u200b事' })).error, 'short texts reject hidden characters');
   // The receiver's off switch, and erasing a thread for both sides.
-  assert.equal((await callA('set_message_settings', { accept_messages: false })).data.accept_messages, 0);
+  assert.equal((await callA('set_message_settings', { accept_messages: false })).data.accept_messages, false);
   assert.ok((await callB('send_message', { person_id: alanId, text: 'hi' })).error, 'Alan is not accepting messages');
   assert.ok(!(await callA('get_updates')).data.updates.some((x: any) => x.kind === 'message'), 'and no longer sees the ones waiting');
-  assert.equal((await callA('set_message_settings', { accept_messages: true })).data.accept_links, 1, 'the other setting is untouched');
+  assert.equal((await callA('set_message_settings', { accept_messages: true })).data.accept_messages, true);
   assert.ok((await callB('delete_messages', { person_id: alanId })).data.deleted >= 3);
   assert.deepEqual((await callA('get_messages', { person_id: bellaId })).data.messages, []);
   assert.ok((await callA('add_wish', { ...base, text: 'x', min_people: 4, max_people: 2 })).error);
@@ -262,7 +284,7 @@ try {
   await d.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { authorization: `Bearer ${tok.access_token}` } } }));
   const joined = await d.callTool({ name: 'join_circle', arguments: { invite: relink.data.invite_url } });
   assert.equal((joined.structuredContent as any).friend, 'Alan', 'join by invite link through Muse');
-  assert.match((joined.structuredContent as any).next_steps[0], /Only for making plans.*set_weekly_pattern/, 'joining asks for the weekly template first');
+  assert.match((joined.structuredContent as any).next_steps[0], /set_friend_permissions/, 'joining asks first what the new friend may send');
   assert.ok((await d.callTool({ name: 'join_circle', arguments: { invite: 'nope' } })).isError);
   await d.close();
 

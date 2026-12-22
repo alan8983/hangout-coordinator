@@ -9,7 +9,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { config, SLOTS, SLOT_LABELS, type Slot } from './config.ts';
 import { wake } from './wake.ts';
 import { db } from './db.ts';
-import { LINK } from './auth.ts';
+import { hasLink, keysOf } from './auth.ts';
+import { open, seal, type Opener } from './seal.ts';
 import { taipeiDate } from './time.ts';
 
 const H = 3600e3;
@@ -106,7 +107,7 @@ export const liveInvite = (token: string, now: number) =>
   db.prepare('SELECT owner_id, circle_id, agent, agent_code FROM invites WHERE token = ? AND expires_at > ?').get(token, iso(now)) as Invite | undefined;
 
 /** Uses up an invite link: become friends with its owner and land in their circle, if it names one. The joiner never sees the circle's name. */
-export function joinCircle(userId: string, token: string, now: number): { inviter: string } | string {
+export function joinCircle(userId: string, token: string, now: number): { inviter: string; inviter_id: string } | string {
   const c = liveInvite(token, now);
   if (!c) return 'invite not found, already used, or expired; ask your friend for a new link';
   if (c.owner_id === userId) return 'this is your own invite link; send it to friends instead';
@@ -120,37 +121,89 @@ export function joinCircle(userId: string, token: string, now: number): { invite
     const landed = c.circle_id && db.prepare('INSERT OR IGNORE INTO memberships (circle_id, user_id) VALUES (?, ?)').run(c.circle_id, userId).changes;
     if (landed || fresh) addEvent(c.owner_id, 'friend_joined', now, { other_id: userId, circle_id: c.circle_id ?? undefined });
   });
-  return { inviter: nameOf(c.owner_id) };
+  return { inviter: nameOf(c.owner_id), inviter_id: c.owner_id };
 }
 
 // --- messages -----------------------------------------------------------------
-// The bridge between friends' Agents: plain text relayed as is. The server never reads or acts on it.
+// The bridge between friends' Agents: text relayed as is and stored sealed. The server never acts on it.
 
-type Msg = { id: string; from_id: string; text: string; created_at: string };
-const msgView = (userId: string, m: Msg) =>
-  ({ message_id: m.id, from: m.from_id === userId ? 'me' : nameOf(m.from_id), text: m.text, sent_at: m.created_at });
+export const KINDS = ['link', 'media', 'file'] as const;
+export const LEVELS = ['always', 'ask', 'never'] as const;
+type Kind = (typeof KINDS)[number];
+export type Permissions = Record<Kind, (typeof LEVELS)[number]>;
+export type Attachment = { kind: 'media' | 'file'; url: string };
+const KIND_LABELS: Record<Kind, string> = { link: '網址', media: '多媒體', file: '檔案' };
 
-export function sendMessage(from: string, to: string, text: string, now: number): { message_id: string } | string {
+/** What the user accepts from this friend. chosen: false until the user has decided on all three. */
+export function permissionsFor(userId: string, friendId: string): { accepts: Permissions; chosen: boolean } {
+  const p = db.prepare('SELECT allow_link AS link, allow_media AS media, allow_file AS file FROM friends WHERE user_id = ? AND friend_id = ?')
+    .get(userId, friendId) as Record<Kind, Permissions[Kind] | null>;
+  return { accepts: { link: p.link ?? 'ask', media: p.media ?? 'ask', file: p.file ?? 'ask' }, chosen: KINDS.every((k) => p[k]) };
+}
+
+/** Kinds left out stay. Messages already waiting follow the new choice. */
+export function setPermissions(userId: string, friendId: string, change: Partial<Permissions>) {
+  tx(() => {
+    for (const k of KINDS) {
+      if (change[k]) db.prepare(`UPDATE friends SET allow_${k} = ? WHERE user_id = ? AND friend_id = ?`).run(change[k], userId, friendId);
+    }
+    const { accepts } = permissionsFor(userId, friendId);
+    const held = db.prepare("SELECT id, kinds FROM messages WHERE to_id = ? AND from_id = ? AND state = 'held'").all(userId, friendId) as { id: string; kinds: string }[];
+    for (const m of held) db.prepare('UPDATE messages SET state = ? WHERE id = ?').run(stateFor(m.kinds.split(',') as Kind[], accepts), m.id);
+  });
+}
+const stateFor = (kinds: Kind[], accepts: Permissions) =>
+  kinds.some((k) => accepts[k] === 'never') ? 'declined' : kinds.some((k) => accepts[k] === 'ask') ? 'held' : 'ok';
+
+type Msg = { id: string; from_id: string; to_id: string; text: string; keys: string | null; kinds: string; state: string; created_at: string };
+const msgAad = (m: { id: string; from_id: string; to_id: string }) => `${m.id}|${m.from_id}|${m.to_id}`;
+/** text is null when the asking Agent was connected after the message was sent: it was never sealed to that Agent. */
+function msgView(userId: string, m: Msg, opener?: Opener) {
+  const base = { message_id: m.id, from: m.from_id === userId ? 'me' : nameOf(m.from_id), sent_at: m.created_at };
+  // Waiting for the receiver's yes: their Agent learns what kind of thing it is, not what it says.
+  if (m.state === 'held' && m.to_id === userId) return { ...base, text: null, waiting_for_ok: m.kinds.split(',') };
+  if (m.keys === null) return { ...base, text: m.text }; // from before sealing
+  const box = opener ? open({ text: m.text, keys: m.keys }, opener, msgAad(m)) : null;
+  return { ...base, text: null, ...(box !== null && JSON.parse(box) as { text: string; attachment?: Attachment }) };
+}
+
+export function sendMessage(from: string, to: string, text: string, now: number, attachment?: Attachment): { message_id: string; waiting_for_ok?: true } | string {
   if (!areFriends(from, to)) return 'person_id is not a friend of the user; use get_my_circles';
-  // The receiver decides (set_message_settings): no messages at all, or no links (the default).
+  // The receiver decides: no messages at all (set_message_settings), or per friend and kind (set_friend_permissions).
   if (!has('SELECT 1 FROM users WHERE id = ? AND accept_messages = 1', to)) return 'this friend is not accepting messages';
-  if (LINK.test(text) && !has('SELECT 1 FROM users WHERE id = ? AND accept_links = 1', to)) {
-    return 'this friend does not accept links in messages; send it without the link';
-  }
+  // ponytail: media or file is what the sender's Agent calls it; nothing here fetches the URL to check.
+  const kinds: Kind[] = [...(hasLink(text) ? ['link' as const] : []), ...(attachment ? [attachment.kind] : [])];
+  const { accepts } = permissionsFor(to, from);
+  const refused = kinds.filter((k) => accepts[k] === 'never');
+  if (refused.length) return `this friend does not accept this from the user: ${refused.join(', ')}; send it without that`;
+  const state = stateFor(kinds, accepts);
   const recent = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?').get(from, iso(now - H)) as { n: number };
   if (recent.n >= config.messagesPerHour) return 'too many messages this hour; try again later';
+  const theirs = keysOf(to);
+  if (!theirs.length) return 'this friend has no Agent that can receive messages yet; it can once their Agent has checked in again';
   const id = randomUUID();
-  db.prepare('INSERT INTO messages (id, from_id, to_id, text, created_at) VALUES (?, ?, ?, ?, ?)').run(id, from, to, text, iso(now));
+  const box = seal(JSON.stringify({ text, attachment }), [...theirs, ...keysOf(from)], msgAad({ id, from_id: from, to_id: to }));
+  db.prepare('INSERT INTO messages (id, from_id, to_id, text, keys, kinds, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, from, to, box.text, box.keys, kinds.join(','), state, iso(now));
   wake(to, now);
-  return { message_id: id };
+  return { message_id: id, ...(state === 'held' && { waiting_for_ok: true as const }) };
+}
+
+/** The receiver's answer to one waiting message. The sender is not told about a no. */
+export function answerWaiting(userId: string, messageId: string, accept: boolean, opener?: Opener) {
+  const m = db.prepare("SELECT * FROM messages WHERE id = ? AND to_id = ? AND state = 'held'").get(messageId, userId) as Msg | undefined;
+  if (!m) return 'no message with this message_id is waiting for an answer';
+  const state = accept ? 'ok' : 'declined';
+  db.prepare('UPDATE messages SET state = ? WHERE id = ?').run(state, m.id);
+  return accept ? { update_id: `msg-${m.id}`, ...msgView(userId, { ...m, state }, opener) } : { declined: true };
 }
 
 /** The last 30 messages between the user and one friend, oldest first. */
-export function messagesWith(userId: string, otherId: string) {
+export function messagesWith(userId: string, otherId: string, opener?: Opener) {
   if (!areFriends(userId, otherId)) return [];
-  return (db.prepare(`SELECT id, from_id, text, created_at FROM messages
-    WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY created_at DESC, rowid DESC LIMIT 30`)
-    .all(userId, otherId, otherId, userId) as Msg[]).reverse().map((m) => msgView(userId, m));
+  return (db.prepare(`SELECT * FROM messages
+    WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ? AND state != 'declined') ORDER BY created_at DESC, rowid DESC LIMIT 30`)
+    .all(userId, otherId, otherId, userId) as Msg[]).reverse().map((m) => msgView(userId, m, opener));
 }
 
 /** Either side can erase the whole thread, for both. */
@@ -562,7 +615,7 @@ function message(kind: string, v: Record<string, any>): string {
 type Ev = { id: string; kind: string; proposal_id: string | null; wish_id: string | null; other_id: string | null; circle_id: string | null };
 
 /** Pure read: recent updates with stable ids. The caller (the Agent) remembers which ids it already showed. */
-export function updatesFor(userId: string, now: number) {
+export function updatesFor(userId: string, now: number, opener?: Opener) {
   const since = iso(now - config.updatesLookbackHours * H);
   const events = db.prepare(`SELECT id, kind, proposal_id, wish_id, other_id, circle_id FROM events
     WHERE user_id = ? AND created_at > ? ORDER BY created_at, rowid`).all(userId, since) as Ev[];
@@ -593,19 +646,27 @@ export function updatesFor(userId: string, now: number) {
     if (e.kind === 'friend_joined' || e.kind === 'friend_added') {
       if (!areFriends(userId, e.other_id!)) return [];
       const circle = e.circle_id && (db.prepare('SELECT name FROM circles WHERE id = ?').get(e.circle_id) as { name: string } | undefined)?.name;
-      return [{ ...base, message: e.kind === 'friend_joined'
+      return [{ ...base, person_id: e.other_id, ...(!permissionsFor(userId, e.other_id!).chosen && { ask_permissions: true }), message: e.kind === 'friend_joined'
         ? `${nameOf(e.other_id!)} 透過你的連結加入了${circle ? `，已放進「${circle}」` : ''}。`
         : `你和 ${nameOf(e.other_id!)} 成為好友。` }];
     }
     return [];
   });
   // Messages from friends. `message` is ours; `text` is the friend's words and stays in its own field.
-  const msgs = db.prepare(`SELECT m.id, m.from_id, m.text, m.created_at FROM messages m
+  const msgs = db.prepare(`SELECT m.* FROM messages m
     JOIN friends f ON f.user_id = m.to_id AND f.friend_id = m.from_id
     JOIN users me ON me.id = m.to_id AND me.accept_messages = 1
-    WHERE m.to_id = ? AND m.created_at > ? ORDER BY m.created_at, m.rowid`).all(userId, since) as Msg[];
+    WHERE m.to_id = ? AND m.created_at > ? AND m.state != 'declined' ORDER BY m.created_at, m.rowid`).all(userId, since) as Msg[];
   for (const m of msgs) {
-    out.push({ update_id: `msg-${m.id}`, kind: 'message', message: `${nameOf(m.from_id)} 傳了訊息給你。`, person_id: m.from_id, ...msgView(userId, m) });
+    const v = msgView(userId, m, opener);
+    if (m.state === 'held') {
+      out.push({ update_id: `msg-${m.id}-ask`, kind: 'message_waiting', person_id: m.from_id, ...v,
+        message: `${v.from} 想傳給你一則含${(m.kinds.split(',') as Kind[]).map((k) => KIND_LABELS[k]).join('和')}的訊息，要收嗎？` });
+      continue;
+    }
+    out.push({ update_id: `msg-${m.id}`, kind: 'message', person_id: m.from_id, ...v, message: v.text === null
+      ? `${v.from} 傳過一則訊息給你，但那時這個 Agent 還沒接上，打不開。沒看過的話，請對方再傳一次。`
+      : `${v.from} 傳了訊息給你。` });
   }
   // New wishes in the pool: the Agent bundles these into at most one message a day, except when the user was asked by name.
   for (const w of poolWishes(userId).filter((w) => w.created_at > since).reverse()) {
