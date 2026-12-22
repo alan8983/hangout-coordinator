@@ -28,8 +28,8 @@ const BASE = `http://localhost:${PORT}`;
 const server = await startServer(PORT, {});
 const seen: string[] = []; // every tool output, for the privacy sweep
 
-/** A new account the way an Agent gets one: OAuth with a nickname on the authorize page (no cookie = new account). */
-async function login(name: string) {
+/** A new account the way an Agent gets one: OAuth with a nickname on the authorize page (no cookie = new account). With { link_code }: one more Agent on an existing account. */
+async function login(who: string | { link_code: string }) {
   const redirect_uri = 'https://client.example/cb';
   const { client_id } = await (await fetch(`${BASE}/oauth/register`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: [redirect_uri] }) })).json();
@@ -37,7 +37,11 @@ async function login(name: string) {
   const params = { client_id, redirect_uri, response_type: 'code', state: 's', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' };
   const form = await fetch(`${BASE}/oauth/authorize?${new URLSearchParams(params)}`);
   assert.equal(form.headers.get('referrer-policy'), 'same-origin', 'with no-referrer, browsers post the form with Origin: null and get a 403');
-  const granted = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', headers: { origin: BASE }, body: new URLSearchParams({ ...params, name }) });
+  const granted = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', headers: { origin: BASE }, body: new URLSearchParams({ ...params, ...(typeof who === 'string' ? { name: who } : who) }) });
+  if (typeof who !== 'string') {
+    assert.equal(granted.headers.get('set-cookie'), null, 'a link code leaves no cookie: disconnecting that Agent must keep it out');
+    if (granted.status === 200) return (await granted.text()).match(/連接碼不對/)![0];
+  }
   const code = new URL(granted.headers.get('location')!).searchParams.get('code')!;
   const tok = await (await fetch(`${BASE}/oauth/token`, {
     method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id, redirect_uri, code_verifier: verifier }) })).json();
@@ -333,6 +337,49 @@ try {
 
   assert.equal((await callB('join_circle', { invite: `${await newLink()}?utm_source=line` })).data.friend, 'Alan', 'invite link with extra parameters');
   assert.ok((await callA('join_circle', { invite: await newLink() })).error, 'not your own link');
+
+  // --- One person, several Agents: one account, one primary Agent ---
+  const phone = await login('Paula'), callP = await mcp(phone);
+  const hello = (await callP('get_updates')).data;
+  assert.equal(hello.primary_agent, true, 'the first Agent is the primary one');
+  assert.match(hello.about_this_agent, /scheduled tasks/);
+  assert.equal((await callP('get_updates')).data.about_this_agent, undefined, 'said once');
+  const { link_code } = (await callP('connect_another_agent')).data;
+  assert.match(link_code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal(await login({ link_code: 'AAAA-AAAA' }), '連接碼不對');
+  const laptop = await login({ link_code: link_code.toLowerCase().replace('-', ' ') }), callL = await mcp(laptop);
+  assert.equal(await login({ link_code }), '連接碼不對', 'a link code works once');
+  const second = (await callL('get_updates')).data;
+  assert.equal(second.primary_agent, false);
+  assert.match(second.about_this_agent, /Ask the user once/);
+  assert.equal((await callL('get_updates')).data.about_this_agent, undefined, 'the user is asked once');
+  assert.deepEqual((await callL('get_my_circles')).data.next_steps, [], 'setup is left to the primary Agent');
+  assert.ok((await callP('get_updates')).data.updates.some((x: any) => x.kind === 'agent_added' && !x.already_shown), 'the user hears about a new Agent, in case it was not them');
+  // Only the primary Agent reports the calendar, and an empty one has to be meant.
+  const clear = { checked_through: today, busy: [] };
+  assert.match((await callL('report_calendar', { ...clear, nothing_on: true })).error!, /only the primary Agent/);
+  assert.match((await callP('report_calendar', clear)).error!, /Nothing was saved[\s\S]*Do not ask the user/);
+  assert.equal((await callP('get_my_settings')).data.calendar_checked_through, null, 'a refused report saves nothing');
+  assert.equal((await callP('report_calendar', { ...clear, nothing_on: true, missing_plans: ['nope'] })).data.ask_user, undefined);
+  assert.match((await callL('set_wake_webhook', {})).error!, /primary/);
+  // Taking over: only with a calendar it can read; the one before is told to stop without asking the user.
+  assert.match((await callL('set_primary_agent', { can_read_calendar: false })).error!, /Nothing changed/);
+  assert.match((await callL('set_primary_agent', { can_read_calendar: true })).data.next_steps[0], /scheduled tasks/);
+  const swapped = (await callL('get_updates')).data;
+  assert.equal(swapped.primary_agent, true);
+  assert.ok(swapped.updates.length && swapped.updates.every((x: any) => x.already_shown), 'what the Agent before fetched is not announced again');
+  const stopped = (await callP('get_updates')).data;
+  assert.match(stopped.about_this_agent, /Delete or pause[\s\S]*Do not ask the user/);
+  assert.ok((await callP('report_calendar', { ...clear, nothing_on: true })).error, 'the old primary can no longer overwrite the calendar');
+  // Disconnecting: at once, never itself, and the one left becomes primary.
+  const agents = (await callL('list_my_agents')).data.agents;
+  assert.deepEqual(agents.map((a: any) => [a.name, a.primary, a.this_agent]), [['client.example', false, false], ['client.example', true, true]]);
+  assert.ok((await callL('disconnect_agent', { agent_id: agents[1].agent_id })).error, 'not itself');
+  assert.ok((await callB('disconnect_agent', { agent_id: agents[0].agent_id })).error, "not someone else's");
+  assert.equal((await callP('disconnect_agent', { agent_id: agents[1].agent_id })).error, null);
+  assert.equal((await fetch(`${BASE}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${laptop}` } })).status, 401, 'a disconnected Agent is out');
+  const back = (await callP('get_updates')).data;
+  assert.ok(back.primary_agent && /now the user's primary Agent/.test(back.about_this_agent));
 
   // At most 60 calls a minute per account (121 calls: at least 61 land in one minute).
   const rita = await login('Rita');

@@ -9,7 +9,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { config } from './config.ts';
 import { db } from './db.ts';
-import { createUser, issueToken, shortText } from './auth.ts';
+import { createUser, issueToken, keysOf, redeemLinkCode, shortText } from './auth.ts';
+import { agentAdded } from './engine.ts';
 import { page } from './web.ts';
 
 db.exec(`
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS oauth_codes (code TEXT PRIMARY KEY, client_id TEXT NO
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const COOKIE = 'hc_browser';
+const INPUT = 'style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"';
 
 function browserUser(req: IncomingMessage): { id: string; display_name: string } | undefined {
   const token = (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
@@ -83,6 +85,12 @@ async function redirectUris(clientId: string): Promise<string[] | null> {
     const doc = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { redirect_uris?: unknown };
     return Array.isArray(doc.redirect_uris) && doc.redirect_uris.every(goodRedirect) ? doc.redirect_uris as string[] : null;
   } catch { return null; }
+}
+
+/** What the user's own list of Agents calls this one: the app's name, else the host it logs in from. */
+function agentName(clientId: string, redirectUri: string): string {
+  const row = db.prepare('SELECT name FROM oauth_clients WHERE client_id = ?').get(clientId) as { name: string | null } | undefined;
+  return shortText([...String(row?.name ?? '')].slice(0, 20).join('')) ?? new URL(redirectUri).hostname.slice(0, 60);
 }
 
 /** Returns true if it handled the request. */
@@ -148,26 +156,35 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
 
     const known = p.get('new') ? undefined : browserUser(req);
     const name = shortText(p.get('name') ?? '');
-    if (req.method !== 'POST' || (!name && !(known && p.get('reuse')))) {
-      const hidden = [...p].filter(([k]) => k !== 'name' && k !== 'reuse').map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
-      const again = new URLSearchParams([...p].filter(([k]) => k !== 'name' && k !== 'reuse'));
+    // A code from an Agent already connected: this one joins the same account.
+    const linkCode = req.method === 'POST' ? p.get('link_code') : null;
+    const linked = linkCode ? redeemLinkCode(linkCode, Date.now()) : undefined;
+    if (req.method !== 'POST' || (linkCode ? !linked : !name && !(known && p.get('reuse')))) {
+      const ours = ['name', 'reuse', 'link_code'];
+      const hidden = [...p].filter(([k]) => !ours.includes(k)).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+      const again = new URLSearchParams([...p].filter(([k]) => !ours.includes(k)));
       again.set('new', '1');
       const who = known
         ? `<p>你之前在這個瀏覽器用「${esc(known.display_name)}」連接過，這次沿用同一個身分。</p><input type="hidden" name="reuse" value="1">`
-        : `<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" autocomplete="nickname"
- style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"></p>`;
-      const bad = req.method === 'POST' && !known ? '<p><strong>暱稱要 1～20 個字、一行、不能有網址。</strong></p>' : '';
+        : `<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" autocomplete="nickname" ${INPUT}></p>`;
+      const bad = req.method === 'POST' && !known && !linkCode ? '<p><strong>暱稱要 1～20 個字、一行、不能有網址。</strong></p>' : '';
       page(res, 200, '連接聚會協調站', `<h1>連接聚會協調站</h1>
 <p>你的 AI 助理想連接聚會協調站，替你配對跟朋友的聚會時間。協調站只會收到你哪些時段有事，不會看到行事曆內容。</p>
 <form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}${bad}${who}
 <p><button class="btn">同意並連接</button></p></form>
+<details${linkCode ? ' open' : ''}><summary>我已經用別的 Agent 連過</summary>
+<form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}
+${linkCode ? '<p><strong>連接碼不對，或已經過期。請再拿一組新的。</strong></p>' : '<p>跟原本的 Agent 說「我要接另一個 Agent」，把它給你的連接碼填在這裡，兩個 Agent 就會共用同一個帳號。</p>'}
+<p><input name="link_code" required maxlength="12" placeholder="ABCD-2345" aria-label="連接碼" autocomplete="off" autocapitalize="characters" ${INPUT}></p>
+<p><button class="btn">用連接碼連接</button></p></form></details>
 ${known ? `<p><a href="${esc(config.publicUrl)}/oauth/authorize?${esc(again.toString())}">不是我，用新的暱稱</a></p>` : ''}
 <p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
       return true;
     }
     // ponytail: no login; a new browser is a new account. A real login replaces this before Open Beta.
-    const user = known && p.get('reuse') ? known : createUser(name!);
-    rememberBrowser(res, user.id);
+    const user = linked ?? (known && p.get('reuse') ? known : createUser(name!));
+    // Not for a link code: the cookie would let this browser back in after the user disconnected that Agent.
+    if (!linked) rememberBrowser(res, user.id);
     const code = randomBytes(24).toString('base64url');
     db.prepare('INSERT INTO oauth_codes (code, client_id, user_id, redirect_uri, challenge, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(code, clientId, user.id, redirectUri, challenge, Date.now() + 10 * 60e3);
@@ -187,7 +204,9 @@ ${known ? `<p><a href="${esc(config.publicUrl)}/oauth/authorize?${esc(again.toSt
       && createHash('sha256').update(verifier).digest('base64url') === row.challenge;
     if (!ok) { json(res, 400, { error: 'invalid_grant' }); return true; }
     // No expiry, no refresh token: same lifetime as an API key. Revoke = rekey (drops every token of the account).
-    json(res, 200, { access_token: issueToken(row.user_id), token_type: 'Bearer' });
+    const another = keysOf(row.user_id).length > 0;
+    json(res, 200, { access_token: issueToken(row.user_id, agentName(row.client_id, row.redirect_uri)), token_type: 'Bearer' });
+    if (another) agentAdded(row.user_id, Date.now());
     return true;
   }
 

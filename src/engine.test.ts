@@ -169,6 +169,9 @@ assert.ok(!/Bob|Fay/.test(JSON.stringify(forProposal('Hana', T0 + 126 * MIN, p1.
 
 // --- Dropping out: refill from the +1s, then confirmed again ---
 const tW = T0 + 3 * 60 * MIN;
+// A plan missing from the calendar is asked about once per person, whichever Agent reports it, and only by someone going.
+const missing = (who: string) => E.askAboutMissing(u[who], [p1.id, 'nope'], tW).map((p) => p.proposal_id);
+assert.deepEqual([missing('Fay'), missing('Fay'), missing('Leo')], [[p1.id], [], []]);
 assert.equal(E.withdraw(u.Fay, p1.id, tW), null);
 const alanChanged = forProposal('Alan', tW, p1.id).find((x) => x.kind === 'changed')!;
 assert.equal(alanChanged.message, '「沙丘 3」人數有變動，現在是你和 Bob。', 'nobody is named as the one who left');

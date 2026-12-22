@@ -124,6 +124,9 @@ export function joinCircle(userId: string, token: string, now: number): { invite
   return { inviter: nameOf(c.owner_id), inviter_id: c.owner_id };
 }
 
+/** Tells the user another Agent joined their account, in case it was not them. */
+export const agentAdded = (userId: string, now: number) => addEvent(userId, 'agent_added', now);
+
 // --- messages -----------------------------------------------------------------
 // The bridge between friends' Agents: text relayed as is and stored sealed. The server never acts on it.
 
@@ -612,15 +615,19 @@ function message(kind: string, v: Record<string, any>): string {
   return `「${v.activity}」這次時間沒對上。`;
 }
 
-type Ev = { id: string; kind: string; proposal_id: string | null; wish_id: string | null; other_id: string | null; circle_id: string | null };
+type Ev = { id: string; created_at: string; kind: string; proposal_id: string | null; wish_id: string | null; other_id: string | null; circle_id: string | null };
 
-/** Pure read: recent updates with stable ids. The caller (the Agent) remembers which ids it already showed. */
-export function updatesFor(userId: string, now: number, opener?: Opener) {
+/**
+ * Pure read: recent updates with stable ids. The caller (the Agent) remembers which ids it already showed.
+ * shownUntil: another Agent of the user fetched everything up to here, so it already told the user.
+ */
+export function updatesFor(userId: string, now: number, opener?: Opener, shownUntil: string | null = null) {
+  const mark = (at: string) => shownUntil !== null && at <= shownUntil && { already_shown: true };
   const since = iso(now - config.updatesLookbackHours * H);
-  const events = db.prepare(`SELECT id, kind, proposal_id, wish_id, other_id, circle_id FROM events
+  const events = db.prepare(`SELECT id, created_at, kind, proposal_id, wish_id, other_id, circle_id FROM events
     WHERE user_id = ? AND created_at > ? ORDER BY created_at, rowid`).all(userId, since) as Ev[];
   const out = events.flatMap((e): Record<string, any>[] => {
-    const base = { update_id: e.id, kind: e.kind };
+    const base = { update_id: e.id, kind: e.kind, ...mark(e.created_at) };
     if (PROPOSAL_KINDS.includes(e.kind)) {
       const v = viewFor(userId, e.proposal_id!, now);
       if (!v || ((e.kind === 'confirmed' || e.kind === 'changed') && v.status !== 'confirmed')) return []; // superseded by 'cancelled'
@@ -634,6 +641,7 @@ export function updatesFor(userId: string, now: number, opener?: Opener) {
       return [{ ...base, proposal_id: e.proposal_id, people,
         message: `你跟 ${people.map((x) => x.name).join('、')} 一起參加過「${v.activity}」，要新增好友嗎？` }];
     }
+    if (e.kind === 'agent_added') return [{ ...base, message: '你的帳號接上了另一個 Agent。如果不是你接的，請告訴我，我把它中斷。' }];
     if (e.kind === 'wish_closed') {
       const w = getWish(e.wish_id!)!;
       return [{ ...base, wish_id: w.id, message: `你 +1 的「${w.text}」已經有一場成團，沒排到你。要不要自己許一個一樣的？` }];
@@ -660,17 +668,17 @@ export function updatesFor(userId: string, now: number, opener?: Opener) {
   for (const m of msgs) {
     const v = msgView(userId, m, opener);
     if (m.state === 'held') {
-      out.push({ update_id: `msg-${m.id}-ask`, kind: 'message_waiting', person_id: m.from_id, ...v,
+      out.push({ update_id: `msg-${m.id}-ask`, kind: 'message_waiting', ...mark(m.created_at), person_id: m.from_id, ...v,
         message: `${v.from} 想傳給你一則含${(m.kinds.split(',') as Kind[]).map((k) => KIND_LABELS[k]).join('和')}的訊息，要收嗎？` });
       continue;
     }
-    out.push({ update_id: `msg-${m.id}`, kind: 'message', person_id: m.from_id, ...v, message: v.text === null
+    out.push({ update_id: `msg-${m.id}`, kind: 'message', ...mark(m.created_at), person_id: m.from_id, ...v, message: v.text === null
       ? `${v.from} 傳過一則訊息給你，但那時這個 Agent 還沒接上，打不開。沒看過的話，請對方再傳一次。`
       : `${v.from} 傳了訊息給你。` });
   }
   // New wishes in the pool: the Agent bundles these into at most one message a day, except when the user was asked by name.
   for (const w of poolWishes(userId).filter((w) => w.created_at > since).reverse()) {
-    out.push({ update_id: `wish-${w.id}`, kind: 'new_wish', message: askedByName(userId, w.id) ? `${nameOf(w.user_id)} 想約你：${w.text}` : `${nameOf(w.user_id)}：${w.text}`, wish: poolView(userId, w) });
+    out.push({ update_id: `wish-${w.id}`, kind: 'new_wish', ...mark(w.created_at), message: askedByName(userId, w.id) ? `${nameOf(w.user_id)} 想約你：${w.text}` : `${nameOf(w.user_id)}：${w.text}`, wish: poolView(userId, w) });
   }
   return out;
 }
@@ -705,4 +713,10 @@ export function plansFor(userId: string, now: number) {
     .all(userId) as { id: string; date: string; slot: Slot }[];
   return rows.filter((r) => slotStart(r.date, r.slot) > now)
     .map((r) => viewFor(userId, r.id, now)!).filter((v) => v.status === 'confirmed');
+}
+
+/** Plans the Agent did not find in the user's calendar and the user has not been asked about yet. Each plan is returned once, ever. */
+export function askAboutMissing(userId: string, ids: string[], now: number) {
+  return plansFor(userId, now).filter((p) => ids.includes(p.proposal_id)
+    && db.prepare('UPDATE proposal_members SET missing_asked = 1 WHERE proposal_id = ? AND user_id = ? AND missing_asked = 0').run(p.proposal_id, userId).changes);
 }
