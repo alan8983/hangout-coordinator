@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blackbox Ledger — Frame 3 (End Card)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #0B0C0E;
+      color: #F4F4F0;
+      font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+    }
+    .canvas {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-image:
+        linear-gradient(to right, #14171B 1px, transparent 1px),
+        linear-gradient(to bottom, #14171B 1px, transparent 1px);
+      background-size: 60px 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 90px;
+    }
+    .tick {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-color: #464C56;
+      border-style: solid;
+      border-width: 0;
+    }
+    .tick.tl { top: 36px; left: 36px; border-top-width: 2px; border-left-width: 2px; }
+    .tick.tr { top: 36px; right: 36px; border-top-width: 2px; border-right-width: 2px; }
+    .tick.bl { bottom: 36px; left: 36px; border-bottom-width: 2px; border-left-width: 2px; }
+    .tick.br { bottom: 36px; right: 36px; border-bottom-width: 2px; border-right-width: 2px; }
+
+    .kicker {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: #2DD4A0;
+      text-transform: uppercase;
+      margin-bottom: 28px;
+    }
+    .headline {
+      font-size: 112px;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1;
+      color: #F4F4F0;
+      margin: 0;
+    }
+    .product {
+      margin-top: 30px;
+      font-size: 38px;
+      font-weight: 500;
+      color: #2DD4A0;
+      letter-spacing: -0.01em;
+    }
+    .product .zh {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-weight: 500;
+    }
+    .cli-pill {
+      margin-top: 56px;
+      background-color: #111419;
+      border: 1px solid #303640;
+      padding: 24px 52px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 32px;
+      color: #F4F4F0;
+      letter-spacing: 0.01em;
+    }
+    .cli-pill .prompt {
+      color: #2DD4A0;
+      margin-right: 18px;
+      font-weight: 700;
+    }
+    .repo {
+      margin-top: 34px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 26px;
+      color: #C2C8D1;
+      letter-spacing: 0.02em;
+    }
+    .meta {
+      margin-top: 34px;
+      padding-top: 22px;
+      border-top: 1px solid #1E2228;
+      width: 820px;
+      text-align: center;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 17px;
+      letter-spacing: 0.08em;
+      color: #7C838E;
+    }
+
+    .subtitle-band {
+      position: absolute;
+      bottom: 48px;
+      left: 0;
+      width: 1920px;
+      text-align: center;
+    }
+    .subtitle {
+      display: inline-block;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 38px;
+      font-weight: 500;
+      color: #F4F4F0;
+      letter-spacing: 0.04em;
+      background-color: rgba(11, 12, 14, 0.88);
+      padding: 10px 32px;
+      border-top: 1px solid #1E2228;
+      border-bottom: 1px solid #1E2228;
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="tick tl"></div>
+    <div class="tick tr"></div>
+    <div class="tick bl"></div>
+    <div class="tick br"></div>
+
+    <div class="kicker">[ MIT · Open source ]</div>
+    <h1 class="headline">Open source today.</h1>
+    <div class="product">Hangout Coordinator · <span class="zh">聚會協調站</span></div>
+
+    <div class="cli-pill"><span class="prompt">$</span>npm install &amp;&amp; npm start</div>
+
+    <div class="repo">github.com/alan8983/hangout-coordinator</div>
+
+    <div class="meta">Node ≥ 22.18 &nbsp;·&nbsp; SQLCipher &nbsp;·&nbsp; Alpha E2E: Meta Muse</div>
+
+    <div class="subtitle-band">
+      <div class="subtitle">今天正式開源，MIT 授權。自己部署，連結你的朋友。</div>
+    </div>
+  </div>
+</body>
+</html>

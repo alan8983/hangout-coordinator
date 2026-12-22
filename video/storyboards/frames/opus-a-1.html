@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Opus A1 Bridge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@500&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body { background: #0B0C0F; color: #F2F2EE; font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif; position: relative; }
+  .mono { font-family: "JetBrains Mono", "Consolas", "Courier New", monospace; }
+  .pane { position: absolute; box-sizing: border-box; border: 1px solid #3A3F4A; border-radius: 20px; padding: 32px; }
+  .head { font-family: "JetBrains Mono", "Consolas", monospace; font-size: 22px; letter-spacing: .12em; color: #8B909A; height: 30px; }
+  .bar { height: 52px; border-radius: 12px; background: #2B2F38; box-shadow: inset 0 0 0 1px #3A3F4A; margin-top: 20px; }
+  .bubble { box-sizing: border-box; background: #1A1D24; border-radius: 20px; padding: 20px 24px; font-size: 30px; line-height: 40px; }
+  .amber { color: #FFB000; }
+  .line { position: absolute; height: 2px; background: #3A3F4A; }
+  .btn { display: inline-block; box-sizing: border-box; width: 180px; height: 64px; line-height: 62px; text-align: center; border-radius: 32px; font-size: 26px; font-weight: 500; }
+  .strip { display: flex; gap: 6px; margin-top: 10px; }
+  .cell { width: 44px; height: 44px; border-radius: 6px; background: #2B2F38; box-shadow: inset 0 0 0 1px #3A3F4A; }
+  .cell.on { background: #FFB000; box-shadow: none; }
+  .sub { position: absolute; left: 0; top: 929px; width: 1920px; height: 151px; display: flex; align-items: center; justify-content: center; font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif; font-size: 44px; font-weight: 500; color: #F2F2EE; }
+</style>
+</head>
+<body>
+
+<!-- Alan: private history barred, only the wish is readable -->
+<div class="pane" style="left:120px; top:200px; width:520px; height:600px;">
+  <div class="head">ALAN · MUSE</div>
+  <div style="height:20px"></div>
+  <div class="bar" style="width:360px;"></div>
+  <div class="bar" style="width:280px; margin-left:auto;"></div>
+  <div class="bar" style="width:400px;"></div>
+  <div class="bubble" style="width:400px; margin:20px 0 0 auto;">I want to see Dune 3 this weekend.</div>
+</div>
+
+<div class="line" style="left:640px; top:500px; width:120px;"></div>
+
+<!-- Server column -->
+<div class="pane" style="left:760px; top:260px; width:400px; height:480px; padding:28px;">
+  <div class="head">SERVER</div>
+  <div class="mono" style="display:inline-block; margin-top:24px; font-size:22px; line-height:26px; padding:12px 16px; border:1px solid #3A3F4A; border-radius:10px;">wish · Dune 3</div>
+  <div style="margin-top:22px;">
+    <div class="strip"><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell on"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div></div>
+    <div class="strip"><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell on"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div></div>
+    <div class="strip"><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell on"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div></div>
+  </div>
+  <div class="mono amber" style="margin-top:20px; font-size:20px; letter-spacing:.08em;">SAT · AFTERNOON</div>
+  <div class="mono" style="margin-top:18px; font-size:18px; color:#8B909A;">hours later</div>
+</div>
+
+<div class="line" style="left:1160px; top:300px; width:120px;"></div>
+<div class="line" style="left:1160px; top:700px; width:120px;"></div>
+
+<!-- Bob -->
+<div class="pane" style="left:1280px; top:120px; width:520px; height:360px;">
+  <div class="head">BOB · CLAUDE</div>
+  <div class="bubble" style="width:440px; margin-top:32px;"><span class="amber">Saturday afternoon</span>, Alan's Dune 3. Going?</div>
+  <div style="margin-top:28px;">
+    <span class="btn" style="border:2px solid #F2F2EE;">I'm in</span>
+    <span class="btn" style="border:2px solid #3A3F4A; color:#8B909A; margin-left:16px;">Skip</span>
+  </div>
+</div>
+
+<!-- Cara -->
+<div class="pane" style="left:1280px; top:520px; width:520px; height:360px;">
+  <div class="head">CARA · MUSE</div>
+  <div class="bubble" style="width:440px; margin-top:32px;"><span class="amber">Saturday afternoon</span>, Alan's Dune 3. Going?</div>
+  <div style="margin-top:28px;">
+    <span class="btn" style="border:2px solid #F2F2EE;">I'm in</span>
+    <span class="btn" style="border:2px solid #3A3F4A; color:#8B909A; margin-left:16px;">Skip</span>
+  </div>
+</div>
+
+<div class="sub">伺服器私下找出大家都有空的時段，每個代理只問一次。</div>
+</body>
+</html>

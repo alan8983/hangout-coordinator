@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Wire: the poll</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+TC:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body { background: #0B0D10; color: #E8EAED; font-family: Inter, "Helvetica Neue", Arial, sans-serif; position: relative; }
+  h1 { position: absolute; left: 80px; top: 64px; margin: 0; font-size: 96px; line-height: 110px; font-weight: 600; letter-spacing: -2px; white-space: nowrap; }
+  /* grid: header 40 + 4 rows of 130, gaps 16 -> 40 + 4*130 + 4*16 = 624, y 260..884 */
+  .poll { position: absolute; left: 80px; top: 260px; width: 1760px; display: grid; grid-template-columns: 220px repeat(7, 1fr); grid-template-rows: 40px repeat(4, 130px); gap: 16px; }
+  .h { font-family: "JetBrains Mono", Consolas, Menlo, monospace; font-size: 20px; line-height: 40px; color: #6B7480; white-space: nowrap; }
+  .name { font-size: 44px; line-height: 130px; font-weight: 600; }
+  .c { border: 1px solid #2A2F36; border-radius: 6px; box-sizing: border-box; }
+  .f { background: #FFB020; border-color: #FFB020; }
+  .sub { position: absolute; left: 0; top: 960px; width: 1920px; height: 120px; line-height: 120px; text-align: center; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; font-size: 40px; border-top: 1px solid #2A2F36; box-sizing: border-box; }
+</style>
+</head>
+<body>
+  <h1>Four friends. One movie.</h1>
+  <div class="poll">
+    <div class="h">Saturday</div><div class="h">breakfast</div><div class="h">morning</div><div class="h">lunch</div><div class="h">afternoon</div><div class="h">dinner</div><div class="h">night</div><div class="h">late night</div>
+
+    <div class="name">Alan</div><div class="c"></div><div class="c f"></div><div class="c"></div><div class="c f"></div><div class="c f"></div><div class="c"></div><div class="c"></div>
+    <div class="name">Bob</div><div class="c f"></div><div class="c"></div><div class="c"></div><div class="c f"></div><div class="c"></div><div class="c f"></div><div class="c f"></div>
+    <div class="name">Cara</div><div class="c"></div><div class="c"></div><div class="c f"></div><div class="c f"></div><div class="c"></div><div class="c f"></div><div class="c"></div>
+    <div class="name">Dan</div><div class="c"></div><div class="c f"></div><div class="c f"></div><div class="c"></div><div class="c f"></div><div class="c"></div><div class="c"></div>
+  </div>
+  <div class="sub">而且每個人都得把自己什麼時候有空，攤給所有人看。</div>
+</body>
+</html>

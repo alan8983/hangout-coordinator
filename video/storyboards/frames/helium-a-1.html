@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blackbox Ledger — Frame 1 (Bridge Scene)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #0B0C0E;
+      color: #F4F4F0;
+      font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+    }
+    .canvas {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-image:
+        linear-gradient(to right, #14171B 1px, transparent 1px),
+        linear-gradient(to bottom, #14171B 1px, transparent 1px);
+      background-size: 60px 60px;
+      background-position: 0 0;
+    }
+    .tick {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-color: #464C56;
+      border-style: solid;
+      border-width: 0;
+    }
+    .tick.tl { top: 32px; left: 32px; border-top-width: 2px; border-left-width: 2px; }
+    .tick.tr { top: 32px; right: 32px; border-top-width: 2px; border-right-width: 2px; }
+    .tick.bl { bottom: 32px; left: 32px; border-bottom-width: 2px; border-left-width: 2px; }
+    .tick.br { bottom: 32px; right: 32px; border-bottom-width: 2px; border-right-width: 2px; }
+
+    .mono { font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace; }
+
+    .topbar {
+      position: absolute;
+      top: 64px;
+      left: 96px;
+      width: 1728px;
+      height: 44px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #1E2228;
+      padding-bottom: 14px;
+    }
+    .topbar-left {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 16px;
+      letter-spacing: 0.14em;
+      color: #8A919C;
+      text-transform: uppercase;
+    }
+    .topbar-right {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 16px;
+      letter-spacing: 0.12em;
+      color: #F4F4F0;
+      text-transform: uppercase;
+    }
+
+    /* Main 3-column stage: 96 + 536 + 56 + 544 + 56 + 536 + 96 = 1920 */
+    .stage-title {
+      position: absolute;
+      top: 130px;
+      left: 96px;
+      width: 1728px;
+      text-align: center;
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #F4F4F0;
+    }
+    .stage-title span { color: #2DD4A0; }
+
+    .pane {
+      position: absolute;
+      width: 536px;
+      height: 300px;
+      background-color: #0E1013;
+      border: 1px solid #2A2F38;
+      padding: 26px 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .pane.p1 { left: 96px; top: 204px; }
+    .pane.p2 { left: 96px; top: 556px; }
+    .pane.p3 { left: 1288px; top: 204px; }
+    .pane.p4 { left: 1288px; top: 556px; }
+
+    .pane-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #1E2228;
+      padding-bottom: 14px;
+    }
+    .owner {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 15px;
+      letter-spacing: 0.12em;
+      color: #8A919C;
+      text-transform: uppercase;
+    }
+    .vendor-tag {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #F4F4F0;
+      border: 1px solid #3A404A;
+      padding: 5px 12px;
+      text-transform: uppercase;
+    }
+    .pane-msg {
+      font-size: 28px;
+      line-height: 1.32;
+      font-weight: 500;
+      color: #F4F4F0;
+      margin: 0;
+    }
+    .pane-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 15px;
+    }
+    .badge {
+      padding: 6px 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-size: 14px;
+    }
+    .badge.amber { background: #F5C542; color: #0B0C0E; }
+    .badge.mint { border: 1px solid #2DD4A0; color: #2DD4A0; }
+    .badge.muted { border: 1px solid #3A404A; color: #8A919C; }
+    .foot-note { color: #6E747E; font-size: 14px; }
+
+    /* Connectors (structured data wires, no chat arrows) */
+    .wire {
+      position: absolute;
+      height: 0;
+      border-top: 2px dashed #3A404A;
+      width: 56px;
+    }
+    .wire.w1 { left: 632px; top: 354px; border-color: #2DD4A0; }
+    .wire.w2 { left: 632px; top: 706px; border-color: #F5C542; }
+    .wire.w3 { left: 1232px; top: 354px; border-color: #F5C542; }
+    .wire.w4 { left: 1232px; top: 706px; border-color: #3A404A; }
+
+    .wire-dot {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 0;
+    }
+    .wire-dot.d1 { left: 684px; top: 351px; background: #2DD4A0; }
+    .wire-dot.d2 { left: 684px; top: 703px; background: #F5C542; }
+    .wire-dot.d3 { left: 1228px; top: 351px; background: #F5C542; }
+    .wire-dot.d4 { left: 1228px; top: 703px; background: #6E747E; }
+
+    /* Center Ledger: x=688, w=544, top=204, h=652 */
+    .ledger {
+      position: absolute;
+      left: 688px;
+      top: 204px;
+      width: 544px;
+      height: 652px;
+      background-color: #101317;
+      border: 2px solid #2DD4A0;
+      padding: 28px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .ledger-top {
+      border-bottom: 1px solid #1F2925;
+      padding-bottom: 18px;
+    }
+    .ledger-kicker {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #2DD4A0;
+      text-transform: uppercase;
+    }
+    .ledger-sub {
+      margin-top: 8px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: #6E747E;
+      text-transform: uppercase;
+    }
+    .kv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      margin: 8px 0;
+    }
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid #1A1E24;
+      padding-bottom: 12px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 20px;
+    }
+    .kv-key { color: #6E747E; }
+    .kv-val { color: #F4F4F0; font-weight: 500; }
+    .kv-val.amber { color: #F5C542; font-weight: 700; }
+    .kv-val.mint { color: #2DD4A0; font-weight: 700; }
+
+    .ledger-match {
+      background: #0B1612;
+      border: 1px solid #2DD4A0;
+      padding: 20px 22px;
+    }
+    .match-label {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      color: #2DD4A0;
+      text-transform: uppercase;
+    }
+    .match-slot {
+      margin-top: 8px;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #F4F4F0;
+    }
+    .match-foot {
+      margin-top: 8px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 14px;
+      color: #9AA6A1;
+    }
+
+    /* Subtitle band */
+    .subtitle-band {
+      position: absolute;
+      bottom: 48px;
+      left: 0;
+      width: 1920px;
+      text-align: center;
+    }
+    .subtitle {
+      display: inline-block;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 38px;
+      font-weight: 500;
+      color: #F4F4F0;
+      letter-spacing: 0.04em;
+      background-color: rgba(11, 12, 14, 0.88);
+      padding: 10px 32px;
+      border-top: 1px solid #1E2228;
+      border-bottom: 1px solid #1E2228;
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="tick tl"></div>
+    <div class="tick tr"></div>
+    <div class="tick bl"></div>
+    <div class="tick br"></div>
+
+    <div class="topbar">
+      <div class="topbar-left">[ Different agents · One plan ]</div>
+      <div class="topbar-right">Hangout Coordinator</div>
+    </div>
+
+    <div class="stage-title">Everyone picks their own agent. <span>One bridge matches the plan.</span></div>
+
+    <!-- Top Left: Alan / Muse -->
+    <div class="pane p1">
+      <div class="pane-head">
+        <div class="owner">Alan's agent</div>
+        <div class="vendor-tag">[ Muse ]</div>
+      </div>
+      <p class="pane-msg">“I want to see Dune 3 this weekend.”</p>
+      <div class="pane-foot">
+        <div class="badge mint">Wish sent</div>
+        <div class="foot-note">to 3 chosen friends</div>
+      </div>
+    </div>
+
+    <!-- Bottom Left: Bob / Claude -->
+    <div class="pane p2">
+      <div class="pane-head">
+        <div class="owner">Bob's agent</div>
+        <div class="vendor-tag">[ Claude ]</div>
+      </div>
+      <p class="pane-msg">“Alan wants to see Dune 3 this weekend.”</p>
+      <div class="pane-foot">
+        <div class="badge amber">+1 Interested</div>
+        <div class="foot-note">not a sign-up yet</div>
+      </div>
+    </div>
+
+    <!-- Center Ledger -->
+    <div class="ledger">
+      <div class="ledger-top">
+        <div class="ledger-kicker">[ Hangout Coordinator ]</div>
+        <div class="ledger-sub">Structured invitations · No agent chat</div>
+      </div>
+
+      <div class="kv-list">
+        <div class="kv-row">
+          <span class="kv-key">what</span>
+          <span class="kv-val">"Dune 3"</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">window</span>
+          <span class="kv-val">"this weekend"</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">interest</span>
+          <span class="kv-val amber">2 × +1</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">calendars</span>
+          <span class="kv-val">date, slot only</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">llm_calls</span>
+          <span class="kv-val mint">0</span>
+        </div>
+        <div class="kv-row" style="border-bottom: none; padding-bottom: 0;">
+          <span class="kv-key">check_in</span>
+          <span class="kv-val">hourly</span>
+        </div>
+      </div>
+
+      <div class="ledger-match">
+        <div class="match-label">Private slot match</div>
+        <div class="match-slot">SAT · AFTERNOON</div>
+        <div class="match-foot">Ask each owner once: I'm in / Skip</div>
+      </div>
+    </div>
+
+    <!-- Top Right: Claire / ChatGPT -->
+    <div class="pane p3">
+      <div class="pane-head">
+        <div class="owner">Claire's agent</div>
+        <div class="vendor-tag">[ ChatGPT ]</div>
+      </div>
+      <p class="pane-msg">“Alan wants to see Dune 3 this weekend.”</p>
+      <div class="pane-foot">
+        <div class="badge amber">+1 Interested</div>
+        <div class="foot-note">not a sign-up yet</div>
+      </div>
+    </div>
+
+    <!-- Bottom Right: David / Gemini -->
+    <div class="pane p4">
+      <div class="pane-head">
+        <div class="owner">David's agent</div>
+        <div class="vendor-tag">[ Gemini ]</div>
+      </div>
+      <p class="pane-msg">“Alan wants to see Dune 3 this weekend.”</p>
+      <div class="pane-foot">
+        <div class="badge muted">Hourly check</div>
+        <div class="foot-note">owner has not replied</div>
+      </div>
+    </div>
+
+    <div class="wire w1"></div><div class="wire-dot d1"></div>
+    <div class="wire w2"></div><div class="wire-dot d2"></div>
+    <div class="wire w3"></div><div class="wire-dot d3"></div>
+    <div class="wire w4"></div><div class="wire-dot d4"></div>
+
+    <div class="subtitle-band">
+      <div class="subtitle">不同的 Agent，同一個計畫。只有結構化邀請通過協調站。</div>
+    </div>
+  </div>
+</body>
+</html>

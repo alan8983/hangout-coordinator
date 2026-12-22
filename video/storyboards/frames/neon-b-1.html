@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>One Line — Clutter Peak</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #F7F5F0;
+      color: #1A1816;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-color: #F7F5F0;
+    }
+
+    /* Center Hero Headline */
+    .hero {
+      position: absolute;
+      left: 520px;
+      top: 326px;
+      width: 880px;
+      height: 260px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .hero h1 {
+      margin: 0;
+      font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+      font-size: 96px;
+      font-weight: 500;
+      line-height: 1.06;
+      letter-spacing: -0.02em;
+      color: #1A1816;
+    }
+    .hero h1 em {
+      font-style: italic;
+      display: block;
+    }
+
+    /* Level Linen Clutter Pills (never tilted) */
+    .pill {
+      position: absolute;
+      background: #EAE5DC;
+      border-radius: 22px;
+      padding: 22px 26px;
+      box-shadow: 0 14px 32px rgba(26, 24, 22, 0.06);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .pill-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 14px;
+      font-weight: 500;
+      color: #756E65;
+      margin-bottom: 10px;
+    }
+    .pill-msg {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: #1A1816;
+    }
+    .pill-foot {
+      margin-top: 10px;
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 14px;
+      color: #756E65;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .read-tag {
+      color: #A65A17;
+      font-weight: 500;
+    }
+
+    /* Exact disjoint coordinates around the center headline */
+    .p1 { left: 72px; top: 54px; width: 440px; height: 146px; }
+    .p2 { left: 560px; top: 54px; width: 808px; height: 144px; }
+    .p3 { left: 1416px; top: 54px; width: 432px; height: 312px; background: #EFECE5; }
+    .p4 { left: 64px; top: 228px; width: 424px; height: 156px; }
+    .p5 { left: 84px; top: 420px; width: 392px; height: 164px; }
+    .p6 { left: 1424px; top: 412px; width: 424px; height: 164px; }
+    .p7 { left: 80px; top: 676px; width: 544px; height: 176px; }
+    .p8 { left: 672px; top: 696px; width: 552px; height: 164px; }
+    .p9 { left: 1272px; top: 664px; width: 576px; height: 184px; }
+
+    /* Poll rows inside p3 */
+    .poll-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #1A1816;
+      margin: 0 0 14px 0;
+    }
+    .poll-row {
+      margin-bottom: 12px;
+    }
+    .poll-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 16px;
+      color: #1A1816;
+      margin-bottom: 5px;
+    }
+    .poll-label span:last-child {
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      color: #756E65;
+      font-size: 14px;
+    }
+    .poll-track {
+      height: 10px;
+      border-radius: 999px;
+      background: #DDD6CA;
+      overflow: hidden;
+    }
+    .poll-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #D9822B;
+    }
+
+    /* Exposed availability chips inside p9 */
+    .exposed-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .avail-chip {
+      background: #F7F5F0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 16px;
+      color: #1A1816;
+      display: flex;
+      justify-content: space-between;
+    }
+    .avail-chip span {
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 14px;
+      color: #A65A17;
+    }
+
+    /* Subtitle band */
+    .subtitle-band {
+      position: absolute;
+      left: 0;
+      top: 950px;
+      width: 1920px;
+      height: 130px;
+      background: linear-gradient(to bottom, rgba(247, 245, 240, 0), rgba(247, 245, 240, 0.96) 25%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 120px;
+    }
+    .subtitle-text {
+      font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      font-size: 32px;
+      font-weight: 500;
+      color: #1A1816;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="hero">
+      <h1>Four friends.<em>One movie.</em></h1>
+    </div>
+
+    <div class="pill p1">
+      <div class="pill-head"><span>Alex</span><span>4:08 PM</span></div>
+      <p class="pill-msg">Anyone free for Dune 3 this weekend?</p>
+    </div>
+
+    <div class="pill p2">
+      <div class="pill-head"><span>Maya</span><span>4:10 PM</span></div>
+      <p class="pill-msg">Saturday morning works, busy 2–4pm, free after 5 or maybe Sunday lunch?</p>
+    </div>
+
+    <div class="pill p3">
+      <div class="pill-head"><span>GROUP POLL</span><span>4/4 EXPOSED</span></div>
+      <p class="poll-title">When is everyone free?</p>
+      <div class="poll-row">
+        <div class="poll-label"><span>Fri night</span><span>2 / 4</span></div>
+        <div class="poll-track"><div class="poll-fill" style="width: 50%;"></div></div>
+      </div>
+      <div class="poll-row">
+        <div class="poll-label"><span>Sat morning</span><span>2 / 4</span></div>
+        <div class="poll-track"><div class="poll-fill" style="width: 50%;"></div></div>
+      </div>
+      <div class="poll-row">
+        <div class="poll-label"><span>Sat afternoon</span><span>3 / 4</span></div>
+        <div class="poll-track"><div class="poll-fill" style="width: 75%;"></div></div>
+      </div>
+      <div class="poll-row" style="margin-bottom: 0;">
+        <div class="poll-label"><span>Sun lunch</span><span>1 / 4</span></div>
+        <div class="poll-track"><div class="poll-fill" style="width: 25%;"></div></div>
+      </div>
+    </div>
+
+    <div class="pill p4">
+      <div class="pill-head"><span>Jordan</span><span>4:12 PM</span></div>
+      <p class="pill-msg">I’m free Fri 7pm, Sat 1–6, and all day Sunday</p>
+    </div>
+
+    <div class="pill p5">
+      <div class="pill-head"><span>Alex</span><span>4:12 PM</span></div>
+      <p class="pill-msg">Can we just vote in the poll?</p>
+      <div class="pill-foot"><span></span><span class="read-tag">Seen 4:12 PM</span></div>
+    </div>
+
+    <div class="pill p6">
+      <div class="pill-head"><span>Maya</span><span>4:15 PM</span></div>
+      <p class="pill-msg">Wait I forgot I have dinner Sat 7pm, updating my vote</p>
+    </div>
+
+    <div class="pill p7">
+      <div class="pill-head"><span>Sam</span><span>4:18 PM</span></div>
+      <p class="pill-msg">Hold on, checking my work calendar… might be free Sat afternoon or Sun night</p>
+      <div class="pill-foot"><span></span><span>Seen 4:19 PM</span></div>
+    </div>
+
+    <div class="pill p8">
+      <div class="pill-head"><span>Alex</span><span>6:41 PM</span></div>
+      <p class="pill-msg">Hello?? Are we still going this weekend?</p>
+      <div class="pill-foot"><span class="read-tag">Read by 3</span><span>No reply yet</span></div>
+    </div>
+
+    <div class="pill p9">
+      <div class="pill-head"><span>SHARED AVAILABILITY</span><span>VISIBLE TO EVERYONE</span></div>
+      <div class="exposed-grid">
+        <div class="avail-chip"><strong>Alex</strong><span>Sat PM, Sun</span></div>
+        <div class="avail-chip"><strong>Maya</strong><span>Sat AM, Sun</span></div>
+        <div class="avail-chip"><strong>Sam</strong><span>Fri, Sat PM</span></div>
+        <div class="avail-chip"><strong>Jordan</strong><span>Fri–Sun</span></div>
+      </div>
+    </div>
+
+    <div class="subtitle-band">
+      <div class="subtitle-text">四個朋友約一場電影，總要開群組、丟投票，還得把所有空檔攤給大家看。</div>
+    </div>
+  </div>
+</body>
+</html>

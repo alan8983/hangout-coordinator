@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Airlock — Cross-Agent Bridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #0B0D10;
+      color: #F2F4F7;
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-color: #0B0D10;
+      background-image:
+        linear-gradient(to right, rgba(24, 28, 34, 0.85) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(24, 28, 34, 0.85) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* Top header */
+    .header {
+      position: absolute;
+      top: 52px;
+      left: 100px;
+      width: 1720px;
+      height: 68px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .headline {
+      margin: 0;
+      font-size: 52px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+    .headline .accent {
+      color: #22D3A6;
+    }
+    .header-meta {
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      color: #7D8590;
+      text-transform: uppercase;
+    }
+
+    /* Three agent panes */
+    .panes-row {
+      position: absolute;
+      top: 152px;
+      left: 100px;
+      width: 1720px;
+      height: 276px;
+      display: flex;
+      gap: 41px;
+    }
+    .pane {
+      width: 546px;
+      height: 276px;
+      background: #14181F;
+      border: 1px solid #262C36;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .pane-head {
+      height: 48px;
+      padding: 0 22px;
+      border-bottom: 1px solid #262C36;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 17px;
+      color: #7D8590;
+      background: #10141A;
+    }
+    .pane-agent {
+      font-weight: 600;
+      color: #C9D1D9;
+      letter-spacing: 0.02em;
+    }
+    .pane-body {
+      flex: 1;
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .wish-quote {
+      margin: 0;
+      font-size: 27px;
+      font-weight: 600;
+      line-height: 1.32;
+      color: #F2F4F7;
+    }
+    .incoming-wish {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 500;
+      color: #7D8590;
+      line-height: 1.35;
+    }
+    .incoming-wish strong {
+      color: #F2F4F7;
+      font-weight: 600;
+    }
+    .status-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .mono-tag {
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 15px;
+      color: #22D3A6;
+      letter-spacing: 0.04em;
+    }
+    .plus-one-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 18px;
+      border-radius: 6px;
+      background: rgba(34, 211, 166, 0.12);
+      border: 1px solid #22D3A6;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 18px;
+      font-weight: 600;
+      color: #22D3A6;
+    }
+    .note-muted {
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 14px;
+      color: #7D8590;
+    }
+
+    /* Vertical stems into the horizontal Airlock Bridge (no pane-to-pane chat) */
+    .stem {
+      position: absolute;
+      width: 2px;
+      background: #22D3A6;
+    }
+    .stem-1 { left: 372px; top: 428px; height: 68px; }
+    .stem-2 { left: 959px; top: 428px; height: 42px; }
+    .stem-3 { left: 1546px; top: 428px; height: 68px; }
+    .stem-down { left: 959px; top: 522px; height: 44px; }
+
+    .node {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #22D3A6;
+      box-shadow: 0 0 12px rgba(34, 211, 166, 0.8);
+    }
+    .node-1 { left: 368px; top: 492px; }
+    .node-3 { left: 1542px; top: 492px; }
+
+    /* Horizontal Airlock Bridge */
+    .airlock-line {
+      position: absolute;
+      left: 100px;
+      top: 496px;
+      width: 1720px;
+      height: 2px;
+      background: #22D3A6;
+      box-shadow: 0 0 18px rgba(34, 211, 166, 0.55);
+    }
+    .bridge-pill {
+      position: absolute;
+      left: 580px;
+      top: 470px;
+      width: 760px;
+      height: 52px;
+      background: #0B0D10;
+      border: 1px solid #22D3A6;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 16px;
+      font-weight: 600;
+      color: #22D3A6;
+      letter-spacing: 0.08em;
+      box-shadow: 0 0 28px rgba(34, 211, 166, 0.18);
+    }
+    .bridge-pill .sep {
+      color: #262C36;
+    }
+    .bridge-pill .muted {
+      color: #7D8590;
+      font-weight: 500;
+    }
+
+    /* 7-slot strip */
+    .slots-panel {
+      position: absolute;
+      top: 566px;
+      left: 100px;
+      width: 1720px;
+      height: 92px;
+      background: #14181F;
+      border: 1px solid #262C36;
+      border-radius: 10px;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .slots-day {
+      width: 132px;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 15px;
+      font-weight: 600;
+      color: #7D8590;
+      letter-spacing: 0.1em;
+      padding-left: 8px;
+    }
+    .slot-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      height: 60px;
+    }
+    .slot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      background: #0F1319;
+      border: 1px solid #232933;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 17px;
+      color: #7D8590;
+    }
+    .slot.active {
+      background: #22D3A6;
+      border-color: #22D3A6;
+      color: #0B0D10;
+      font-weight: 600;
+      box-shadow: 0 0 20px rgba(34, 211, 166, 0.35);
+    }
+
+    /* Bottom output cards */
+    .bottom-row {
+      position: absolute;
+      top: 684px;
+      left: 100px;
+      width: 1720px;
+      height: 224px;
+      display: flex;
+      gap: 32px;
+    }
+    .prompt-card {
+      width: 960px;
+      height: 224px;
+      background: #14181F;
+      border: 1px solid #262C36;
+      border-radius: 10px;
+      padding: 28px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .outcome-card {
+      width: 728px;
+      height: 224px;
+      background: #14181F;
+      border: 1px solid #22D3A6;
+      border-radius: 10px;
+      padding: 28px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: inset 0 0 40px rgba(34, 211, 166, 0.05);
+    }
+    .card-kicker {
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: #7D8590;
+    }
+    .card-kicker.emerald {
+      color: #22D3A6;
+    }
+    .prompt-text {
+      margin: 0;
+      font-size: 32px;
+      font-weight: 700;
+      color: #F2F4F7;
+      letter-spacing: -0.015em;
+    }
+    .outcome-text {
+      margin: 0;
+      font-size: 29px;
+      font-weight: 600;
+      color: #F2F4F7;
+      line-height: 1.3;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .btn-primary {
+      padding: 12px 32px;
+      border-radius: 6px;
+      background: #22D3A6;
+      color: #0B0D10;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .btn-secondary {
+      padding: 12px 32px;
+      border-radius: 6px;
+      background: #1B212B;
+      border: 1px solid #303846;
+      color: #F2F4F7;
+      font-size: 20px;
+      font-weight: 600;
+    }
+    .actions-note {
+      margin-left: 12px;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 15px;
+      color: #7D8590;
+    }
+    .outcome-footer {
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 15px;
+      color: #7D8590;
+    }
+
+    /* Subtitle band: bottom 12% (y = 950..1080) */
+    .subtitle-band {
+      position: absolute;
+      left: 0;
+      top: 950px;
+      width: 1920px;
+      height: 130px;
+      background: linear-gradient(to bottom, rgba(11, 13, 16, 0.72), rgba(11, 13, 16, 0.96));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 120px;
+    }
+    .subtitle-text {
+      font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      font-size: 32px;
+      font-weight: 500;
+      color: #F2F4F7;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="header">
+      <h1 class="headline">Different agents. <span class="accent">One plan.</span></h1>
+      <div class="header-meta">Hangout Coordinator · Structured Invitation</div>
+    </div>
+
+    <div class="panes-row">
+      <div class="pane">
+        <div class="pane-head">
+          <span class="pane-agent">Muse</span>
+          <span>Alan</span>
+        </div>
+        <div class="pane-body">
+          <p class="wish-quote">“I want to see Dune 3 this weekend”</p>
+          <div class="status-line">
+            <span class="mono-tag">WISH SENT · CHOSEN FRIENDS</span>
+            <span class="note-muted">No poll</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-head">
+          <span class="pane-agent">Claude</span>
+          <span>Bob</span>
+        </div>
+        <div class="pane-body">
+          <p class="incoming-wish">Alan’s wish: <strong>Dune 3 this weekend</strong></p>
+          <div class="status-line">
+            <span class="plus-one-chip">+1 · Interested</span>
+            <span class="note-muted">Not a sign-up</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-head">
+          <span class="pane-agent">ChatGPT</span>
+          <span>Claire</span>
+        </div>
+        <div class="pane-body">
+          <p class="incoming-wish">Alan’s wish: <strong>Dune 3 this weekend</strong></p>
+          <div class="status-line">
+            <span class="plus-one-chip">+1 · Interested</span>
+            <span class="note-muted">Not a sign-up</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stem stem-1"></div>
+    <div class="stem stem-2"></div>
+    <div class="stem stem-3"></div>
+    <div class="airlock-line"></div>
+    <div class="node node-1"></div>
+    <div class="node node-3"></div>
+    <div class="bridge-pill">
+      <span>HANGOUT COORDINATOR</span>
+      <span class="sep">|</span>
+      <span class="muted">PRIVATE SLOT MATCH · NO AGENT-TO-AGENT CHAT</span>
+    </div>
+    <div class="stem stem-down"></div>
+
+    <div class="slots-panel">
+      <div class="slots-day">SATURDAY</div>
+      <div class="slot-grid">
+        <div class="slot">breakfast</div>
+        <div class="slot">morning</div>
+        <div class="slot">lunch</div>
+        <div class="slot active">afternoon</div>
+        <div class="slot">dinner</div>
+        <div class="slot">night</div>
+        <div class="slot">late night</div>
+      </div>
+    </div>
+
+    <div class="bottom-row">
+      <div class="prompt-card">
+        <div class="card-kicker">EACH AGENT ASKS ITS OWNER ONCE</div>
+        <p class="prompt-text">Saturday afternoon, Alan’s Dune 3. Going?</p>
+        <div class="actions">
+          <span class="btn-primary">I’m in</span>
+          <span class="btn-secondary">Skip</span>
+          <span class="actions-note">No decline button</span>
+        </div>
+      </div>
+
+      <div class="outcome-card">
+        <div class="card-kicker emerald">WRITTEN TO EACH CALENDAR</div>
+        <p class="outcome-text">Saturday afternoon, Dune 3 with Alan and Bob.</p>
+        <div class="outcome-footer">Nobody in the group learns who skipped</div>
+      </div>
+    </div>
+
+    <div class="subtitle-band">
+      <div class="subtitle-text">說出你想做的事，朋友按 +1，系統私下配對空檔，再問一次去不去。</div>
+    </div>
+  </div>
+</body>
+</html>

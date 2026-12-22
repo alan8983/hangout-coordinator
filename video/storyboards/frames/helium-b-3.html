@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Quiet Daylight — Frame 3 (Opening Pain)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #F7F3EC;
+      color: #1E1A17;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .canvas {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-image: linear-gradient(to bottom, #ECE5D6 1px, transparent 1px);
+      background-size: 100% 90px;
+    }
+    .topbar {
+      position: absolute;
+      top: 56px;
+      left: 100px;
+      width: 1720px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .eyebrow {
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #7A7067;
+    }
+
+    .headline {
+      position: absolute;
+      top: 126px;
+      left: 120px;
+      width: 1680px;
+      text-align: center;
+      font-family: "Fraunces", Georgia, "Times New Roman", serif;
+      font-size: 76px;
+      font-weight: 300;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+      color: #1E1A17;
+      margin: 0;
+    }
+
+    /* Zero-overlap horizontal bands:
+       Left: x=96, w=452 -> ends 548
+       Center poll: x=588, w=744 -> ends 1332
+       Right: x=1372, w=452 -> ends 1824 */
+    .bubble {
+      position: absolute;
+      width: 452px;
+      background-color: #FFFDF9;
+      border-radius: 26px;
+      border: 1px solid #E5DEC9;
+      padding: 26px 30px;
+      box-shadow: 0 10px 26px rgba(30, 26, 23, 0.045);
+    }
+    .bubble.b1 { left: 96px; top: 300px; }
+    .bubble.b2 { left: 96px; top: 530px; }
+    .bubble.b3 { left: 1372px; top: 290px; }
+    .bubble.b4 { left: 1372px; top: 520px; }
+
+    .b-who {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8C8278;
+      margin-bottom: 10px;
+    }
+    .b-text {
+      font-size: 24px;
+      line-height: 1.38;
+      color: #1E1A17;
+      margin: 0;
+    }
+    .b-meta {
+      margin-top: 14px;
+      font-size: 14px;
+      color: #9A8F84;
+      text-align: right;
+    }
+
+    /* Center poll card */
+    .poll {
+      position: absolute;
+      left: 588px;
+      top: 282px;
+      width: 744px;
+      height: 500px;
+      background-color: #FFFDF9;
+      border-radius: 30px;
+      border: 1px solid #DDD3C2;
+      padding: 36px 40px;
+      box-shadow: 0 22px 54px rgba(30, 26, 23, 0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .poll-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #EFE9DF;
+      padding-bottom: 20px;
+    }
+    .poll-title {
+      font-family: "Fraunces", Georgia, "Times New Roman", serif;
+      font-size: 32px;
+      font-weight: 400;
+      color: #1E1A17;
+    }
+    .poll-warn {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #C85A32;
+      border: 1px solid #C85A32;
+      border-radius: 999px;
+      padding: 6px 14px;
+    }
+
+    .grid-header, .grid-row {
+      display: grid;
+      grid-template-columns: 220px repeat(4, 1fr);
+      align-items: center;
+      gap: 12px;
+    }
+    .grid-header {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #7A7067;
+      text-align: center;
+      padding-bottom: 6px;
+    }
+    .grid-header .left { text-align: left; }
+    .grid-row {
+      padding: 14px 0;
+      border-bottom: 1px solid #F2ECE1;
+    }
+    .grid-row:last-child { border-bottom: none; }
+    .slot-name {
+      font-size: 20px;
+      font-weight: 500;
+      color: #1E1A17;
+    }
+    .cell {
+      display: flex;
+      justify-content: center;
+    }
+    .dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+    }
+    .dot.free { background-color: #4A6B5D; }
+    .dot.busy { background-color: #E2DACB; }
+    .dot.empty {
+      background-color: transparent;
+      border: 2px dashed #C8BEB0;
+    }
+
+    .poll-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #EFE9DF;
+      padding-top: 18px;
+      font-size: 15px;
+      color: #7A7067;
+    }
+    .legend {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+    }
+    .leg-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+    }
+    .leg-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+    }
+    .leg-dot.free { background-color: #4A6B5D; }
+    .leg-dot.busy { background-color: #E2DACB; }
+
+    .subtitle-band {
+      position: absolute;
+      bottom: 48px;
+      left: 0;
+      width: 1920px;
+      text-align: center;
+    }
+    .subtitle {
+      display: inline-block;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 36px;
+      font-weight: 500;
+      color: #1E1A17;
+      letter-spacing: 0.03em;
+      background-color: rgba(247, 243, 236, 0.92);
+      padding: 8px 28px;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="topbar">
+      <div class="eyebrow">Four friends · One movie</div>
+      <div class="eyebrow">Weekend chat · 4 members</div>
+    </div>
+
+    <h1 class="headline">Making plans used to take a group chat.</h1>
+
+    <!-- Left chat bubbles -->
+    <div class="bubble b1">
+      <div class="b-who">Alan</div>
+      <p class="b-text">“Anyone free for Dune 3 this weekend?”</p>
+      <div class="b-meta">Seen 3 / 4</div>
+    </div>
+    <div class="bubble b2">
+      <div class="b-who">Claire</div>
+      <p class="b-text">“Wait, let me make another poll.”</p>
+      <div class="b-meta">Seen 4 / 4</div>
+    </div>
+
+    <!-- Center poll -->
+    <div class="poll">
+      <div class="poll-head">
+        <div class="poll-title">When is everyone free?</div>
+        <div class="poll-warn">Everyone sees this</div>
+      </div>
+
+      <div>
+        <div class="grid-header">
+          <div class="left">Time slot</div>
+          <div>Alan</div>
+          <div>Bob</div>
+          <div>Claire</div>
+          <div>David</div>
+        </div>
+        <div class="grid-row">
+          <div class="slot-name">Fri night</div>
+          <div class="cell"><div class="dot free"></div></div>
+          <div class="cell"><div class="dot busy"></div></div>
+          <div class="cell"><div class="dot free"></div></div>
+          <div class="cell"><div class="dot empty"></div></div>
+        </div>
+        <div class="grid-row">
+          <div class="slot-name">Sat afternoon</div>
+          <div class="cell"><div class="dot free"></div></div>
+          <div class="cell"><div class="dot free"></div></div>
+          <div class="cell"><div class="dot free"></div></div>
+          <div class="cell"><div class="dot empty"></div></div>
+        </div>
+        <div class="grid-row">
+          <div class="slot-name">Sat night</div>
+          <div class="cell"><div class="dot busy"></div></div>
+          <div class="cell"><div class="dot free"></div></div>
+          <div class="cell"><div class="dot free"></div></div>
+          <div class="cell"><div class="dot empty"></div></div>
+        </div>
+        <div class="grid-row">
+          <div class="slot-name">Sun afternoon</div>
+          <div class="cell"><div class="dot free"></div></div>
+          <div class="cell"><div class="dot busy"></div></div>
+          <div class="cell"><div class="dot busy"></div></div>
+          <div class="cell"><div class="dot empty"></div></div>
+        </div>
+      </div>
+
+      <div class="poll-foot">
+        <div class="legend">
+          <span class="leg-item"><span class="leg-dot free"></span>Free</span>
+          <span class="leg-item"><span class="leg-dot busy"></span>Busy</span>
+        </div>
+        <div>3 of 4 voted · waiting on David</div>
+      </div>
+    </div>
+
+    <!-- Right chat bubbles -->
+    <div class="bubble b3">
+      <div class="b-who">Bob</div>
+      <p class="b-text">“Busy Friday and Sunday, maybe Saturday?”</p>
+      <div class="b-meta">Seen 4 / 4</div>
+    </div>
+    <div class="bubble b4">
+      <div class="b-who">Alan</div>
+      <p class="b-text">“Ping me when David checks his calendar.”</p>
+      <div class="b-meta">Waiting on 1…</div>
+    </div>
+
+    <div class="subtitle-band">
+      <div class="subtitle">四個朋友看一場電影，過去得靠群組聊天、投票，還把空閒時間攤給所有人看。</div>
+    </div>
+  </div>
+</body>
+</html>

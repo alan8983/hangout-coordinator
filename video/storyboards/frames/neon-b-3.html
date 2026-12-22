@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>One Line — One MCP URL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #F7F5F0;
+      color: #1A1816;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-color: #F7F5F0;
+    }
+
+    /* Left Numeral Spread */
+    .left-spread {
+      position: absolute;
+      top: 120px;
+      left: 132px;
+      width: 520px;
+      height: 760px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .eyebrow {
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      color: #756E65;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .giant-one {
+      margin: 0 0 0 -18px;
+      font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+      font-size: 420px;
+      font-style: italic;
+      font-weight: 500;
+      line-height: 0.84;
+      color: #1A1816;
+    }
+    .left-title {
+      margin: 28px 0 0 0;
+      font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+      font-size: 56px;
+      font-weight: 500;
+      line-height: 1.1;
+      color: #1A1816;
+    }
+    .left-sub {
+      margin: 10px 0 0 0;
+      font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+      font-size: 44px;
+      font-style: italic;
+      font-weight: 500;
+      color: #756E65;
+    }
+
+    /* Vertical editorial rule */
+    .v-rule {
+      position: absolute;
+      top: 148px;
+      left: 716px;
+      width: 1px;
+      height: 704px;
+      background: #DDD6CA;
+    }
+
+    /* Right Content Spread */
+    .right-spread {
+      position: absolute;
+      top: 120px;
+      left: 792px;
+      width: 996px;
+      height: 760px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .right-headline {
+      margin: 0 0 38px 0;
+      font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+      font-size: 64px;
+      font-weight: 500;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      color: #1A1816;
+    }
+
+    .mcp-card {
+      background: #FFFFFF;
+      border-radius: 22px;
+      padding: 30px 36px;
+      box-shadow: 0 18px 40px rgba(26, 24, 22, 0.08);
+    }
+    .mcp-label {
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      color: #2B50EC;
+      text-transform: uppercase;
+    }
+    .mcp-url {
+      margin: 12px 0 0 0;
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 32px;
+      font-weight: 500;
+      color: #1A1816;
+    }
+
+    .chips-row {
+      margin-top: 26px;
+      display: flex;
+      gap: 20px;
+    }
+    .approval-chip {
+      flex: 1;
+      background: #FFFFFF;
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 0 14px 32px rgba(26, 24, 22, 0.06);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .check-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(43, 80, 236, 0.12);
+      color: #2B50EC;
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .chip-text {
+      font-size: 21px;
+      font-weight: 500;
+      color: #1A1816;
+    }
+
+    .agents-box {
+      margin-top: 30px;
+      background: #EAE5DC;
+      border-radius: 18px;
+      padding: 22px 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .agents-kicker {
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      color: #756E65;
+      text-transform: uppercase;
+    }
+    .agents-list {
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 22px;
+      font-weight: 500;
+      color: #1A1816;
+    }
+    .agents-list .sep {
+      color: #A39B8F;
+      margin: 0 12px;
+    }
+
+    .honest-caption {
+      margin: 26px 0 0 0;
+      font-size: 18px;
+      color: #756E65;
+    }
+
+    /* Subtitle band */
+    .subtitle-band {
+      position: absolute;
+      left: 0;
+      top: 950px;
+      width: 1920px;
+      height: 130px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 120px;
+    }
+    .subtitle-text {
+      font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      font-size: 32px;
+      font-weight: 500;
+      color: #1A1816;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="left-spread">
+      <div class="eyebrow">Vendor-neutral bridge</div>
+      <div class="giant-one">1</div>
+      <p class="left-title">One MCP URL.</p>
+      <p class="left-sub">Two approvals.</p>
+    </div>
+
+    <div class="v-rule"></div>
+
+    <div class="right-spread">
+      <h1 class="right-headline">Whichever agent you use.</h1>
+
+      <div class="mcp-card">
+        <div class="mcp-label">Remote MCP + Built-in OAuth</div>
+        <p class="mcp-url">https://your-server.example/mcp</p>
+      </div>
+
+      <div class="chips-row">
+        <div class="approval-chip">
+          <span class="check-dot">✓</span>
+          <span class="chip-text">Remote MCP with OAuth</span>
+        </div>
+        <div class="approval-chip">
+          <span class="check-dot">✓</span>
+          <span class="chip-text">Two approvals to connect</span>
+        </div>
+      </div>
+
+      <div class="agents-box">
+        <span class="agents-kicker">Mix brands</span>
+        <span class="agents-list">Muse<span class="sep">·</span>Claude<span class="sep">·</span>ChatGPT<span class="sep">·</span>Gemini<span class="sep">·</span>Grok</span>
+      </div>
+
+      <p class="honest-caption">Tested end-to-end on Meta Muse (Alpha); other MCP agents supported by design.</p>
+    </div>
+
+    <div class="subtitle-band">
+      <div class="subtitle-text">只要一個 MCP 網址、兩次核准，不管朋友用哪家 Agent 都能一起約。</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Wire: the bridge</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body { background: #0B0D10; color: #E8EAED; font-family: Inter, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif; position: relative; }
+  .mono { font-family: "JetBrains Mono", Consolas, Menlo, "Noto Sans TC", monospace; }
+  .rule { position: absolute; left: 1190px; top: 0; width: 1px; height: 960px; background: #2A2F36; }
+  .head { position: absolute; top: 60px; font-size: 20px; line-height: 28px; letter-spacing: 3px; color: #6B7480; }
+  /* panes: 250px tall at y 130, 405, 680 */
+  .pane { position: absolute; left: 80px; width: 1030px; height: 250px; box-sizing: border-box; border: 1px solid #2A2F36; border-radius: 12px; padding: 26px 32px; }
+  .who { font-size: 22px; line-height: 28px; height: 28px; color: #6B7480; }
+  .who b { color: #E8EAED; font-weight: 500; }
+  .b { position: absolute; font-size: 30px; line-height: 38px; height: 38px; padding: 12px 22px; border-radius: 10px; white-space: nowrap; }
+  .user { right: 32px; background: #1C2128; }
+  .agent { left: 32px; border: 1px solid #2A2F36; padding: 11px 21px; }
+  .r1 { top: 72px; } .r2 { top: 154px; }
+  /* amber lines from pane edge (1110) to row (1246), at each pane's middle */
+  .link { position: absolute; left: 1110px; width: 124px; height: 1px; background: #FFB020; }
+  .row { position: absolute; left: 1246px; width: 618px; font-size: 24px; line-height: 34px; white-space: pre; }
+  .row .t { color: #FFB020; font-weight: 500; }
+  .row .k { color: #6B7480; }
+  .sub { position: absolute; left: 0; top: 960px; width: 1920px; height: 120px; line-height: 120px; text-align: center; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; font-size: 40px; border-top: 1px solid #2A2F36; box-sizing: border-box; }
+</style>
+</head>
+<body>
+  <div class="rule"></div>
+  <div class="head mono" style="left:80px">SAID TO THEIR OWN AGENT</div>
+  <div class="head mono" style="left:1246px">THE WIRE</div>
+
+  <div class="pane" style="top:130px">
+    <div class="who mono"><b>Muse</b> · Alan's agent</div>
+    <div class="b user r1">I want to see Dune 3 this weekend</div>
+    <div class="b agent r2">Sent to the friends you chose.</div>
+  </div>
+  <div class="pane" style="top:405px">
+    <div class="who mono"><b>Claude</b> · Bob's agent</div>
+    <div class="b agent r1">Alan wants to see Dune 3. Interested?</div>
+    <div class="b user r2">+1</div>
+  </div>
+  <div class="pane" style="top:680px">
+    <div class="who mono"><b>ChatGPT</b> · Cara's agent</div>
+    <div class="b agent r1">Alan wants to see Dune 3. Interested?</div>
+    <div class="b user r2">+1</div>
+  </div>
+
+  <div class="link" style="top:255px"></div>
+  <div class="link" style="top:530px"></div>
+  <div class="link" style="top:805px"></div>
+
+  <!-- 5 lines x 34 = 170, centred on 255 -->
+  <div class="row mono" style="top:170px"><span class="t">add_wish</span>
+<span class="k">  text        </span>"Dune 3"
+<span class="k">  category    </span>"電影"
+<span class="k">  min_people  </span>3
+<span class="k">  max_people  </span>4</div>
+  <!-- 2 lines x 34 = 68, centred on 530 and 805 -->
+  <div class="row mono" style="top:496px"><span class="t">plus_one</span>
+<span class="k">  wish_id     </span>"8c1e4b2a-…"</div>
+  <div class="row mono" style="top:771px"><span class="t">plus_one</span>
+<span class="k">  wish_id     </span>"8c1e4b2a-…"</div>
+
+  <div class="sub">有興趣的朋友按 +1。不同的 Agent，送出的是同一種資料。</div>
+</body>
+</html>

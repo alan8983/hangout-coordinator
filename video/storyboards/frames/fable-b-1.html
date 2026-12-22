@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Square: the bridge</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Noto+Serif+TC:wght@500&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body { background: #EEF1EC; color: #14201B; font-family: "Instrument Sans", "Helvetica Neue", Arial, sans-serif; position: relative; }
+  /* three panes 500 wide, gap 70: 140..640, 710..1210, 1280..1780; y 130..560 */
+  .pane { position: absolute; top: 130px; width: 500px; height: 430px; box-sizing: border-box; border: 2px solid #14201B; border-radius: 28px; padding: 30px 32px; display: flex; flex-direction: column; gap: 22px; }
+  .who { display: flex; justify-content: space-between; font-size: 24px; line-height: 30px; }
+  .who span { color: #9AA39C; letter-spacing: 3px; text-transform: uppercase; font-weight: 600; }
+  .who b { font-weight: 600; }
+  .b { max-width: 330px; font-size: 28px; line-height: 36px; padding: 14px 22px; border-radius: 20px; box-sizing: border-box; }
+  .user { align-self: flex-end; background: #14201B; color: #EEF1EC; }
+  .agent { align-self: flex-start; border: 2px solid #14201B; padding: 12px 20px; }
+  /* stems from pane bottom (560) to the line (720), at pane centres 390, 960, 1530 */
+  .stem { position: absolute; top: 560px; width: 2px; height: 160px; background: #14201B; }
+  .line { position: absolute; left: 140px; top: 720px; width: 1640px; height: 2px; background: #14201B; }
+  /* the square sits on the line between Alan's and Bob's stems */
+  .sq { position: absolute; left: 651px; top: 672px; width: 48px; height: 48px; background: #E5482D; }
+  .name { position: absolute; left: 475px; top: 744px; width: 400px; text-align: center; font-size: 24px; line-height: 30px; letter-spacing: 3px; text-transform: uppercase; font-weight: 600; color: #9AA39C; white-space: nowrap; }
+  .sub { position: absolute; left: 0; top: 960px; width: 1920px; height: 120px; line-height: 120px; text-align: center; font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif; font-size: 40px; font-weight: 500; }
+</style>
+</head>
+<body>
+  <div class="pane" style="left:140px">
+    <div class="who"><span>Alan</span><b>Muse</b></div>
+    <div class="b user">I want to see Dune 3 this weekend</div>
+    <div class="b agent">Sent to the friends you chose.</div>
+  </div>
+  <div class="pane" style="left:710px">
+    <div class="who"><span>Bob</span><b>Claude</b></div>
+    <div class="b agent">Alan wants to see Dune 3. Interested?</div>
+    <div class="b user">+1</div>
+  </div>
+  <div class="pane" style="left:1280px">
+    <div class="who"><span>Cara</span><b>ChatGPT</b></div>
+    <div class="b agent">Alan wants to see Dune 3. Interested?</div>
+    <div class="b user">+1</div>
+  </div>
+
+  <div class="stem" style="left:389px"></div>
+  <div class="stem" style="left:959px"></div>
+  <div class="stem" style="left:1529px"></div>
+  <div class="line"></div>
+  <div class="sq"></div>
+  <div class="name">Hangout Coordinator</div>
+
+  <div class="sub">有興趣的朋友按 +1。這是表達興趣，不是報名。</div>
+</body>
+</html>

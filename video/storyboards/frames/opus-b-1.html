@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Opus B1 Same Sentence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@500&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body { background: #F5F1E8; color: #1C1B19; font-family: "Newsreader", Georgia, "Times New Roman", serif; position: relative; }
+  .mono { font-family: "IBM Plex Mono", "Consolas", "Courier New", monospace; }
+  .rule { position: absolute; left: 0; top: 562px; width: 1920px; height: 1px; background: #D9D2C3; }
+  .card { position: absolute; top: 262px; width: 760px; height: 300px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E3DCCD; border-bottom: none; padding: 36px 40px; }
+  .label { font-size: 24px; line-height: 30px; color: #8A8478; }
+  .say { margin-top: 28px; font-size: 48px; line-height: 62px; }
+  .cobalt { color: #2448D8; }
+  .chip { position: absolute; top: 600px; box-sizing: border-box; height: 56px; padding: 0 24px 0 20px; line-height: 54px; font-size: 24px; color: #1C1B19; border: 1px solid #E3DCCD; border-left: 4px solid #2448D8; background: #FFFFFF; }
+  .sub { position: absolute; left: 0; top: 929px; width: 1920px; height: 151px; display: flex; align-items: center; justify-content: center; font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif; font-size: 44px; font-weight: 500; color: #1C1B19; }
+</style>
+</head>
+<body>
+  <div style="position:absolute; left:0; top:110px; width:1920px; text-align:center; font-size:72px; line-height:90px;">Different agents. Same sentence.</div>
+
+  <div class="rule"></div>
+
+  <div class="card" style="left:160px;">
+    <div class="label mono">Alan · Muse</div>
+    <div class="say"><span class="cobalt">Saturday afternoon</span>, Dune 3 with Alan and Bob.</div>
+  </div>
+  <div class="card" style="left:1000px;">
+    <div class="label mono">Bob · Claude</div>
+    <div class="say"><span class="cobalt">Saturday afternoon</span>, Dune 3 with Alan and Bob.</div>
+  </div>
+
+  <div class="chip mono" style="left:160px;">Sat · afternoon · Dune 3</div>
+  <div class="chip mono" style="left:1000px;">Sat · afternoon · Dune 3</div>
+
+  <div class="sub">不同的代理，同一句話，寫進兩個人的行事曆。</div>
+</body>
+</html>

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>One Line — Different Agents, One Plan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #F7F5F0;
+      color: #1A1816;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-color: #F7F5F0;
+    }
+
+    /* Editorial Top Title */
+    .top-title {
+      position: absolute;
+      top: 44px;
+      left: 120px;
+      width: 1680px;
+      text-align: center;
+      margin: 0;
+      font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+      font-size: 56px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: #1A1816;
+    }
+    .top-title em {
+      font-style: italic;
+      color: #2B50EC;
+    }
+
+    /* Three floating agent panes (neutral labels, no brand colours or logos) */
+    .panes-row {
+      position: absolute;
+      top: 140px;
+      left: 120px;
+      width: 1680px;
+      height: 236px;
+      display: flex;
+      gap: 48px;
+    }
+    .agent-card {
+      width: 528px;
+      height: 236px;
+      background: #FFFFFF;
+      border-radius: 24px;
+      padding: 26px 30px;
+      box-shadow: 0 18px 40px rgba(26, 24, 22, 0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 16px;
+      color: #756E65;
+    }
+    .agent-name {
+      font-weight: 500;
+      color: #1A1816;
+      padding: 4px 12px;
+      background: #F2EEE6;
+      border-radius: 999px;
+    }
+    .wish-text {
+      margin: 0;
+      font-size: 25px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: #1A1816;
+    }
+    .friend-prompt {
+      margin: 0;
+      font-size: 20px;
+      color: #756E65;
+    }
+    .friend-prompt strong {
+      color: #1A1816;
+      font-weight: 600;
+    }
+    .card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .linen-tag {
+      display: inline-block;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: #EAE5DC;
+      font-size: 15px;
+      font-weight: 500;
+      color: #1A1816;
+    }
+    .plus-pill {
+      display: inline-block;
+      padding: 8px 20px;
+      border-radius: 999px;
+      background: rgba(43, 80, 236, 0.1);
+      color: #2B50EC;
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 17px;
+      font-weight: 500;
+    }
+    .sub-caption {
+      font-size: 15px;
+      color: #756E65;
+    }
+
+    /* Hairline converging stems into bridge pill (never pane-to-pane chat) */
+    .stem-v {
+      position: absolute;
+      width: 2px;
+      background: #CFC7BA;
+    }
+    .sv-left { left: 383px; top: 376px; height: 60px; }
+    .sv-mid { left: 959px; top: 376px; height: 32px; }
+    .sv-right { left: 1535px; top: 376px; height: 60px; }
+    .stem-h {
+      position: absolute;
+      left: 383px;
+      top: 434px;
+      width: 1154px;
+      height: 2px;
+      background: #CFC7BA;
+    }
+    .sv-down { left: 959px; top: 462px; height: 34px; }
+
+    .bridge-pill {
+      position: absolute;
+      left: 620px;
+      top: 408px;
+      width: 680px;
+      height: 54px;
+      background: #FFFFFF;
+      border-radius: 999px;
+      box-shadow: 0 12px 28px rgba(26, 24, 22, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 15px;
+      font-weight: 500;
+      color: #1A1816;
+    }
+    .bridge-pill .muted {
+      color: #756E65;
+    }
+
+    /* 7-slot daylight bar */
+    .daylight-bar {
+      position: absolute;
+      top: 496px;
+      left: 360px;
+      width: 1200px;
+      height: 68px;
+      background: #EAE5DC;
+      border-radius: 999px;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+    }
+    .d-slot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 16px;
+      color: #756E65;
+    }
+    .d-slot.lit {
+      background: #D9822B;
+      color: #FFFFFF;
+      font-weight: 500;
+      box-shadow: 0 6px 18px rgba(217, 130, 43, 0.35);
+    }
+
+    /* Collapsed single prompt card */
+    .hero-card {
+      position: absolute;
+      top: 594px;
+      left: 390px;
+      width: 1140px;
+      height: 302px;
+      background: #FFFFFF;
+      border-radius: 32px;
+      padding: 42px 56px;
+      box-shadow: 0 24px 56px rgba(26, 24, 22, 0.10);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .hero-eyebrow {
+      font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+      font-size: 15px;
+      letter-spacing: 0.12em;
+      color: #756E65;
+      text-transform: uppercase;
+    }
+    .hero-question {
+      margin: 0;
+      font-size: 44px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #1A1816;
+    }
+    .hero-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn-row {
+      display: flex;
+      gap: 18px;
+    }
+    .btn-in {
+      padding: 18px 48px;
+      border-radius: 999px;
+      background: #2B50EC;
+      color: #FFFFFF;
+      font-size: 24px;
+      font-weight: 600;
+    }
+    .btn-skip {
+      padding: 18px 48px;
+      border-radius: 999px;
+      background: #EAE5DC;
+      color: #1A1816;
+      font-size: 24px;
+      font-weight: 500;
+    }
+    .quiet-note {
+      font-size: 17px;
+      color: #756E65;
+    }
+
+    /* Subtitle band */
+    .subtitle-band {
+      position: absolute;
+      left: 0;
+      top: 950px;
+      width: 1920px;
+      height: 130px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 120px;
+    }
+    .subtitle-text {
+      font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      font-size: 32px;
+      font-weight: 500;
+      color: #1A1816;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <h1 class="top-title">Different agents. <em>One plan.</em></h1>
+
+    <div class="panes-row">
+      <div class="agent-card">
+        <div class="card-top">
+          <span class="agent-name">Muse</span>
+          <span>Alan</span>
+        </div>
+        <p class="wish-text">“I want to see Dune 3 this weekend”</p>
+        <div class="card-bottom">
+          <span class="linen-tag">One wish</span>
+          <span class="sub-caption">Sent to chosen friends</span>
+        </div>
+      </div>
+
+      <div class="agent-card">
+        <div class="card-top">
+          <span class="agent-name">Claude</span>
+          <span>Bob</span>
+        </div>
+        <p class="friend-prompt">Alan’s wish: <strong>Dune 3 this weekend</strong></p>
+        <div class="card-bottom">
+          <span class="plus-pill">+1 · Interested</span>
+          <span class="sub-caption">Not a sign-up</span>
+        </div>
+      </div>
+
+      <div class="agent-card">
+        <div class="card-top">
+          <span class="agent-name">Gemini</span>
+          <span>Claire</span>
+        </div>
+        <p class="friend-prompt">Alan’s wish: <strong>Dune 3 this weekend</strong></p>
+        <div class="card-bottom">
+          <span class="plus-pill">+1 · Interested</span>
+          <span class="sub-caption">Not a sign-up</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stem-v sv-left"></div>
+    <div class="stem-v sv-mid"></div>
+    <div class="stem-v sv-right"></div>
+    <div class="stem-h"></div>
+    <div class="bridge-pill">
+      <span>Hangout Coordinator</span>
+      <span class="muted">·</span>
+      <span class="muted">Structured invitation · No agent-to-agent chat</span>
+    </div>
+    <div class="stem-v sv-down"></div>
+
+    <div class="daylight-bar">
+      <div class="d-slot">breakfast</div>
+      <div class="d-slot">morning</div>
+      <div class="d-slot">lunch</div>
+      <div class="d-slot lit">afternoon</div>
+      <div class="d-slot">dinner</div>
+      <div class="d-slot">night</div>
+      <div class="d-slot">late night</div>
+    </div>
+
+    <div class="hero-card">
+      <div class="hero-eyebrow">One question · Matched privately</div>
+      <p class="hero-question">Saturday afternoon, Alan’s Dune 3. Going?</p>
+      <div class="hero-footer">
+        <div class="btn-row">
+          <span class="btn-in">I’m in</span>
+          <span class="btn-skip">Skip</span>
+        </div>
+        <span class="quiet-note">No decline button · Nobody in the group learns who skipped</span>
+      </div>
+    </div>
+
+    <div class="subtitle-band">
+      <div class="subtitle-text">不同的 Agent 透過同一個橋樑私下配對空檔，只問你一次去不去。</div>
+    </div>
+  </div>
+</body>
+</html>

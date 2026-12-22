@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Square: two fields</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=JetBrains+Mono:wght@400&family=Noto+Serif+TC:wght@500&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body { background: #EEF1EC; color: #14201B; font-family: Fraunces, Georgia, "Times New Roman", serif; position: relative; }
+  /* numeral box: x 260.., y 170..770 */
+  .n { position: absolute; left: 260px; top: 170px; font-size: 600px; line-height: 600px; font-weight: 500; }
+  /* squares 120px at x 780 and 960, y 330..450; labels y 470..510; caption y 570..660 */
+  .sq { position: absolute; top: 330px; width: 120px; height: 120px; background: #E5482D; }
+  .lab { position: absolute; top: 470px; width: 120px; text-align: center; font-family: "JetBrains Mono", Consolas, Menlo, monospace; font-size: 32px; line-height: 40px; }
+  .cap { position: absolute; left: 780px; top: 570px; font-size: 72px; line-height: 90px; font-weight: 500; white-space: nowrap; }
+  .sub { position: absolute; left: 0; top: 960px; width: 1920px; height: 120px; line-height: 120px; text-align: center; font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif; font-size: 40px; font-weight: 500; }
+</style>
+</head>
+<body>
+  <div class="n">2</div>
+  <div class="sq" style="left:780px"></div>
+  <div class="sq" style="left:960px"></div>
+  <div class="lab" style="left:780px">date</div>
+  <div class="lab" style="left:960px">slot</div>
+  <div class="cap">fields per busy mark.</div>
+  <div class="sub">行事曆的每個忙碌標記只有兩個欄位：日期和時段。</div>
+</body>
+</html>

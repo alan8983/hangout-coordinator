@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blackbox Ledger — Frame 2 (Two-Field Firewall)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #0B0C0E;
+      color: #F4F4F0;
+      font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+    }
+    .canvas {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-image:
+        linear-gradient(to right, #14171B 1px, transparent 1px),
+        linear-gradient(to bottom, #14171B 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+    .tick {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-color: #464C56;
+      border-style: solid;
+      border-width: 0;
+    }
+    .tick.tl { top: 32px; left: 32px; border-top-width: 2px; border-left-width: 2px; }
+    .tick.tr { top: 32px; right: 32px; border-top-width: 2px; border-right-width: 2px; }
+    .tick.bl { bottom: 32px; left: 32px; border-bottom-width: 2px; border-left-width: 2px; }
+    .tick.br { bottom: 32px; right: 32px; border-bottom-width: 2px; border-right-width: 2px; }
+
+    .topbar {
+      position: absolute;
+      top: 64px;
+      left: 96px;
+      width: 1728px;
+      height: 44px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #1E2228;
+      padding-bottom: 14px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 16px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .topbar-left { color: #8A919C; }
+    .topbar-right { color: #2DD4A0; }
+
+    /* Vertical boundary at x=960 */
+    .boundary {
+      position: absolute;
+      left: 959px;
+      top: 150px;
+      height: 730px;
+      border-left: 2px dashed #3A404A;
+    }
+    .boundary-label {
+      position: absolute;
+      left: 960px;
+      top: 138px;
+      transform: translateX(-50%);
+      background-color: #0B0C0E;
+      border: 1px solid #3A404A;
+      padding: 6px 18px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #A6ADB8;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* Left side: x=96, w=796 (ends at 892, 68px from boundary) */
+    .hero-left {
+      position: absolute;
+      left: 96px;
+      top: 196px;
+      width: 796px;
+      display: flex;
+      align-items: flex-end;
+      gap: 36px;
+    }
+    .big-num {
+      font-size: 280px;
+      font-weight: 700;
+      line-height: 0.82;
+      color: #F4F4F0;
+      letter-spacing: -0.05em;
+    }
+    .hero-copy {
+      padding-bottom: 18px;
+    }
+    .hero-kicker {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #2DD4A0;
+      text-transform: uppercase;
+    }
+    .hero-sub {
+      margin-top: 10px;
+      font-size: 46px;
+      line-height: 1.08;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: #F4F4F0;
+    }
+
+    .local-card {
+      position: absolute;
+      left: 96px;
+      top: 492px;
+      width: 796px;
+      background-color: #0E1013;
+      border: 1px solid #2A2F38;
+      padding: 28px 32px;
+    }
+    .card-kicker {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      color: #6E747E;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .entry-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid #1E2228;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 22px;
+    }
+    .entry-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .entry-label { color: #9DA4AF; }
+    .redact-bars {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .bar {
+      height: 22px;
+      background-color: #23272E;
+      border: 1px solid #303640;
+    }
+    .bar.b1 { width: 120px; }
+    .bar.b2 { width: 96px; }
+    .bar.b3 { width: 112px; }
+    .never-tag {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 13px;
+      color: #6E747E;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .zero-strip {
+      position: absolute;
+      left: 96px;
+      top: 760px;
+      width: 796px;
+      height: 82px;
+      border: 1px solid #2A2F38;
+      background-color: #0E1013;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    }
+    .zero-big {
+      font-size: 38px;
+      font-weight: 700;
+      color: #2DD4A0;
+    }
+    .zero-text {
+      font-size: 18px;
+      color: #C7CCD4;
+    }
+
+    /* Right side: x=1028, w=796 (68px from boundary, 96px right margin) */
+    .right-kicker {
+      position: absolute;
+      left: 1028px;
+      top: 220px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #2DD4A0;
+      text-transform: uppercase;
+    }
+    .json-box {
+      position: absolute;
+      left: 1028px;
+      top: 268px;
+      width: 796px;
+      background-color: #0F1412;
+      border: 2px solid #2DD4A0;
+      padding: 40px 48px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 40px;
+      line-height: 1.55;
+    }
+    .j-brace { color: #2DD4A0; font-weight: 700; }
+    .j-key { color: #2DD4A0; }
+    .j-val { color: #F4F4F0; }
+    .j-indent { padding-left: 44px; }
+
+    .reject-kicker {
+      position: absolute;
+      left: 1028px;
+      top: 606px;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #E5484D;
+      text-transform: uppercase;
+    }
+    .reject-box {
+      position: absolute;
+      left: 1028px;
+      top: 650px;
+      width: 796px;
+      height: 192px;
+      background-color: #1A1011;
+      border: 2px solid #E5484D;
+      padding: 28px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .reject-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .reject-code {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 36px;
+      color: #F28B8E;
+      text-decoration: line-through;
+      text-decoration-thickness: 3px;
+      text-decoration-color: #E5484D;
+    }
+    .reject-badge {
+      background-color: #E5484D;
+      color: #0B0C0E;
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      padding: 8px 16px;
+      text-transform: uppercase;
+    }
+    .reject-note {
+      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 18px;
+      color: #D7A8AA;
+    }
+
+    .subtitle-band {
+      position: absolute;
+      bottom: 48px;
+      left: 0;
+      width: 1920px;
+      text-align: center;
+    }
+    .subtitle {
+      display: inline-block;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 38px;
+      font-weight: 500;
+      color: #F4F4F0;
+      letter-spacing: 0.04em;
+      background-color: rgba(11, 12, 14, 0.88);
+      padding: 10px 32px;
+      border-top: 1px solid #1E2228;
+      border-bottom: 1px solid #1E2228;
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="tick tl"></div>
+    <div class="tick tr"></div>
+    <div class="tick bl"></div>
+    <div class="tick br"></div>
+
+    <div class="topbar">
+      <div class="topbar-left">[ Calendar boundary ]</div>
+      <div class="topbar-right">Exact schema · Zero extras</div>
+    </div>
+
+    <div class="boundary"></div>
+    <div class="boundary-label">Agent boundary</div>
+
+    <!-- Left -->
+    <div class="hero-left">
+      <div class="big-num">2</div>
+      <div class="hero-copy">
+        <div class="hero-kicker">[ Only two fields ]</div>
+        <div class="hero-sub">leave your<br />calendar.</div>
+      </div>
+    </div>
+
+    <div class="local-card">
+      <div class="card-kicker">Local calendar entry (stays inside your agent)</div>
+      <div class="entry-row">
+        <span class="entry-label">Dentist · Clinic · Dr. Lee</span>
+        <span class="never-tag">Redacted</span>
+      </div>
+      <div class="entry-row">
+        <div class="redact-bars">
+          <div class="bar b1"></div>
+          <div class="bar b2"></div>
+          <div class="bar b3"></div>
+        </div>
+        <span class="never-tag">Titles never leave</span>
+      </div>
+      <div class="entry-row">
+        <span style="color: #2DD4A0;">Saturday · Afternoon</span>
+        <span class="never-tag" style="color: #2DD4A0;">Busy mark →</span>
+      </div>
+    </div>
+
+    <div class="zero-strip">
+      <div class="zero-big">0</div>
+      <div class="zero-text">LLM calls on the server · All logic hard-coded</div>
+    </div>
+
+    <!-- Right -->
+    <div class="right-kicker">[ Accepted busy mark ]</div>
+    <div class="json-box">
+      <div class="j-brace">{</div>
+      <div class="j-indent"><span class="j-key">"date"</span>: <span class="j-val">"2026-12-26"</span>,</div>
+      <div class="j-indent"><span class="j-key">"slot"</span>: <span class="j-val">"afternoon"</span></div>
+      <div class="j-brace">}</div>
+    </div>
+
+    <div class="reject-kicker">[ Any extra field ]</div>
+    <div class="reject-box">
+      <div class="reject-line">
+        <div class="reject-code">"title": "Dentist"</div>
+        <div class="reject-badge">Rejected</div>
+      </div>
+      <div class="reject-note">Extra field detected. The entire call is rejected.</div>
+    </div>
+
+    <div class="subtitle-band">
+      <div class="subtitle">行事曆只送出兩個欄位：日期與時段。多一個欄位，整筆拒收。</div>
+    </div>
+  </div>
+</body>
+</html>

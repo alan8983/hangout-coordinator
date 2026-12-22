@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Airlock — Two-Field Calendar Gate</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #0B0D10;
+      color: #F2F4F7;
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background-color: #0B0D10;
+      background-image:
+        linear-gradient(to right, rgba(24, 28, 34, 0.85) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(24, 28, 34, 0.85) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* Left Big-Number Column */
+    .left-col {
+      position: absolute;
+      top: 108px;
+      left: 112px;
+      width: 560px;
+      height: 780px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .kicker {
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      color: #22D3A6;
+      text-transform: uppercase;
+    }
+    .giant-num {
+      margin: 10px 0 0 -10px;
+      font-size: 360px;
+      font-weight: 700;
+      line-height: 0.84;
+      letter-spacing: -0.04em;
+      color: #F2F4F7;
+    }
+    .num-title {
+      margin: 26px 0 0 0;
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .num-fields {
+      margin: 14px 0 0 0;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 28px;
+      font-weight: 600;
+      color: #22D3A6;
+    }
+    .divider {
+      width: 100%;
+      height: 1px;
+      background: #262C36;
+      margin: 28px 0;
+    }
+    .secondary-stat {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+    }
+    .zero-badge {
+      font-size: 56px;
+      font-weight: 700;
+      color: #F2F4F7;
+      line-height: 1;
+    }
+    .zero-label {
+      font-size: 26px;
+      font-weight: 600;
+      color: #F2F4F7;
+    }
+    .privacy-note {
+      margin: 14px 0 0 0;
+      font-size: 20px;
+      line-height: 1.5;
+      color: #7D8590;
+    }
+
+    /* Right Airlock Diagram */
+    .right-col {
+      position: absolute;
+      top: 120px;
+      left: 748px;
+      width: 1060px;
+      height: 760px;
+    }
+    .section-tag {
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: #7D8590;
+      margin-bottom: 16px;
+    }
+    .section-tag.emerald {
+      color: #22D3A6;
+    }
+
+    .payload-box {
+      width: 1060px;
+      background: #14181F;
+      border: 1px solid #262C36;
+      border-radius: 10px;
+      padding: 26px 32px;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 28px;
+      line-height: 1.55;
+    }
+    .brace {
+      color: #7D8590;
+    }
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      margin: 8px 0;
+      border-radius: 6px;
+      border-left: 4px solid #22D3A6;
+      background: rgba(34, 211, 166, 0.06);
+    }
+    .field-row.rejected {
+      border-left: 4px solid #F04438;
+      border-top: 1px solid rgba(240, 68, 56, 0.65);
+      border-right: 1px solid rgba(240, 68, 56, 0.65);
+      border-bottom: 1px solid rgba(240, 68, 56, 0.65);
+      background: rgba(240, 68, 56, 0.14);
+      box-shadow: 0 0 28px rgba(240, 68, 56, 0.22);
+    }
+    .json-key { color: #F2F4F7; }
+    .json-colon { color: #7D8590; }
+    .json-val { color: #22D3A6; }
+    .field-row.rejected .json-val { color: #FCA5A5; }
+
+    .badge-ok {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: #22D3A6;
+      padding: 4px 12px;
+      border-radius: 4px;
+      border: 1px solid rgba(34, 211, 166, 0.45);
+      background: rgba(34, 211, 166, 0.1);
+    }
+    .badge-reject {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #F2F4F7;
+      padding: 6px 16px;
+      border-radius: 4px;
+      background: #F04438;
+    }
+
+    /* Airlock barrier */
+    .barrier-zone {
+      position: relative;
+      height: 112px;
+      display: flex;
+      align-items: center;
+    }
+    .barrier-line {
+      width: 1060px;
+      height: 3px;
+      background: linear-gradient(to right, #22D3A6 0%, #22D3A6 62%, #F04438 68%, #F04438 100%);
+      box-shadow: 0 0 22px rgba(34, 211, 166, 0.45);
+    }
+    .barrier-pass-tag {
+      position: absolute;
+      left: 36px;
+      top: 34px;
+      height: 44px;
+      padding: 0 18px;
+      background: #0B0D10;
+      border: 1px solid #22D3A6;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 15px;
+      font-weight: 600;
+      color: #22D3A6;
+      letter-spacing: 0.08em;
+    }
+    .barrier-block-tag {
+      position: absolute;
+      right: 28px;
+      top: 34px;
+      height: 44px;
+      padding: 0 20px;
+      background: #1C0D0F;
+      border: 1px solid #F04438;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 15px;
+      font-weight: 600;
+      color: #F04438;
+      letter-spacing: 0.08em;
+      box-shadow: 0 0 24px rgba(240, 68, 56, 0.35);
+    }
+
+    /* Accepted server block */
+    .server-box {
+      width: 1060px;
+      background: #14181F;
+      border: 1px solid #22D3A6;
+      border-radius: 10px;
+      padding: 28px 34px;
+      box-shadow: inset 0 0 40px rgba(34, 211, 166, 0.05);
+    }
+    .accepted-json {
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 28px;
+      font-weight: 500;
+      color: #F2F4F7;
+      margin: 0 0 24px 0;
+    }
+    .server-meta {
+      display: flex;
+      justify-content: space-between;
+      padding-top: 20px;
+      border-top: 1px solid #262C36;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 16px;
+    }
+    .meta-pass { color: #22D3A6; font-weight: 600; }
+    .meta-drop { color: #7D8590; }
+
+    /* Subtitle band */
+    .subtitle-band {
+      position: absolute;
+      left: 0;
+      top: 950px;
+      width: 1920px;
+      height: 130px;
+      background: linear-gradient(to bottom, rgba(11, 13, 16, 0.72), rgba(11, 13, 16, 0.96));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 120px;
+    }
+    .subtitle-text {
+      font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      font-size: 32px;
+      font-weight: 500;
+      color: #F2F4F7;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="left-col">
+      <div>
+        <div class="kicker">Calendar Busy Mark</div>
+        <div class="giant-num">2</div>
+        <h1 class="num-title">Fields per busy mark.</h1>
+        <p class="num-fields">{ date, slot }</p>
+      </div>
+
+      <div>
+        <div class="divider"></div>
+        <div class="secondary-stat">
+          <span class="zero-badge">0</span>
+          <span class="zero-label">LLM calls on the server</span>
+        </div>
+        <p class="privacy-note">All matching is hard-coded. Event titles, places, and attendees never leave your agent.</p>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="section-tag">AGENT UPLOAD PAYLOAD · STRICT SCHEMA CHECK</div>
+      <div class="payload-box">
+        <div class="brace">{</div>
+        <div class="field-row">
+          <div><span class="json-key">"date"</span><span class="json-colon">: </span><span class="json-val">"2026-12-26"</span><span class="brace">,</span></div>
+          <span class="badge-ok">ALLOWED</span>
+        </div>
+        <div class="field-row">
+          <div><span class="json-key">"slot"</span><span class="json-colon">: </span><span class="json-val">"afternoon"</span><span class="brace">,</span></div>
+          <span class="badge-ok">ALLOWED</span>
+        </div>
+        <div class="field-row rejected">
+          <div><span class="json-key">"title"</span><span class="json-colon">: </span><span class="json-val">"Dentist"</span></div>
+          <span class="badge-reject">REJECTED</span>
+        </div>
+        <div class="brace">}</div>
+      </div>
+
+      <div class="barrier-zone">
+        <div class="barrier-line"></div>
+        <div class="barrier-pass-tag">ONLY { date, slot } CROSSES</div>
+        <div class="barrier-block-tag">EXTRA FIELD → WHOLE CALL REJECTED</div>
+      </div>
+
+      <div class="section-tag emerald">HANGOUT COORDINATOR SERVER · ACCEPTED RECORD</div>
+      <div class="server-box">
+        <p class="accepted-json">{ <span class="json-key">"date"</span>: <span class="json-val">"2026-12-26"</span>, <span class="json-key">"slot"</span>: <span class="json-val">"afternoon"</span> }</p>
+        <div class="server-meta">
+          <span class="meta-pass">ACCEPTED: 2 FIELDS ONLY</span>
+          <span class="meta-drop">NEVER UPLOADED: TITLE · PLACE · ATTENDEES</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="subtitle-band">
+      <div class="subtitle-text">你的行事曆只會上傳兩個欄位：日期與時段；多一個欄位就整筆拒收。</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,93 +1,96 @@
 # Fable storyboards
 
-Two directions. A is dark, split-screen and literal: it shows the data. B is light, one continuous morph and abstract: it shows the idea.
+Two directions, revised for round 2. A is dark, split-screen and literal: it shows the rows that cross between agents. B is light, one continuous morph and abstract: it shows one invitation crossing.
+
+Pane labels below (Muse, Claude, ChatGPT, Gemini) are plain text and are placeholders for the release gate: before publishing, cut them to vendors that have completed a real plan, and update the end-card test note to match.
 
 ---
 
 ## A. "The Wire"
 
-**Concept:** the screen is split for the whole video: on the left what people say to their agents, on the right the only things that cross the wire to the server, so the viewer watches how little gets through.
+**Concept:** the screen is split for the whole video. On the left, people talk to their own agents, each pane labelled with a different agent. On the right, the only thing that crosses between them: the same few structured rows, whichever agent sent them.
 
 ### Visual system
 
-- **Background:** near-black `#0B0D10`. A 1px vertical rule at 62% width divides "YOU" (left) from "THE WIRE" (right).
+- **Background:** near-black `#0B0D10`. A 1px vertical rule at 62% width divides the panes (left) from "THE WIRE" (right). The bottom 120px is a reserved subtitle band.
 - **Type:** Inter (OFL) for headlines and chat, JetBrains Mono (OFL) for the right column, Noto Sans TC (OFL) for subtitles.
-- **Colours:** text `#E8EAED`, dim text `#6B7480`, one accent amber `#FFB020` (means "exposed" in the opening, "matched" later), reject red `#FF5A4F`, redaction bar `#2A2F36`.
-- **Recreated UI:** chat bubbles with no app chrome, no avatars, a name label only. The right column is plain monospace rows, like a log.
-- **Motion:** nothing fades. Text types on or snaps in on a grid; when something crosses the rule, it travels as a row and everything that does not cross collapses into a redaction bar. Exits are hard cuts.
-- **Sound:** no music. A synthesized low drone (generated in code), one relay-style tick per row that crosses, a dull thud for the rejected call, full silence before the last beat.
+- **Colours:** text `#E8EAED`, dim text `#6B7480`, one accent amber `#FFB020` ("exposed" in the opening, then "crossed the wire"), reject red `#FF5A4F`, redaction bar `#2A2F36`.
+- **Recreated UI:** chrome-less chat panes, each with a plain-text agent name and "Alan's agent". The right column is monospace rows: tool name, then its real input fields.
+- **Motion:** nothing fades. Text snaps to a grid. What crosses the rule travels as a row along a thin amber line; what does not collapses into a redaction bar. Hard cuts.
+- **Sound:** no music. A coded low drone, a relay tick per crossing row, a thud for the rejected call, silence before the last beat.
 
 ### Spine
 
-The vertical rule and the right-hand column. Every claim is shown as "this crossed, this did not".
+The rule is the bridge. Different agent names on the left, identical rows on the right: every beat shows a different agent emitting the same row.
 
-### Shot table (86s)
+### Shot table (88s)
 
 | Time | On screen | On-screen text | Voiceover |
 |---|---|---|---|
-| 0–10 | Full width. Headline, then a poll stacks up: four names, each with their free slots lit amber | "Four friends. One movie." | Getting four friends to a movie means a group chat, a poll, and waiting. And everyone shows everyone when they're free. |
-| 10–17 | Poll freezes, all amber cells pulse once. Two lines replace it | "Everyone has an agent now." / "They don't know each other." | Everyone has a Personal Agent now. But the agents don't know each other. |
-| 17–23 | The rule draws top to bottom. Right column header appears, empty | "Hangout Coordinator" / "THE WIRE" | Hangout Coordinator. Watch the right side. |
-| 23–35 | Left: Alan's bubble. Right: one row crosses. Then two "+1" rows cross from Bob and Cara; Dan sends nothing | "I want to see Dune 3 this weekend" / `wish` / `+1` / `+1` | Tell your agent what you want to do. It goes to the friends you chose. If they're interested, they plus-one. |
-| 35–47 | Left: a calendar event with title, place, attendees. Only three values cross; the rest become redaction bars. A second call with a fourth field bounces off the rule in red | `date · slot · busy` / "REJECTED" | Then each agent uploads its owner's calendar. Three fields: date, slot, busy. Add a fourth, and the whole call is rejected. |
-| 47–57 | Right: one row turns amber. Left: three bubbles, each with two buttons. One pane goes quiet; nothing marks it | "Saturday afternoon, Alan's Dune 3. Going?" / "I'm in" "Skip" | The server finds a slot everyone is free, and each agent asks once. I'm in, or skip. Nobody learns who skipped. |
-| 57–63 | Left clears to one bubble, large | "Saturday afternoon, Dune 3 with Alan and Bob." | Saturday afternoon, Dune 3 with Alan and Bob. It's on your calendar. |
-| 63–75 | Rule disappears. Four huge numerals, one at a time, each with a mono caption | "0 LLM calls" / "3 fields" / "2 buttons" / "1 MCP URL" | Zero LLM calls on the server, so nothing to prompt-inject. Three fields. Two buttons. One MCP URL. |
-| 75–86 | Two seconds of silence on black, then end card | "Open source today." / "MIT" / repo URL / `npm install && npm start` / "Tested end to end on Meta Muse (Alpha)" | One more thing. It's open source, today. |
+| 0–10 | Full width. Headline, then a poll: four names, seven slots each, free slots lit amber | "Four friends. One movie." | Getting four friends to a movie means a group chat, a poll, and waiting. And everyone has to show everyone when they're free. |
+| 10–18 | Poll cuts out. Two lines, then four empty panes snap in, each with a different agent name | "Everyone has an agent now." / "Just not the same one." | Everyone has a Personal Agent now. Just not the same one. So who makes the plan? |
+| 18–23 | The rule draws top to bottom. Right header appears, empty | "Hangout Coordinator" / "THE WIRE" | Hangout Coordinator. Different agents on the left. One wire on the right. |
+| 23–34 | Alan's pane (Muse): "Ask Bob to dinner". One row crosses. Bob's pane (Claude) speaks | `add_wish` `text "dinner"` `category "吃飯"` `min_people 2` `max_people 2` `person_ids [bob]` / "Alan wants to ask you: dinner" | Start with two. Ask Bob to dinner. Your agent sends one structured invitation, and Bob's agent, a different one, tells him. If the time works, it lands on both calendars. |
+| 34–45 | Alan: the wish; a row crosses. Bob (Claude) and Cara (ChatGPT) each send the same short row | "I want to see Dune 3 this weekend" / `add_wish` `text "Dune 3"` `category "電影"` `min_people 3` `max_people 4` / `plus_one` `wish_id` ×2 | Then a circle. Say what you want to do. It goes to the friends you chose. Interested friends plus-one. Different agents, the same row. |
+| 45–55 | A calendar event (title, place, attendees) becomes redaction bars; only busy marks cross. A mark with a third field stops at the rule in red | `report_calendar` `checked_through` `busy [{ date, slot }]` / `{ date, slot, title }` "REJECTED" | Calendars cross as busy marks. Two fields each: date and slot. Add a title, and the whole call is rejected. Nobody sees anyone's calendar. |
+| 55–66 | Three panes ask the same question, two buttons each; one row per answer. Then all three panes show one line | "Saturday afternoon, Alan's Dune 3. Going?" / "I'm in" "Skip" / `respond_to_proposal` `proposal_id` `answer "join"` / "Saturday afternoon, Dune 3" | Plain code finds a slot everyone is free, and each agent asks once. I'm in, or skip. Then every agent says the same thing: Saturday afternoon, Dune 3. |
+| 66–77 | Rule disappears. Four huge numerals, one at a time, mono captions | "1 MCP URL" / "2 buttons" / "2 fields" / "0 LLM calls" | One MCP URL, whichever agent you use. Two buttons. Two fields per busy mark. Zero LLM calls on the server: agents never negotiate. |
+| 77–88 | Two seconds of silence on black, then end card | "Open source today." / "MIT" / `github.com/alan8983/hangout-coordinator` / `npm install && npm start` / "Tested end to end on Meta Muse (Alpha)" | One more thing. It's open source, today. |
 
 ### Key frames
 
-1. **0:08, the poll.** Headline top-left, 96px. Below it a 4-row table filling the width: name at left, then seven cells per row labelled breakfast to late night. Free cells are solid amber, so every person's free time is readable at a glance.
-2. **0:42, three fields.** Left 62%: a calendar event block with three lines (title, place, attendees), each struck through by a grey bar. Right 38%: header "THE WIRE" in dim mono, one row `date · slot · busy` in white. Mid-frame on the rule, a red row with a fourth field stopped at the line, the word "REJECTED" beside it.
-3. **1:06, the zero.** No rule. A numeral "0" 600px tall, centred slightly left, white. To its right, baseline-aligned, "LLM calls on the server" in 40px mono, dim. Nothing else.
+1. **0:42, the bridge** (`frames/fable-a-1.html`). Left of the rule, three stacked panes: "Muse · Alan's agent", "Claude · Bob's agent", "ChatGPT · Cara's agent". Right, under "THE WIRE", one `add_wish` row and two identical `plus_one` rows, each joined to its pane by an amber line across the rule.
+2. **1:08, the one** (`frames/fable-a-2.html`). No rule. A white numeral "1", 640px. Beside it, on its baseline, "MCP URL" in 72px mono, and under that "whichever agent you use", dim.
+3. **0:08, the poll** (`frames/fable-a-3.html`). Headline top-left, 96px. Below, a four-row table: name, then seven cells from breakfast to late night. Free cells are solid amber, so everyone's free time is readable at a glance.
 
 ### Why this style
 
-It borrows OpenAI's "type as a programmable interface" on a near-empty dark field, Anthropic's "one real task start to finish" and silence as punctuation, and Meta's recreated chrome-less UI and visible consent. The audience is developers; a wire view is how they already judge a privacy claim.
+It borrows OpenAI's "type as a programmable interface" on a dark field, Anthropic's one real task and silence as punctuation, and Meta's chrome-less UI. Developers judge a bridge by what is on the wire; this shows it looks the same from every vendor.
 
-**Risks:** the right column must match the real tool payloads exactly, or the video's central claim is false; check every row against the server before rendering. The split screen leaves little room for Chinese subtitles, so they need a reserved bottom band. A dark log look can read as cold for a product about friends.
+**Risks:** every right-hand row must match `src/tools.ts` at render time, or the central claim is false. Rows crossing on a tick can read as instant; hold each crossing and show no clock. A dark log look can feel cold for a product about friends.
 
 ---
 
 ## B. "One Square"
 
-**Concept:** a single small square survives every scene, as a full stop, a poll cell, an agent, a time slot, a button and a cursor, so the whole video is one unbroken morph on a light page.
+**Concept:** a single vermilion square survives every scene. It starts as a full stop, becomes the poll's cells, then the invitation: the one thing that passes between panes belonging to different agents, and comes back as a time slot, a button and a cursor.
 
 ### Visual system
 
 - **Background:** pale grey-green `#EEF1EC`; the end card inverts to ink `#14201B`.
-- **Type:** Fraunces (OFL) for big headlines, Instrument Sans (OFL) for UI and captions, JetBrains Mono (OFL) for the end card, Noto Serif TC (OFL) for subtitles.
-- **Colours:** ink `#14201B`, vermilion `#E5482D` (the one square), mid grey `#9AA39C`.
-- **Recreated UI:** only two bubbles in the whole film, drawn as rounded ink outlines growing out of the square. No panes, no chrome.
-- **Motion:** no cuts until the final one. The square moves on eased straight paths; other squares are cloned from it and return to it. Each move has a clear start and stop, then a held pause.
-- **Sound:** one synthesized pluck (sine with fast decay, generated in code) each time the square lands, stepping up a scale; no bed music; silence under the result line; a single low note on the final cut.
+- **Type:** Fraunces (OFL) for big headlines, Instrument Sans (OFL) for UI and captions, JetBrains Mono (OFL) for field names and the end card, Noto Serif TC (OFL) for subtitles.
+- **Colours:** ink `#14201B`, vermilion `#E5482D` (the square), mid grey `#9AA39C`.
+- **Recreated UI:** panes are rounded ink outlines, each with a person's name and a plain-text agent name. One horizontal ink line under them is the bridge; each pane drops a stem to it.
+- **Motion:** no cuts until the final one. The square moves on eased straight paths along the line; clones leave it and return. Each move has a clear start and stop, then a held pause.
+- **Sound:** a coded sine pluck each time the square lands, stepping up a scale; no music; silence under the result line; one low note on the final cut.
 
 ### Spine
 
-The vermilion square, plus the refrain "Nobody sees" spoken twice.
+The square crossing the line between differently labelled panes, plus the refrain "Different agents. One plan."
 
-### Shot table (82s)
+### Shot table (88s)
 
 | Time | On screen | On-screen text | Voiceover |
 |---|---|---|---|
 | 0–9 | Headline; its full stop is the square. It multiplies into a 4×7 poll grid with names, every free cell visible | "Four friends. One movie." | Four friends, one movie. So: a group chat, a poll, and waiting. And everyone shows everyone when they're free. |
-| 9–16 | Grid cells drop away, leaving four ink squares in a row, far apart | "Everyone has an agent now." / "They don't know each other." | Everyone has a Personal Agent now. But the agents don't know each other. |
-| 16–22 | The vermilion square settles in the centre. Four lines draw to it; none between the four | "Hangout Coordinator" | Hangout Coordinator sits in the middle. Agents never talk to each other. Only to it. |
-| 22–32 | One ink square grows a bubble. Two of the others pop a "+1"; one does not | "I want to see Dune 3 this weekend" / "+1" "+1" | Say what you want to do. Friends who are interested plus-one. That's interest, not a sign-up. |
-| 32–44 | Each agent sends a strip of seven solid ink blocks into the centre; they are opaque to the viewer too. One vermilion square comes out | "Saturday · afternoon" | When enough do, the server privately finds a slot everyone is free. No poll. Nobody sees anyone's calendar. |
-| 44–54 | The square grows the ask bubble with two buttons. One agent square dims slightly, unmarked | "Saturday afternoon, Alan's Dune 3. Going?" / "I'm in" "Skip" | Each agent asks once. I'm in, or skip. There is no decline button, and nobody sees who skipped. |
-| 54–60 | Everything clears. One serif sentence, the square as its full stop. Silence after the line | "Saturday afternoon, Dune 3 with Alan and Bob." | Saturday afternoon, Dune 3 with Alan and Bob. |
-| 60–72 | The square counts: none, three in a row, two side by side, one. A numeral beside each | "0 LLM calls" / "3 fields" / "2 buttons" / "1 MCP URL" | Zero LLM calls on the server. Three fields from your calendar. Two buttons. One MCP URL. |
-| 72–82 | Hard cut to ink. The square blinks as a terminal cursor | "Open source today." / "MIT" / repo URL / `npm install && npm start` / "Tested end to end on Meta Muse (Alpha)" | One more thing. It's open source, today. |
+| 9–17 | Cells drop away, leaving four ink squares; each grows a pane outline with a different agent name | "Everyone has an agent now." / "Just not the same one." | Everyone has a Personal Agent now. Just not the same one. So who makes the plan? |
+| 17–23 | A line draws under all four panes. The square lands on it | "Hangout Coordinator" / "Different agents. One plan." | Hangout Coordinator. A bridge between different people's agents. Different agents, one plan. |
+| 23–33 | Alan's pane (Muse) speaks. The square travels down, along the line, up into Bob's pane (Claude) | "Ask Bob to dinner" / "Alan wants to ask you: dinner" | Start with two. Ask Bob to dinner. One invitation crosses, and Bob's agent, a different one, tells him. If the time works, it lands on both calendars. |
+| 33–44 | Alan's wish. The square clones to two more panes; "+1" appears in each | "I want to see Dune 3 this weekend" / "+1" "+1" | Then a circle. Say what you want to do. Friends who are interested plus-one. That's interest, not a sign-up. |
+| 44–54 | Each pane sends a strip of seven solid ink blocks down to the line, opaque to the viewer too. One vermilion square comes out | "Saturday · afternoon" | When enough do, it privately finds a time everyone is free. No poll. Nobody sees anyone's calendar. |
+| 54–63 | The square rises into every pane as the ask, two buttons each. Then each pane shows the same line | "Saturday afternoon, Alan's Dune 3. Going?" / "I'm in" "Skip" | Each agent asks its owner once. I'm in, or skip. Then every agent, whichever one it is, says the same thing. |
+| 63–68 | Panes clear. One serif sentence, the square as its full stop. Silence after | "Saturday afternoon, Dune 3 with Alan and Bob." | Saturday afternoon, Dune 3 with Alan and Bob. |
+| 68–78 | The square counts: one, two side by side, two labelled `date` `slot`, none | "1 MCP URL" / "2 buttons" / "2 fields" / "0 LLM calls" | One MCP URL, whichever agent you use. Two buttons. Two fields per busy mark: date and slot. Zero LLM calls on the server. |
+| 78–88 | Hard cut to ink. The square blinks as a terminal cursor | "Open source today." / "MIT" / `github.com/alan8983/hangout-coordinator` / `npm install && npm start` / "Tested end to end on Meta Muse (Alpha)" | One more thing. It's open source, today. |
 
 ### Key frames
 
-1. **0:19, the middle.** Four 48px ink squares at the corners of a wide rectangle, labelled Alan, Bob, Cara, Dan in small grey caps. One 48px vermilion square dead centre. Four thin ink lines from corners to centre. "Hangout Coordinator" in Fraunces, 72px, centred below.
-2. **0:40, the opaque strips.** Four vertical strips of seven solid ink blocks converge on the centre, with no labels and no pattern readable in them. A single vermilion square sits to the right of the centre, with "Saturday · afternoon" in 36px sans beside it. Two thirds of the frame is empty.
-3. **0:57, the sentence.** Centred, two lines of Fraunces at 110px: "Saturday afternoon," / "Dune 3 with Alan and Bob" followed by the vermilion square as the full stop. Nothing else on the page.
+1. **0:40, the bridge** (`frames/fable-b-1.html`). Three outlined panes in a row: Alan · Muse, Bob · Claude, Cara · ChatGPT. Alan's holds the wish; the other two hold "+1". Stems drop to one long ink line; the vermilion square sits on it, labelled "Hangout Coordinator".
+2. **1:14, two fields** (`frames/fable-b-2.html`). A Fraunces "2", 600px, left. Right of it two vermilion squares labelled `date` and `slot` in mono, and under them "fields per busy mark." in 72px serif.
+3. **1:22, the end card** (`frames/fable-b-3.html`). Ink background. "Open source today." in serif, then MIT, the repo URL and `$ npm install && npm start` in mono, the square as the cursor, and the test note in grey.
 
 ### Why this style
 
-It borrows Notion's "metaphor before interface", Meta's morph-not-cut rhythm and one idea per screen, Gemini's motion with a defined start and end plus a sound on each beat, and Anthropic's ending on one line after a hard turn. Hiding the availability strips from the viewer makes the privacy claim felt instead of stated.
+It borrows Notion's "metaphor before interface", Meta's morph-not-cut rhythm, Gemini's defined motion with a sound per beat, and Anthropic's one-line ending. One object passing between differently named panes makes the bridge visible without a diagram.
 
-**Risks:** a film with no cuts means one long Remotion composition with shared state; every transition has to be hand-timed, and a late script change ripples through everything after it. Abstraction may undersell that this is real, working software, so the end card has to carry the proof. Squares must not start to look like cards or map pins, both already rejected.
+**Risks:** no cuts means one long Remotion composition; a late script change ripples through everything after it. The square must travel pane → line → pane, never pane to pane, or it reads as agents chatting. The line must stay a flat bar, not a map.

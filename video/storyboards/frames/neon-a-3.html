@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Airlock — Terminal End Card</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background-color: #0B0D10;
+      color: #F2F4F7;
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background: radial-gradient(circle at 50% 42%, rgba(34, 211, 166, 0.08) 0%, rgba(11, 13, 16, 0) 52%), #0B0D10;
+    }
+
+    .center-stack {
+      position: absolute;
+      top: 122px;
+      left: 160px;
+      width: 1600px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .kicker {
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      color: #22D3A6;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .headline {
+      margin: 0;
+      font-size: 108px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: #F2F4F7;
+    }
+
+    .product-title {
+      margin: 26px 0 0 0;
+      font-size: 34px;
+      font-weight: 500;
+      color: #7D8590;
+      letter-spacing: 0.01em;
+    }
+    .product-title .zh {
+      font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      font-weight: 500;
+    }
+
+    .cmd-bar {
+      margin-top: 52px;
+      width: 960px;
+      height: 100px;
+      background: #14181F;
+      border: 1px solid #22D3A6;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 38px;
+      font-weight: 500;
+      box-shadow: 0 0 48px rgba(34, 211, 166, 0.14);
+    }
+    .cmd-prompt {
+      color: #22D3A6;
+      font-weight: 600;
+    }
+
+    .badges {
+      margin-top: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .badge {
+      padding: 13px 24px;
+      border-radius: 8px;
+      background: #14181F;
+      border: 1px solid #262C36;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 20px;
+      font-weight: 500;
+      color: #F2F4F7;
+    }
+    .badge.repo {
+      border-color: rgba(34, 211, 166, 0.45);
+      color: #22D3A6;
+    }
+
+    .rule {
+      margin-top: 48px;
+      width: 680px;
+      height: 1px;
+      background: #262C36;
+    }
+
+    .agents-strip {
+      margin-top: 32px;
+      font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+      font-size: 20px;
+      font-weight: 500;
+      color: #C9D1D9;
+      letter-spacing: 0.06em;
+    }
+    .agents-strip .dot {
+      color: #48505C;
+      margin: 0 14px;
+    }
+
+    .honest-note {
+      margin: 18px 0 0 0;
+      font-size: 18px;
+      color: #7D8590;
+      letter-spacing: 0.01em;
+    }
+
+    /* Subtitle band */
+    .subtitle-band {
+      position: absolute;
+      left: 0;
+      top: 950px;
+      width: 1920px;
+      height: 130px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 120px;
+    }
+    .subtitle-text {
+      font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      font-size: 32px;
+      font-weight: 500;
+      color: #F2F4F7;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="center-stack">
+      <div class="kicker">One more thing</div>
+      <h1 class="headline">Open source today.</h1>
+      <p class="product-title">Hangout Coordinator · <span class="zh">聚會協調站</span></p>
+
+      <div class="cmd-bar">
+        <span class="cmd-prompt">$</span>
+        <span>npm install &amp;&amp; npm start</span>
+      </div>
+
+      <div class="badges">
+        <span class="badge">MIT</span>
+        <span class="badge">SQLCipher</span>
+        <span class="badge">Node ≥ 22.18</span>
+        <span class="badge repo">github.com/alan8983/hangout-coordinator</span>
+      </div>
+
+      <div class="rule"></div>
+
+      <div class="agents-strip">
+        Muse<span class="dot">·</span>Claude<span class="dot">·</span>ChatGPT<span class="dot">·</span>Gemini<span class="dot">·</span>Grok
+      </div>
+      <p class="honest-note">Tested end-to-end on Meta Muse (Alpha); other MCP agents supported by design.</p>
+    </div>
+
+    <div class="subtitle-band">
+      <div class="subtitle-text">還有一件事。今天正式開源，MIT 授權、SQLCipher 加密，一行指令就能自己架。</div>
+    </div>
+  </div>
+</body>
+</html>
