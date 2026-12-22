@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { config } from './config.ts';
 import { authenticate } from './auth.ts';
-import { registerTools } from './tools.ts';
+import { INSTRUCTIONS, registerTools } from './tools.ts';
 import { handleWeb } from './web.ts';
 import { handleOAuth, resourceMetadataUrl } from './oauth.ts';
 import { tick } from './engine.ts';
@@ -53,7 +53,7 @@ http
 
       const body = req.method === 'POST' ? await readJson(req) : undefined;
       // Stateless: fresh server + transport per request, so any instance can serve any request.
-      const server = new McpServer({ name: 'hangout-coordinator', version: '0.1.0' });
+      const server = new McpServer({ name: 'hangout-coordinator', version: '0.1.0' }, { instructions: INSTRUCTIONS });
       registerTools(server, user);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on('close', () => { transport.close(); server.close(); });

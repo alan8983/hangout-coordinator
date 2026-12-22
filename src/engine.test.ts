@@ -23,10 +23,11 @@ const outputs: { who: string; text: string }[] = []; // everything shown to user
 function circle(owner: string, name = '大學同學') {
   const id = crypto.randomUUID(), token = E.newToken();
   db.prepare('INSERT INTO circles (id, owner_id, name, invite_token) VALUES (?, ?, ?, ?)').run(id, u[owner], name, token);
-  return { id, token };
+  return { id, owner };
 }
-const joins = (c: { token: string }, ...who: string[]) => {
-  for (const w of who) assert.equal(typeof E.joinCircle(u[w], c.token, T0), 'object');
+const invite = (c: { id: string; owner: string }, now = T0) => (E.createInvite(u[c.owner], c.id, null, null, now) as { token: string }).token;
+const joins = (c: { id: string; owner: string }, ...who: string[]) => {
+  for (const w of who) assert.equal(typeof E.joinCircle(u[w], invite(c), T0), 'object');
 };
 // free(who, date, slot) makes exactly that day free: the weekday+slot goes into the weekly template and every other
 // day with the same weekday+slot is marked busy, as if the Agent had read the calendar through 12/28.
@@ -81,7 +82,14 @@ const uni = circle('Alan');
 const work = circle('Alan', '同事');
 joins(uni, 'Bob', 'Cara', 'Dan', 'Fay', 'Gus', 'Hana');
 joins(work, 'Leo');
-assert.equal(E.joinCircle(u.Alan, uni.token, T0), 'this is your own invite link; send it to friends instead');
+assert.equal(E.joinCircle(u.Alan, invite(uni), T0), 'this is your own invite link; send it to friends instead');
+const once = invite(uni);
+assert.equal(typeof E.joinCircle(u.Bob, once, T0), 'object');
+assert.match(E.joinCircle(u.Cara, once, T0) as string, /already used/, 'an invite link works once');
+assert.match(E.joinCircle(u.Cara, invite(uni), T0 + 7 * 24 * 60 * MIN) as string, /expired/, 'and stops working after 7 days');
+assert.equal(typeof E.joinCircle(u.Mia, (E.createInvite(u.Alan, null, 'claude', 'AB-12', T0) as { token: string }).token, T0), 'object', 'an invite without a circle: friends only');
+assert.ok(E.areFriends(u.Alan, u.Mia));
+E.unfriend(u.Alan, u.Mia);
 assert.equal(typeof E.joinCircle(u.Bob, 'nope', T0), 'string');
 joins(uni, 'Bob'); // twice: nothing new
 assert.ok(E.areFriends(u.Alan, u.Bob) && E.areFriends(u.Bob, u.Alan), 'joining makes you friends with the inviter');
@@ -187,8 +195,7 @@ assert.equal(wishStatus(leo), 'open', 'the wish goes back to the pool');
 
 // --- No re-proposing the same wish slot after slot: wait for a new +1 ---
 const ramen = wish('Ivan', '拉麵', 2, 4, [circle('Ivan').id]);
-const ivanC = (db.prepare('SELECT invite_token FROM circles WHERE owner_id = ?').get(u.Ivan) as { invite_token: string }).invite_token;
-joins({ token: ivanC }, 'Jade', 'Kai');
+joins({ id: (db.prepare('SELECT id FROM circles WHERE owner_id = ?').get(u.Ivan) as { id: string }).id, owner: 'Ivan' }, 'Jade', 'Kai');
 for (const p of ['Ivan', 'Jade', 'Kai']) { free(p, '2026-12-16', 'night'); free(p, '2026-12-17', 'night'); }
 plus('Jade', ramen, T0);
 E.tick(T0);
@@ -345,4 +352,34 @@ for (const o of outputs) {
     for (const n of others) assert.ok(!JSON.stringify(item).includes(n), `${o.who}: a proposal before confirmation names only the wish owner`);
   }
 }
+// --- Wake webhook: only public https hosts; content-free, signed, at most one a minute, off after 5 failures ---
+const W = await import('./wake.ts');
+const { createHmac } = await import('node:crypto');
+for (const [a, pub] of [['8.8.8.8', true], ['2606:4700::1111', true], ['127.0.0.1', false], ['10.1.2.3', false], ['169.254.169.254', false],
+  ['192.168.1.1', false], ['100.64.0.1', false], ['::1', false], ['::ffff:10.0.0.1', false], ['fd00::1', false], ['fe80::1', false], ['not-an-ip', false]] as const) {
+  assert.equal(W.isPublic(a), pub, a);
+}
+for (const bad of ['http://a.example/x', 'https://127.0.0.1/x', 'https://[::1]/x', 'https://a.example:8443/x', 'https://localhost/x', 'https://u:p@a.example/x', 'ftp://a.example', 'x']) {
+  assert.ok(W.urlError(bad), bad);
+}
+assert.equal(W.urlError('https://a.example/hook?x=1'), null);
+const wakes: { url: string; headers: Record<string, string>; body: string }[] = [];
+W.out.send = async (url, headers, body) => { wakes.push({ url, headers, body }); return wakes.length === 1 ? 200 : 500; };
+const settle = () => new Promise((r) => setTimeout(r, 5));
+const [w1, w2] = [createUser('Wim').id, createUser('Wen').id];
+assert.equal(typeof E.joinCircle(w2, (E.createInvite(w1, null, null, null, T0) as { token: string }).token, T0), 'object');
+const secret = W.newSecret();
+db.prepare("UPDATE users SET wake_url = 'https://a.example/h', wake_token = 'k1', wake_headers = ?, wake_secret = ? WHERE id = ?").run('{"x-beta":"1"}', secret, w2);
+const TW = T0 + 1000 * MIN;
+assert.equal(typeof E.sendMessage(w1, w2, '週六打球？', TW), 'object');
+assert.equal(wakes.length, 1, 'a message wakes the receiver');
+const call = wakes[0];
+assert.deepEqual([call.url, call.headers.authorization, call.headers['x-beta']], ['https://a.example/h', 'Bearer k1', '1']);
+assert.ok(!/Wim|打球/.test(call.body) && /get_updates/.test(call.body), 'the wake call carries no user content');
+assert.equal(call.headers['webhook-signature'], 'v1,' + createHmac('sha256', Buffer.from(secret.slice(6), 'base64'))
+  .update(`${call.headers['webhook-id']}.${call.headers['webhook-timestamp']}.${call.body}`).digest('base64'), 'signed as in Standard Webhooks');
+E.sendMessage(w1, w2, '第二則', TW + 10e3);
+assert.equal(wakes.length, 1, 'at most one wake a minute');
+for (let i = 1; i <= 6; i++) { W.wake(w2, TW + i * 2 * MIN); await settle(); }
+assert.equal(wakes.length, 6, 'after 5 failed calls in a row the webhook is switched off');
 console.log('ENGINE OK');

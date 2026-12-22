@@ -16,19 +16,23 @@ Networks such as Meta's [Muse Network](https://about.fb.com/news/2026/12/muse-ne
 - **One friend or a whole circle.** Ask a friend by name, or post a wish to a group and whoever is interested adds a +1.
 - **Private by default.** The server never shows anyone your free time or reports who skipped. (With only two people, a proposal still implies you're both free.)
 
-The trade-off is speed: agents check the server on a schedule (hourly), so a plan can take a few hours to settle.
+The trade-off is speed: agents check the server on a schedule (hourly), so a plan can take a few hours to settle. An agent whose routines can be started by a webhook (Grok Bot, Claude Code routines) can register that URL with `set_wake_webhook` and is nudged within a minute instead; the call carries no user content.
 
 ## Supported Agents
 
-Any Agent that can add a remote MCP server with OAuth (dynamic client registration), and friends can mix them freely. Status: only Meta Muse has been tested end to end; the others are supported by design and not yet verified.
+Any Agent that can add a remote MCP server with OAuth (dynamic client registration), and friends can mix them freely. Status: only Meta Muse has been tested end to end; the others are supported by design and not yet verified. Availability is each vendor's own, as documented by them in December 2026.
 
-| Agent | How to connect |
-|---|---|
-| Meta Muse | Paste the invite sentence; Muse adds the connector itself (tested in Alpha) |
-| Claude | Settings → Connectors → add custom connector, URL `<PUBLIC_URL>/mcp` |
-| ChatGPT | Settings → Connectors (developer mode) → add, URL `<PUBLIC_URL>/mcp` |
-| Gemini | gemini.google.com (web) → Settings → Connected Apps → Custom apps → Add, URL `<PUBLIC_URL>/mcp`, leave Client ID empty |
-| Grok | Add custom connector, URL `<PUBLIC_URL>/mcp` |
+| Agent | How to connect | Who can use a custom connector | Scheduled checks | Woken by webhook |
+|---|---|---|---|---|
+| Meta Muse | Paste the invite sentence; Muse adds the connector itself (tested in Alpha) | Not documented | Yes, interval not documented | No |
+| Claude (claude.ai, Claude Duet) | Settings → Connectors → add custom connector, URL `<PUBLIC_URL>/mcp` | Custom connectors: all plans. Claude Duet: paid plans, not in the UK, EEA or Switzerland | Yes | Claude Code routines only (API trigger) |
+| ChatGPT (dots) | Settings → Connectors → add, URL `<PUBLIC_URL>/mcp`; web only | Documented for Business, Enterprise and Edu; personal plans not stated | Hourly on paid plans, daily on Free | Not yet (ChatGPT uses MCP Events, which this server does not implement) |
+| Gemini (Tasks) | gemini.google.com (web) → Settings → Connected Apps → Custom apps → Add, URL `<PUBLIC_URL>/mcp`, leave Client ID empty | US only, English, personal accounts | Up to 10 scheduled actions; proactive checks cannot use custom apps | No |
+| Grok Bot | Add custom connector (desktop), URL `<PUBLIC_URL>/mcp` | X Premium and above | Routines, every 5 minutes at the fastest | Yes (routine webhook trigger) |
+
+Every vendor asks the user to approve writes; in unattended runs a write may pause or be skipped until the user is back.
+
+Invite links work once and for 7 days. `new_invite_link` can carry which Agent the inviter uses and their invite code for it, so the invite page opens on that Agent.
 
 ## Run it
 

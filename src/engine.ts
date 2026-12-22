@@ -7,6 +7,7 @@
 // the wish (friends in the circles it was made for, or asked by name). Who is free is never shown to anyone.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { config, SLOTS, SLOT_LABELS, type Slot } from './config.ts';
+import { wake } from './wake.ts';
 import { db } from './db.ts';
 import { LINK } from './auth.ts';
 import { taipeiDate } from './time.ts';
@@ -51,6 +52,7 @@ type Refs = { proposal_id?: string; wish_id?: string; other_id?: string; circle_
 function addEvent(userId: string, kind: string, now: number, r: Refs = {}) {
   db.prepare('INSERT INTO events (id, user_id, proposal_id, wish_id, other_id, circle_id, kind, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(randomUUID(), userId, r.proposal_id ?? null, r.wish_id ?? null, r.other_id ?? null, r.circle_id ?? null, kind, iso(now));
+  wake(userId, now);
 }
 const lastEvent = (userId: string, pid: string) =>
   (db.prepare(`SELECT kind FROM events WHERE user_id = ? AND proposal_id = ? AND kind IN (${PROPOSAL_KINDS.map(() => '?').join(',')})
@@ -87,19 +89,36 @@ export function unfriend(a: string, b: string) {
 
 export const newToken = () => randomBytes(12).toString('base64url'); // 16 chars
 
-/** Invite link: become friends with its owner and land in that circle. The joiner never sees the circle's name. */
+export const AGENTS = ['muse', 'claude', 'chatgpt', 'gemini', 'grok'] as const;
+type Invite = { owner_id: string; circle_id: string | null; agent: string | null; agent_code: string | null };
+
+/** A new invite link: works once, for config.inviteDays. At most 50 unused ones per user. */
+export function createInvite(ownerId: string, circleId: string | null, agent: string | null, agentCode: string | null, now: number): { token: string } | string {
+  const live = db.prepare('SELECT COUNT(*) AS n FROM invites WHERE owner_id = ? AND expires_at > ?').get(ownerId, iso(now)) as { n: number };
+  if (live.n >= 50) return 'too many unused invite links; wait until some are used or expire';
+  const token = newToken();
+  db.prepare('INSERT INTO invites (token, owner_id, circle_id, agent, agent_code, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(token, ownerId, circleId, agent, agentCode, iso(now + config.inviteDays * 24 * H));
+  return { token };
+}
+
+export const liveInvite = (token: string, now: number) =>
+  db.prepare('SELECT owner_id, circle_id, agent, agent_code FROM invites WHERE token = ? AND expires_at > ?').get(token, iso(now)) as Invite | undefined;
+
+/** Uses up an invite link: become friends with its owner and land in their circle, if it names one. The joiner never sees the circle's name. */
 export function joinCircle(userId: string, token: string, now: number): { inviter: string } | string {
-  const c = db.prepare('SELECT id, owner_id FROM circles WHERE invite_token = ?').get(token) as { id: string; owner_id: string } | undefined;
-  if (!c) return 'invite not found; ask your friend for the link again';
+  const c = liveInvite(token, now);
+  if (!c) return 'invite not found, already used, or expired; ask your friend for a new link';
   if (c.owner_id === userId) return 'this is your own invite link; send it to friends instead';
   tx(() => {
-    if (!areFriends(userId, c.owner_id)) {
+    db.prepare('DELETE FROM invites WHERE token = ?').run(token);
+    const fresh = !areFriends(userId, c.owner_id);
+    if (fresh) {
       befriend(userId, c.owner_id);
       addEvent(userId, 'friend_added', now, { other_id: c.owner_id });
     }
-    if (db.prepare('INSERT OR IGNORE INTO memberships (circle_id, user_id) VALUES (?, ?)').run(c.id, userId).changes) {
-      addEvent(c.owner_id, 'friend_joined', now, { other_id: userId, circle_id: c.id });
-    }
+    const landed = c.circle_id && db.prepare('INSERT OR IGNORE INTO memberships (circle_id, user_id) VALUES (?, ?)').run(c.circle_id, userId).changes;
+    if (landed || fresh) addEvent(c.owner_id, 'friend_joined', now, { other_id: userId, circle_id: c.circle_id ?? undefined });
   });
   return { inviter: nameOf(c.owner_id) };
 }
@@ -113,7 +132,8 @@ const msgView = (userId: string, m: Msg) =>
 
 export function sendMessage(from: string, to: string, text: string, now: number): { message_id: string } | string {
   if (!areFriends(from, to)) return 'person_id is not a friend of the user; use get_my_circles';
-  // Links are the receiver's call (set_message_settings); off unless they turned it on.
+  // The receiver decides (set_message_settings): no messages at all, or no links (the default).
+  if (!has('SELECT 1 FROM users WHERE id = ? AND accept_messages = 1', to)) return 'this friend is not accepting messages';
   if (LINK.test(text) && !has('SELECT 1 FROM users WHERE id = ? AND accept_links = 1', to)) {
     return 'this friend does not accept links in messages; send it without the link';
   }
@@ -121,6 +141,7 @@ export function sendMessage(from: string, to: string, text: string, now: number)
   if (recent.n >= config.messagesPerHour) return 'too many messages this hour; try again later';
   const id = randomUUID();
   db.prepare('INSERT INTO messages (id, from_id, to_id, text, created_at) VALUES (?, ?, ?, ?, ?)').run(id, from, to, text, iso(now));
+  wake(to, now);
   return { message_id: id };
 }
 
@@ -130,6 +151,12 @@ export function messagesWith(userId: string, otherId: string) {
   return (db.prepare(`SELECT id, from_id, text, created_at FROM messages
     WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY created_at DESC, rowid DESC LIMIT 30`)
     .all(userId, otherId, otherId, userId) as Msg[]).reverse().map((m) => msgView(userId, m));
+}
+
+/** Either side can erase the whole thread, for both. */
+export function deleteMessages(userId: string, otherId: string): number {
+  return db.prepare('DELETE FROM messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)')
+    .run(userId, otherId, otherId, userId).changes as number;
 }
 
 // --- the pool -----------------------------------------------------------------
@@ -424,6 +451,7 @@ export function tick(now: number) {
   const yesterday = taipeiDate(new Date(now - 24 * H));
   db.prepare('DELETE FROM busy WHERE date < ?').run(today);
   db.prepare('DELETE FROM messages WHERE created_at < ?').run(iso(now - config.messageDays * 24 * H));
+  db.prepare('DELETE FROM invites WHERE expires_at <= ?').run(iso(now));
   // Wishes with no plan leave the pool after WISH_POOL_DAYS; the owner's Agent asks whether to renew.
   const stale = db.prepare(`SELECT id, user_id FROM wishes w WHERE status = 'open' AND pooled_at < ?
     AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.wish_id = w.id AND p.status IN ('open','cooling'))`)
@@ -566,7 +594,7 @@ export function updatesFor(userId: string, now: number) {
       if (!areFriends(userId, e.other_id!)) return [];
       const circle = e.circle_id && (db.prepare('SELECT name FROM circles WHERE id = ?').get(e.circle_id) as { name: string } | undefined)?.name;
       return [{ ...base, message: e.kind === 'friend_joined'
-        ? `${nameOf(e.other_id!)} 透過你的連結加入了，已放進「${circle}」。`
+        ? `${nameOf(e.other_id!)} 透過你的連結加入了${circle ? `，已放進「${circle}」` : ''}。`
         : `你和 ${nameOf(e.other_id!)} 成為好友。` }];
     }
     return [];
@@ -574,6 +602,7 @@ export function updatesFor(userId: string, now: number) {
   // Messages from friends. `message` is ours; `text` is the friend's words and stays in its own field.
   const msgs = db.prepare(`SELECT m.id, m.from_id, m.text, m.created_at FROM messages m
     JOIN friends f ON f.user_id = m.to_id AND f.friend_id = m.from_id
+    JOIN users me ON me.id = m.to_id AND me.accept_messages = 1
     WHERE m.to_id = ? AND m.created_at > ? ORDER BY m.created_at, m.rowid`).all(userId, since) as Msg[];
   for (const m of msgs) {
     out.push({ update_id: `msg-${m.id}`, kind: 'message', message: `${nameOf(m.from_id)} 傳了訊息給你。`, person_id: m.from_id, ...msgView(userId, m) });

@@ -8,6 +8,7 @@ if (!/^[0-9a-f]{64}$/.test(config.dbKey)) throw new Error('DB_KEY must be 64 hex
 export const db = new Database(config.dbPath);
 db.pragma("cipher='sqlcipher'");
 db.pragma(`key="x'${config.dbKey}'"`); // raw 256-bit key; a wrong key fails on the first read below
+db.pragma('secure_delete = ON'); // deleted rows (messages, past busy marks) are overwritten, not just unlinked
 
 const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
 
@@ -120,6 +121,16 @@ CREATE TABLE IF NOT EXISTS messages (
   text TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+-- One row per invite link: single use (deleted when used), gone after INVITE_DAYS. agent/agent_code: the inviter's
+-- Agent product and their invite code for it, shown on the invite page.
+CREATE TABLE IF NOT EXISTS invites (
+  token TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id),
+  circle_id TEXT REFERENCES circles(id),
+  agent TEXT,
+  agent_code TEXT,
+  expires_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS messages_to ON messages (to_id, created_at);
 CREATE TABLE IF NOT EXISTS plus_ones (
   wish_id TEXT NOT NULL REFERENCES wishes(id),
@@ -182,6 +193,14 @@ CREATE INDEX IF NOT EXISTS memberships_user ON memberships (user_id);
 for (const [table, col, def] of [
   ['users', 'checked_through', 'TEXT'], ['users', 'last_polled_at', 'TEXT'], ['users', 'browser_hash', 'TEXT'],
   ['users', 'accept_links', 'INTEGER NOT NULL DEFAULT 0'], // messages with links are refused unless the receiver turned this on
+  ['users', 'agent', 'TEXT'], ['users', 'agent_code', 'TEXT'], // the user's Agent product and their invite code for it, put on their invite pages
+  // wake webhook (wake.ts). The token has to be stored readable to be sent; it is protected by the database encryption.
+  ['users', 'wake_url', 'TEXT'], ['users', 'wake_token', 'TEXT'], ['users', 'wake_headers', 'TEXT'], ['users', 'wake_secret', 'TEXT'],
+  ['users', 'wake_fails', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'wake_at', 'INTEGER NOT NULL DEFAULT 0'],
+  ['users', 'accept_messages', 'INTEGER NOT NULL DEFAULT 1'], // the receiver's off switch for all messages
 ]) {
   if (!cols(table).includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }
+
+// Fold the write-ahead log into the main file at start, so a copy of the .db file alone is a usable backup.
+db.pragma('wal_checkpoint(TRUNCATE)');

@@ -22,7 +22,8 @@ export const config = {
   refillBeforeEventHours: num('REFILL_BEFORE_EVENT_HOURS', 24),
   offlineHours: num('OFFLINE_HOURS', 3), // an Agent that hasn't pulled updates this long is left out of matching
   wishPoolDays: num('WISH_POOL_DAYS', 30), // a wish with no plan leaves the pool after this; the Agent asks whether to renew
-  messageDays: num('MESSAGE_DAYS', 30), // messages between friends are deleted after this
+  messageDays: num('MESSAGE_DAYS', 7), // messages between friends are deleted after this
+  inviteDays: num('INVITE_DAYS', 7), // an invite link works once and stops working after this
   messagesPerHour: num('MESSAGES_PER_HOUR', 30), // per sender
   tickSeconds: num('TICK_SECONDS', 60),
   updatesLookbackHours: num('UPDATES_LOOKBACK_HOURS', 48),

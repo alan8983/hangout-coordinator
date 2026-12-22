@@ -30,8 +30,15 @@ export function issueToken(userId: string): string {
  * Returns the cleaned text, or null if it is not allowed.
  */
 export const LINK = /:\/\/|www\.|\.(com|net|org|io|ai|app|dev|me|ly|co|tw|cc|xyz)\b/i;
+/**
+ * Removes characters a person cannot see but a model still reads: zero-width and bidi controls, Unicode tags,
+ * private use, unassigned, lone surrogates, and the variation-selector supplement. These are the usual carriers for
+ * instructions hidden inside harmless-looking text. (Joined emoji fall apart into their parts; that is the price.)
+ */
+export const visible = (s: string) => s.replace(/[\p{Cf}\p{Co}\p{Cn}\p{Cs}\u{E0100}-\u{E01EF}]/gu, '');
 export function shortText(s: string): string | null {
   const t = s.trim();
+  if (visible(t) !== t) return null;
   if (!t || [...t].length > 20 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(t)) return null;
   if (LINK.test(t)) return null;
   return t;
