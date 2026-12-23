@@ -233,7 +233,7 @@ function recipients(wishId: string): string[] {
 /** +1s from people who still receive the wish, in the order they came. */
 export function plusOners(wishId: string): string[] {
   const r = new Set(recipients(wishId));
-  return (db.prepare('SELECT user_id FROM plus_ones WHERE wish_id = ? ORDER BY created_at, rowid').all(wishId) as { user_id: string }[])
+  return (db.prepare('SELECT user_id FROM plus_ones WHERE wish_id = ? AND active = 1 ORDER BY created_at, rowid').all(wishId) as { user_id: string }[])
     .map((x) => x.user_id).filter((id) => r.has(id));
 }
 export const plusOneNames = (wishId: string) => names(plusOners(wishId));
@@ -261,8 +261,13 @@ export function plusOne(userId: string, wishId: string, on: boolean, now: number
   const w = getWish(wishId);
   if (!w || w.status !== 'open' || !recipients(wishId).includes(userId)) return 'no such wish in your pool; use get_wish_pool';
   tx(() => {
-    if (!on) { db.prepare('DELETE FROM plus_ones WHERE wish_id = ? AND user_id = ?').run(wishId, userId); return; }
-    if (!db.prepare('INSERT OR IGNORE INTO plus_ones (wish_id, user_id, created_at) VALUES (?, ?, ?)').run(wishId, userId, iso(now)).changes) return;
+    // Soft delete: keep the row (active = 0) so created_at survives a toggle.
+    if (!on) { db.prepare('UPDATE plus_ones SET active = 0 WHERE wish_id = ? AND user_id = ?').run(wishId, userId); return; }
+    if (has('SELECT 1 FROM plus_ones WHERE wish_id = ? AND user_id = ? AND active = 1', wishId, userId)) return; // already +1'd
+    // A new +1 arms matching (fresh created_at); reactivating a toggled-off +1 keeps the old created_at, so an off/on
+    // toggle cannot re-arm match() to map a friend's free time slot by slot.
+    db.prepare(`INSERT INTO plus_ones (wish_id, user_id, created_at, active) VALUES (?, ?, ?, 1)
+      ON CONFLICT (wish_id, user_id) DO UPDATE SET active = 1`).run(wishId, userId, iso(now));
     // A late +1 who is free at a proposal still open for replies gets it too.
     const p = db.prepare("SELECT * FROM proposals WHERE wish_id = ? AND status IN ('open','cooling')").get(wishId) as Proposal | undefined;
     if (p && now < Date.parse(p.deadline_at) && !has('SELECT 1 FROM proposal_members WHERE proposal_id = ? AND user_id = ?', p.id, userId)

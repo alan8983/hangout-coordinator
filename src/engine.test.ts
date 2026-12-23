@@ -436,4 +436,49 @@ E.sendMessage(w1, w2, '第二則', TW + 10e3);
 assert.equal(wakes.length, 1, 'at most one wake a minute');
 for (let i = 1; i <= 6; i++) { W.wake(w2, TW + i * 2 * MIN); await settle(); }
 assert.equal(wakes.length, 6, 'after 5 failed calls in a row the webhook is switched off');
+
+// --- R1 regression: a +1 toggle must not re-arm match() to probe a friend's free time slot by slot ---
+{
+  const owner = createUser('ProbeOwner').id, spy = createUser('ProbeSpy').id;
+  issueKey(owner); issueKey(spy);
+  const pc = crypto.randomUUID();
+  db.prepare('INSERT INTO circles (id, owner_id, name, invite_token) VALUES (?, ?, ?, ?)').run(pc, owner, 'spy-circle', E.newToken());
+  db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id) VALUES (?, ?)').run(owner, spy);
+  db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id) VALUES (?, ?)').run(spy, owner);
+  db.prepare('INSERT INTO memberships (circle_id, user_id) VALUES (?, ?)').run(pc, spy);
+  // make exactly the listed [date, slot] cells free through 12/28 (same shape as free() above, but by raw id)
+  const setFree = (id: string, cells: [string, string][]) => {
+    db.prepare('DELETE FROM templates WHERE user_id = ?').run(id);
+    db.prepare('DELETE FROM busy WHERE user_id = ?').run(id);
+    for (const [date, slot] of cells) db.prepare('INSERT OR IGNORE INTO templates (user_id, weekday, slot) VALUES (?, ?, ?)').run(id, new Date(date).getUTCDay(), slot);
+    for (let d = Date.parse('2026-12-13'); d <= Date.parse('2026-12-28'); d += 86400e3) {
+      const date = new Date(d).toISOString().slice(0, 10);
+      for (const [fd, slot] of cells) if (new Date(fd).getUTCDay() === new Date(date).getUTCDay() && date !== fd) {
+        db.prepare('INSERT OR IGNORE INTO busy (user_id, date, slot) VALUES (?, ?, ?)').run(id, date, slot);
+      }
+    }
+    db.prepare("UPDATE users SET checked_through = '2026-12-28', last_polled_at = '2099-01-01T00:00:00.000Z' WHERE id = ?").run(id);
+  };
+  const SA: [string, string] = ['2026-12-20', 'afternoon'], SB: [string, string] = ['2026-12-21', 'afternoon'];
+  setFree(owner, [SA, SB]); // owner free at both candidate slots
+  setFree(spy, [SA]);       // spy free only at slot A for now
+  const probe = crypto.randomUUID(), at = new Date(T0).toISOString();
+  db.prepare(`INSERT INTO wishes (id, user_id, text, min_people, max_people, status, pooled_at, created_at)
+    VALUES (?, ?, '探測', 2, 2, 'open', ?, ?)`).run(probe, owner, at, at);
+  db.prepare('INSERT INTO wish_circles (wish_id, circle_id) VALUES (?, ?)').run(probe, pc);
+
+  assert.equal(E.plusOne(spy, probe, true, T0), null);
+  E.tick(T0 + MIN);
+  const first = proposalsOf(probe);
+  assert.deepEqual([first.length, first[0]?.date, first[0]?.slot], [1, '2026-12-20', 'afternoon'],
+    'spy +1 forms one proposal at slot A: the single acknowledged two-person leak');
+  E.tick(T0 + 3 * 60 * MIN); // unanswered -> the proposal expires
+  assert.equal(proposalsOf(probe)[0].status, 'expired');
+  // spy toggles +1 off, moves their free slot to B, toggles back on
+  assert.equal(E.plusOne(spy, probe, false, T0 + 181 * MIN), null);
+  setFree(spy, [SB]);
+  assert.equal(E.plusOne(spy, probe, true, T0 + 182 * MIN), null);
+  E.tick(T0 + 183 * MIN);
+  assert.equal(proposalsOf(probe).length, 1, 'a +1 toggle must not re-arm matching: the spy cannot probe slot B');
+}
 console.log('ENGINE OK');
