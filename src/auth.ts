@@ -98,6 +98,9 @@ export function disconnectAgent(user: User, id: string): string | null {
   db.prepare('DELETE FROM link_codes WHERE user_id = ?').run(user.id);
   db.prepare('DELETE FROM invites WHERE owner_id = ?').run(user.id);
   if (cols('oauth_codes').length) db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').run(user.id);
+  // Also drop the remembered-browser cookie: a device that once consented in a browser could otherwise one-click a new
+  // token right back after this Agent is disconnected.
+  db.prepare('UPDATE users SET browser_hash = NULL WHERE id = ?').run(user.id);
   return null;
 }
 

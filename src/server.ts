@@ -60,19 +60,24 @@ http
       if (url.pathname === '/healthz') return send(res, 200, '{"ok":true}');
       if (url.pathname !== '/mcp') return (await handleOAuth(req, res, url)) || (await handleWeb(req, res, url)) || send(res, 404);
 
-      const user = authenticate(req);
-      if (!user) {
+      // Stateless JSON transport: only POST carries a request. A GET would open a server→client SSE stream the SDK keeps
+      // alive, which a token holder could open 60/min and never close (even after revoke) — so refuse non-POST outright.
+      if (req.method !== 'POST') return send(res, 405, '{"error":"method not allowed"}');
+      const user0 = authenticate(req);
+      if (!user0) {
         // Points OAuth-capable clients at our authorization server (MCP auth spec).
         res.setHeader('www-authenticate', `Bearer resource_metadata="${resourceMetadataUrl()}"`);
         return send(res, 401, '{"error":"unauthorized"}');
       }
       // Count 1 up front: a malformed or oversized body still costs the account, and an already-over account is turned
       // away before we read it. A JSON-RPC batch adds the rest below (the SDK runs each element as its own tool call).
-      if (overLimit(user.id)) return send(res, 429, '{"error":"too many requests, try again in a minute"}');
-      const body = req.method === 'POST' ? await readJson(req) : undefined;
-      // Re-check auth after the body: a token revoked (disconnect / rekey) while the request was held open mid-stream
-      // must not keep running — otherwise it could mint a fresh connect code that outlives the revocation.
-      if (body !== undefined && !authenticate(req)) return send(res, 401, '{"error":"unauthorized"}');
+      if (overLimit(user0.id)) return send(res, 429, '{"error":"too many requests, try again in a minute"}');
+      const body = await readJson(req);
+      // Re-authenticate after the body and use THIS result: a token revoked (disconnect / rekey) while the request was
+      // held open mid-stream must not keep running, and the fresh user also reflects a primary-Agent takeover that
+      // happened meanwhile (otherwise a stale primary flag would let it set the wake webhook / report the calendar).
+      const user = authenticate(req);
+      if (!user || user.id !== user0.id) return send(res, 401, '{"error":"unauthorized"}');
       if (Array.isArray(body) && body.length > 1 && overLimit(user.id, body.length - 1)) {
         return send(res, 429, '{"error":"too many requests, try again in a minute"}');
       }
