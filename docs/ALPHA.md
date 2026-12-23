@@ -1,8 +1,8 @@
 # Pal-Bridge Alpha 操作手冊
 
-對象：Alan（營運者）。正式站 `https://tac-vm.duckdns.org/hangout/`，跑在 Oracle VM（`ssh oci`）上。
+對象：Alan（營運者）。正式站 `https://tac-vm.duckdns.org/pal-bridge/`，跑在 Oracle VM（`ssh oci`）上。
 
-專案在 2026-12-23 改名為 Pal-Bridge。網址路徑 `/hangout`、VM 上的 `~/hangout-coordinator` 和 `~/hangout-data`、服務名稱 `hangout`、排程 `hangout-backup`、備份資料夾都沿用舊名：改了會讓已經接上的 Agent 和備份斷掉。
+專案在 2026-12-23 改名為 Pal-Bridge，網址、VM 資料夾、服務、備份排程和 GitHub repo 都換了新名。舊網址 `/hangout` 還通，指到同一個服務，已經接上的 Agent 不用做任何事；要換到新網址時照下面「換網址或重新接上」。
 
 ## 開跑前（一次性）
 
@@ -11,8 +11,8 @@ Alpha 不用帳號密碼：點邀請連結 → 把那一句話貼給自己的 Ag
 1. 在 VM 填聯絡信箱（會顯示在隱私權政策和服務條款頁，送審也需要）：
    ```sh
    ssh oci
-   nano ~/hangout-data/env     # 填 CONTACT_EMAIL=
-   systemctl --user restart hangout
+   nano ~/pal-bridge-data/env     # 填 CONTACT_EMAIL=
+   systemctl --user restart pal-bridge
    ```
 2. Alan 自己先走一次：接上 Muse → 答週模板、據點、讀行事曆。Agent 現在還會問要不要建圈子、盤點常互動的朋友，第一輪可以先說不用。
 3. 請 Agent 替那位朋友產一條邀請連結（一條只能用一次，7 天內有效），自己傳給對方。用連結加入的人會變成你的好友。
@@ -57,20 +57,33 @@ Alpha 不用帳號密碼：點邀請連結 → 把那一句話貼給自己的 Ag
 
 ```sh
 ssh oci
-cd ~/hangout-coordinator
-set -a; . ~/hangout-data/env; set +a
+cd ~/pal-bridge
+set -a; . ~/pal-bridge-data/env; set +a
 export PATH=~/opt/node-v22.22.1-linux-arm64/bin:$PATH
 ```
 
 | 目的 | 指令 |
 |---|---|
-| 服務狀態 | `systemctl --user status hangout` |
-| 看 log（tick 錯誤、500） | `journalctl --user -u hangout -n 100 --no-pager` |
+| 服務狀態 | `systemctl --user status pal-bridge` |
+| 看 log（tick 錯誤、500） | `journalctl --user -u pal-bridge -n 100 --no-pager` |
 | **隱私檢查** | `npm run -s privacy-check` → 要看到 `PRIVACY OK` |
-| 線上 smoke test | `npm run check -- https://tac-vm.duckdns.org/hangout <key>` |
+| 線上 smoke test | `npm run check -- https://tac-vm.duckdns.org/pal-bridge <key>` |
 | 手動建使用者（例如送審用的測試帳號） | `npm run add-user -- "名字"`，印出一次性的 key |
+| 產生連接碼，讓某人的 Agent 接回原本的帳號 | `npm run link-code -- "暱稱"`，印出 10 分鐘有效的連接碼 |
 | 有人 key 弄丟或外流 | `npm run rekey -- "暱稱"`，印出新 key，舊的立刻失效。把新 key 私訊給本人，請他在 Muse 的 connector 設定換掉 |
 | 部署新版（在筆電 repo 根目錄） | commit 後 `sh deploy/deploy.sh` |
+
+## 換網址或重新接上
+
+**不要在授權頁重填暱稱，那樣會變成另一個新帳號，好友和願望都不在裡面。** 一律用連接碼：
+
+1. 拿連接碼：原本的 Agent 還連得上，就跟它說「我要接另一個 Agent」；連不上，由營運者跑 `npm run link-code -- "暱稱"`。
+2. 在 Agent 裡新增 connector，網址填 `https://tac-vm.duckdns.org/pal-bridge/mcp`。
+3. 授權頁展開「我已經用別的 Agent 連過」，填連接碼。
+4. 跟新接上的 Agent 說「以後由你負責通知」，它才會接手通知和行事曆。
+5. 確認它說得出你的好友，再移除舊的 connector。
+
+所有人都換完之後，才拿掉 Caddyfile 裡 `/hangout` 的三段設定。
 
 ## 看流程進度（SQL）
 
@@ -99,7 +112,7 @@ console.table(db.prepare(process.argv[1]).all())" "<SQL>"
 
 ## Alpha 時間參數
 
-在 `~/hangout-data/env` 改完要 `systemctl --user restart hangout`。
+在 `~/pal-bridge-data/env` 改完要 `systemctl --user restart pal-bridge`。
 
 | 參數 | Alpha | 正式預設 |
 |---|---|---|
@@ -115,29 +128,29 @@ Muse 每小時才拉一次，所以回覆期限低於 2 小時的話，朋友可
 
 ## 備份
 
-筆電的 Windows 工作排程器每天 12:30 跑 `deploy/backup.sh`（工作名稱 `hangout-backup`，當時沒開機就等開機後補跑），從 VM 抓一份加密的資料庫快照到 `D:\Backups\hangout-coordinator`，只留最新 7 份。結果記在同資料夾的 `backup.log`。
+筆電的 Windows 工作排程器每天 12:30 跑 `deploy/backup.sh`（工作名稱 `pal-bridge-backup`，當時沒開機就等開機後補跑），從 VM 抓一份加密的資料庫快照到 `D:\Backups\pal-bridge`，只留最新 7 份。結果記在同資料夾的 `backup.log`。
 
-**`DB_KEY` 要另外保管。** 它只在 VM 的 `~/hangout-data/env` 裡，VM 壞掉又沒有這把金鑰，備份就打不開。在筆電執行下面這行會把它放進剪貼簿（不會顯示），貼進密碼管理器，不要存在 D 槽：
+**`DB_KEY` 要另外保管。** 它只在 VM 的 `~/pal-bridge-data/env` 裡，VM 壞掉又沒有這把金鑰，備份就打不開。在筆電執行下面這行會把它放進剪貼簿（不會顯示），貼進密碼管理器，不要存在 D 槽：
 
 ```sh
-ssh oci "sed -n 's/^DB_KEY=//p' ~/hangout-data/env" | clip
+ssh oci "sed -n 's/^DB_KEY=//p' ~/pal-bridge-data/env" | clip
 ```
 
-還原：`systemctl --user stop hangout` → 把備份檔傳成 `~/hangout-data/hc.db`，刪掉舊的 `hc.db-wal`、`hc.db-shm` → `systemctl --user start hangout`。
+還原：`systemctl --user stop pal-bridge` → 把備份檔傳成 `~/pal-bridge-data/hc.db`，刪掉舊的 `hc.db-wal`、`hc.db-shm` → `systemctl --user start pal-bridge`。
 
 ## 出事時
 
 | 狀況 | 處理 |
 |---|---|
-| 網站打不開 | `systemctl --user restart hangout`，再看 log。Caddy 在 Docker 容器 `caddy` 裡，路由寫在 `/opt/floorplan/caddy/Caddyfile` |
+| 網站打不開 | `systemctl --user restart pal-bridge`，再看 log。Caddy 在 Docker 容器 `caddy` 裡，路由寫在 `/opt/floorplan/caddy/Caddyfile` |
 | 有人的 key 外流 | `npm run rekey -- "暱稱"`（見上方常用指令） |
 | 有人按了兩次連結，變成兩個帳號 | 先問我（Claude），刪掉沒在用的那個 |
 | 要刪某人的資料 | 先問我（Claude）。目前沒有刪除指令，要手動 SQL，牽涉多張表 |
-| 改了資料表結構 | Alpha 沒有 migration：確認沒有要留的資料後，停服務、刪 `~/hangout-data/hc.db*`、重啟 |
+| 改了資料表結構 | Alpha 沒有 migration：確認沒有要留的資料後，停服務、刪 `~/pal-bridge-data/hc.db*`、重啟 |
 
 ## Alpha 結束
 
-1. 照隱私權政策的承諾刪資料：停服務 → 刪 `~/hangout-data/hc.db*` 和 `~/hangout-data/backup-*`，停掉筆電的 `hangout-backup` 排程並刪 `D:\Backups\hangout-coordinator`。
+1. 照隱私權政策的承諾刪資料：停服務 → 刪 `~/pal-bridge-data/hc.db*` 和 `~/pal-bridge-data/backup-*`，停掉筆電的 `pal-bridge-backup` 排程並刪 `D:\Backups\pal-bridge`。
 2. Spike 清理（如果還沒拆）：`tmux kill-session -t spike`、Caddyfile 拿掉 `/hangout-spike/*` 區塊並 reload、在 Muse 移除 `custom.hangout-spike` connector。
 
 ## 紀錄表

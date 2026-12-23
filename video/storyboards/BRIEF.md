@@ -10,7 +10,7 @@
 - Say "bridge", not "protocol". Never say "end-to-end encrypted", "the server can't read it", or "instant".
 - With two people, never claim that nobody learns who skipped.
 - Still in force: hourly checks, plain-text vendor names without logos, no mention of Muse Network, the release gate (one real run across Muse and another vendor), 60–90 s, English voice with Traditional Chinese subtitles.
-- The GitHub repository URL is still `github.com/alan8983/hangout-coordinator`. Keep the end-card URL easy to swap.
+- The GitHub repository is now `github.com/alan8983/pal-bridge`.
 
 Four models each propose 1–2 storyboards from this same brief. The goal is to define the **style** of the video. Alan picks one direction (or a mix) afterwards.
 

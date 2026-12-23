@@ -1,5 +1,5 @@
 // Alpha step 6: privacy check against a real DB (read-only use of the engine's output functions).
-// On the VM: set -a; . ~/hangout-data/env; set +a; npm run privacy-check
+// On the VM: set -a; . ~/pal-bridge-data/env; set +a; npm run privacy-check
 // Replays what every user would get from get_updates / list_my_plans / get_wish_pool right now and checks:
 //  - no score, skip, member or count data leaves;
 //  - a proposal before confirmation names nobody but the wish owner;

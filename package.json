@@ -8,6 +8,7 @@
     "check": "node src/check.ts",
     "test": "node --disable-warning=ExperimentalWarning src/engine.test.ts && node --disable-warning=ExperimentalWarning src/test.ts",
     "privacy-check": "node --disable-warning=ExperimentalWarning src/privacy-check.ts",
+    "link-code": "node --disable-warning=ExperimentalWarning src/admin.ts link-code",
     "rekey": "node --disable-warning=ExperimentalWarning src/admin.ts rekey"
   },
   "license": "MIT",
@@ -27,6 +28,6 @@
   "description": "A bridge between different people's agents: vendor-neutral MCP server for messages and plans between friends",
   "repository": {
     "type": "git",
-    "url": "https://github.com/alan8983/hangout-coordinator.git"
+    "url": "https://github.com/alan8983/pal-bridge.git"
   }
 }

@@ -32,12 +32,12 @@
 | 名稱 | Pal-Bridge |
 | 一句話 | 你用你的 AI 助理，朋友用朋友的，Pal-Bridge 讓兩邊互相傳訊息、一起約時間。每位好友可以傳什麼給你，由你決定。 |
 | 使用限制（要揭露） | 要有一位好友（邀請連結或自己邀請）才用得到；朋友要有支援自訂 MCP＋OAuth 的 Personal Agent（不限 Muse）；Agent 依排程來拿消息，訊息和邀約可能要一小時以上才送到 |
-| MCP 端點 | `https://tac-vm.duckdns.org/hangout/mcp`（Streamable HTTP，stateless，JSON 回應） |
+| MCP 端點 | `https://tac-vm.duckdns.org/pal-bridge/mcp`（Streamable HTTP，stateless，JSON 回應） |
 | 協定版本 | 2025-06-18、2025-11-25 都支援（SDK 1.32） |
 | 驗證（目前） | OAuth（MCP 標準）；審核測試帳號用 `npm run add-user` 發的 key，只收 `Authorization: Bearer`，伺服器只存 SHA-256 |
-| 網站 | `https://tac-vm.duckdns.org/hangout/` |
-| 隱私權政策 | `https://tac-vm.duckdns.org/hangout/privacy` |
-| 服務條款 | `https://tac-vm.duckdns.org/hangout/terms` |
+| 網站 | `https://tac-vm.duckdns.org/pal-bridge/` |
+| 隱私權政策 | `https://tac-vm.duckdns.org/pal-bridge/privacy` |
+| 服務條款 | `https://tac-vm.duckdns.org/pal-bridge/terms` |
 | 聯絡信箱 | VM 環境變數 `CONTACT_EMAIL`（2026-12-12 時還沒填，送審前確認） |
 
 ## 工具清單

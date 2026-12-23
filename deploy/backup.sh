@@ -3,16 +3,16 @@
 # Pulls a consistent snapshot of the live database from the VM and keeps the newest 7. The file stays encrypted;
 # DB_KEY is never copied here: keep it somewhere else (docs/ALPHA.md), without it a backup cannot be opened.
 set -eu
-dest=${1:-/d/Backups/hangout-coordinator}
+dest=${1:-/d/Backups/pal-bridge}
 mkdir -p "$dest"
 name=hc-$(date +%Y%m%d-%H%M%S).db
 trap 'code=$?; rm -f "$dest/$name.part"; if [ $code != 0 ]; then rm -f "$dest/$name"; echo "$(date) FAILED" >> "$dest/backup.log"; fi' EXIT
 
 ssh -o BatchMode=yes -o ConnectTimeout=20 oci 'set -e
 umask 077
-set -a; . ~/hangout-data/env; set +a
-cd ~/hangout-coordinator
-snap=$(mktemp -u ~/hangout-data/snapshot-XXXXXX)
+set -a; . ~/pal-bridge-data/env; set +a
+cd ~/pal-bridge
+snap=$(mktemp -u ~/pal-bridge-data/snapshot-XXXXXX)
 trap "rm -f $snap" EXIT
 SNAP=$snap ~/opt/node-v22.22.1-linux-arm64/bin/node -e "
 const D = require(\"better-sqlite3-multiple-ciphers\");

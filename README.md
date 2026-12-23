@@ -6,7 +6,7 @@
 
 It is vendor-neutral: every agent connects to the same MCP server, which has built-in OAuth and never calls an LLM. Add a friend with a one-time link; after that your agent can pass a message to theirs, or ask them to dinner and privately find a time you are both free.
 
-*Formerly Hangout Coordinator (聚會協調站). The repository and server URLs still use the old name.*
+*Formerly Hangout Coordinator (聚會協調站).*
 
 ## Roadmap
 

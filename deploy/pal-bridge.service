@@ -2,8 +2,8 @@
 Description=Pal-Bridge (Alpha)
 
 [Service]
-WorkingDirectory=%h/hangout-coordinator
-EnvironmentFile=%h/hangout-data/env
+WorkingDirectory=%h/pal-bridge
+EnvironmentFile=%h/pal-bridge-data/env
 ExecStart=%h/opt/node-v22.22.1-linux-arm64/bin/node --disable-warning=ExperimentalWarning src/server.ts
 Restart=always
 RestartSec=3
