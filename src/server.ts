@@ -28,12 +28,15 @@ function send(res: http.ServerResponse, status: number, body = '') {
 }
 
 // 60 calls per account per minute (SCOPE 資安). ponytail: in-memory fixed window, single process; move to the DB if we ever run more than one.
+// weight counts a JSON-RPC batch as its message count: the SDK executes each element as a separate tool call, so one
+// HTTP request can carry up to MAX_BATCH_SIZE (100) calls. Counting the request as 1 would let a batch bypass the limit 100x.
 const calls = new Map<string, { minute: number; n: number }>();
-function overLimit(userId: string): boolean {
+function overLimit(userId: string, weight = 1): boolean {
   const minute = Math.floor(Date.now() / 60_000);
   const c = calls.get(userId);
-  if (!c || c.minute !== minute) { calls.set(userId, { minute, n: 1 }); return false; }
-  return ++c.n > 60;
+  if (!c || c.minute !== minute) { calls.set(userId, { minute, n: weight }); return weight > 60; }
+  c.n += weight;
+  return c.n > 60;
 }
 
 // Hourly timing line, numbers only: tells us when one process is no longer enough. A tick blocks every request while it runs.
@@ -60,9 +63,11 @@ http
         res.setHeader('www-authenticate', `Bearer resource_metadata="${resourceMetadataUrl()}"`);
         return send(res, 401, '{"error":"unauthorized"}');
       }
-      if (overLimit(user.id)) return send(res, 429, '{"error":"too many requests, try again in a minute"}');
-
       const body = req.method === 'POST' ? await readJson(req) : undefined;
+      // A JSON-RPC batch (array) runs each element as its own tool call, so it counts for its length, not 1.
+      if (overLimit(user.id, Array.isArray(body) ? Math.max(1, body.length) : 1)) {
+        return send(res, 429, '{"error":"too many requests, try again in a minute"}');
+      }
       // Stateless: fresh server + transport per request, so any instance can serve any request.
       const server = new McpServer({ name: 'hangout-coordinator', version: '0.1.0' }, { instructions: INSTRUCTIONS });
       registerTools(server, user);

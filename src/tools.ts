@@ -507,6 +507,11 @@ function registerWishTools(server: McpServer, user: User) {
     },
     async (w) => {
       if (w.min_people > w.max_people) return fail('min_people must be <= max_people');
+      // Cap open wishes per user: invites are capped at 50, wishes were not, so a friend could flood a pool
+      // (and stuff another Agent's context, or lag the synchronous tick).
+      if ((db.prepare("SELECT COUNT(*) AS n FROM wishes WHERE user_id = ? AND status = 'open'").get(user.id) as { n: number }).n >= 50) {
+        return fail('too many wishes in the pool (max 50 open); remove or let some expire first');
+      }
       const people = [...new Set(w.person_ids)];
       if (people.some((p) => !areFriends(user.id, p))) return fail('every person_id must be one of the user\'s friends; use get_my_circles');
       if (people.length && !w.circle_ids && w.min_people > people.length + 1) return fail('min_people is more than the user plus the friends asked');

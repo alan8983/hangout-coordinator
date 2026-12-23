@@ -36,6 +36,10 @@ export function issueKey(userId: string): string {
   db.prepare('DELETE FROM tokens WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM token_keys WHERE user_id = ?').run(userId);
   db.prepare('UPDATE users SET primary_hash = NULL WHERE id = ?').run(userId);
+  // Rekey = lost key / full reset: also kill anything that grants or widens access without the key —
+  // a pending connect code (10 min, full account) and any unused invite links the account handed out.
+  db.prepare('DELETE FROM link_codes WHERE user_id = ?').run(userId);
+  db.prepare('DELETE FROM invites WHERE owner_id = ?').run(userId);
   return issueToken(userId, 'API key');
 }
 
@@ -87,6 +91,9 @@ export function disconnectAgent(user: User, id: string): string | null {
   if (primaryHash(user.id) === t.token_hash) takeOver(user);
   db.prepare('DELETE FROM tokens WHERE token_hash = ?').run(t.token_hash);
   db.prepare('DELETE FROM token_keys WHERE token_hash = ?').run(t.token_hash);
+  // Disconnecting a (possibly compromised) Agent must also kill any pending connect code it minted:
+  // the code grants full account access for 10 minutes and outlived the token without this.
+  db.prepare('DELETE FROM link_codes WHERE user_id = ?').run(user.id);
   return null;
 }
 
