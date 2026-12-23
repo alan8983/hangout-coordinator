@@ -35,11 +35,13 @@ export const keysOf = (userId: string) => db.prepare('SELECT token_hash, pub FRO
 export function issueKey(userId: string): string {
   db.prepare('DELETE FROM tokens WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM token_keys WHERE user_id = ?').run(userId);
-  db.prepare('UPDATE users SET primary_hash = NULL WHERE id = ?').run(userId);
   // Rekey = lost key / full reset: also kill anything that grants or widens access without the key —
-  // a pending connect code (10 min, full account) and any unused invite links the account handed out.
+  // a pending connect code (10 min, full account), unused invite links, an unredeemed OAuth code, the
+  // remembered-browser cookie (one-click re-consent) and the wake webhook (a stored callback the attacker set).
   db.prepare('DELETE FROM link_codes WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM invites WHERE owner_id = ?').run(userId);
+  if (cols('oauth_codes').length) db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').run(userId);
+  db.prepare('UPDATE users SET primary_hash = NULL, browser_hash = NULL, wake_url = NULL, wake_token = NULL, wake_headers = NULL, wake_secret = NULL WHERE id = ?').run(userId);
   return issueToken(userId, 'API key');
 }
 
@@ -91,9 +93,11 @@ export function disconnectAgent(user: User, id: string): string | null {
   if (primaryHash(user.id) === t.token_hash) takeOver(user);
   db.prepare('DELETE FROM tokens WHERE token_hash = ?').run(t.token_hash);
   db.prepare('DELETE FROM token_keys WHERE token_hash = ?').run(t.token_hash);
-  // Disconnecting a (possibly compromised) Agent must also kill any pending connect code it minted:
-  // the code grants full account access for 10 minutes and outlived the token without this.
+  // Disconnecting a (possibly compromised) Agent must also kill everything it could have minted to get back in without
+  // its token: a pending connect code (10 min, full account), an unredeemed OAuth code, and any unused invite links.
   db.prepare('DELETE FROM link_codes WHERE user_id = ?').run(user.id);
+  db.prepare('DELETE FROM invites WHERE owner_id = ?').run(user.id);
+  if (cols('oauth_codes').length) db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').run(user.id);
   return null;
 }
 

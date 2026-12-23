@@ -7,10 +7,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
+import dns from 'node:dns';
 import { config } from './config.ts';
 import { db } from './db.ts';
 import { createUser, issueToken, keysOf, redeemLinkCode, shortText } from './auth.ts';
 import { agentAdded } from './engine.ts';
+import { isPublic } from './wake.ts';
 import { page } from './web.ts';
 
 db.exec(`
@@ -70,9 +72,12 @@ async function redirectUris(clientId: string): Promise<string[] | null> {
   let host: string;
   // "localhost." with a trailing dot is still localhost.
   try { const u = new URL(clientId); if (u.protocol !== 'https:') return null; host = u.hostname.replace(/\.+$/, ''); } catch { return null; }
-  // Never fetch our own machine or a private address by IP. ponytail: a public name resolving to a private IP (DNS
-  // rebinding) still gets through; pin the resolved address with a custom lookup if that ever matters.
+  // Never fetch our own machine or a private address. Reject IP literals and loopback names, then resolve the host and
+  // refuse it if any address is non-public (internal names, cloud metadata at 169.254.169.254, etc.).
+  // ponytail: fetch() re-resolves, so active DNS rebinding between this check and the fetch is still possible — pin the
+  // resolved address with a custom lookup (see wake.ts) if that ever matters.
   if (LOOPBACK.includes(host) || host.endsWith('.localhost') || isIP(host.replace(/^\[|\]$/g, ''))) return null;
+  try { const addrs = await dns.promises.lookup(host, { all: true }); if (!addrs.length || addrs.some((a) => !isPublic(a.address))) return null; } catch { return null; }
   try {
     const res = await fetch(clientId, { redirect: 'error', signal: AbortSignal.timeout(5000) });
     const chunks: Buffer[] = [];
@@ -130,9 +135,10 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
   }
 
   if (path === '/oauth/authorize') {
-    // A form posted from another site (CSRF) never creates an account or a code.
+    // A form posted from another site (CSRF) never creates an account or a code. Fail closed on a missing Origin too:
+    // our own form always sends it (referrer-policy same-origin, see web.ts), so no Origin means not our form.
     const origin = req.headers.origin;
-    if (req.method === 'POST' && origin && origin !== new URL(config.publicUrl).origin) {
+    if (req.method === 'POST' && origin !== new URL(config.publicUrl).origin) {
       page(res, 403, '授權失敗', '<h1>這個連接請求無效</h1>');
       return true;
     }
@@ -170,6 +176,7 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
       const bad = req.method === 'POST' && !known && !linkCode ? '<p><strong>暱稱要 1～20 個字、一行、不能有網址。</strong></p>' : '';
       page(res, 200, '連接聚會協調站', `<h1>連接聚會協調站</h1>
 <p>你的 AI 助理想連接聚會協調站，替你配對跟朋友的聚會時間。協調站只會收到你哪些時段有事，不會看到行事曆內容。</p>
+<p>正在要求授權:<strong>${esc(agentName(clientId, redirectUri))}</strong>(${esc(new URL(redirectUri).host)})。不認得就別同意——同意後它就能用你的身分連上你的帳號。</p>
 <form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}${bad}${who}
 <p><button class="btn">同意並連接</button></p></form>
 <details${linkCode ? ' open' : ''}><summary>我已經用別的 Agent 連過</summary>

@@ -349,7 +349,7 @@ function createProposal(w: Wish, date: string, slot: Slot, people: string[], now
 export function match(now: number) {
   const wishes = db.prepare(`SELECT w.* FROM wishes w WHERE w.status = 'open' AND NOT EXISTS (
     SELECT 1 FROM proposals p WHERE p.wish_id = w.id AND (p.status IN ('open','cooling')
-      OR p.created_at >= max(w.pooled_at, COALESCE((SELECT MAX(created_at) FROM plus_ones x WHERE x.wish_id = w.id), ''))))
+      OR p.created_at >= max(w.pooled_at, COALESCE((SELECT MAX(created_at) FROM plus_ones x WHERE x.wish_id = w.id AND x.active = 1), ''))))
     ORDER BY w.created_at`).all() as Wish[];
   const slots = upcomingSlots(now);
   for (const w of wishes) {

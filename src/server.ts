@@ -50,7 +50,10 @@ setInterval(() => {
 
 http
   .createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://x');
+    let url: URL;
+    // Malformed request-target (e.g. "//"): new URL throws, and outside the try that was an unhandled rejection that
+    // ended the process. Answer 400 instead — an unauthenticated GET must never be able to crash the server.
+    try { url = new URL(req.url ?? '/', 'http://x'); } catch { return send(res, 400); }
     const started = performance.now();
     if (url.pathname === '/mcp') res.on('finish', () => requestMs.push(performance.now() - started));
     try {
@@ -63,9 +66,14 @@ http
         res.setHeader('www-authenticate', `Bearer resource_metadata="${resourceMetadataUrl()}"`);
         return send(res, 401, '{"error":"unauthorized"}');
       }
+      // Count 1 up front: a malformed or oversized body still costs the account, and an already-over account is turned
+      // away before we read it. A JSON-RPC batch adds the rest below (the SDK runs each element as its own tool call).
+      if (overLimit(user.id)) return send(res, 429, '{"error":"too many requests, try again in a minute"}');
       const body = req.method === 'POST' ? await readJson(req) : undefined;
-      // A JSON-RPC batch (array) runs each element as its own tool call, so it counts for its length, not 1.
-      if (overLimit(user.id, Array.isArray(body) ? Math.max(1, body.length) : 1)) {
+      // Re-check auth after the body: a token revoked (disconnect / rekey) while the request was held open mid-stream
+      // must not keep running — otherwise it could mint a fresh connect code that outlives the revocation.
+      if (body !== undefined && !authenticate(req)) return send(res, 401, '{"error":"unauthorized"}');
+      if (Array.isArray(body) && body.length > 1 && overLimit(user.id, body.length - 1)) {
         return send(res, 429, '{"error":"too many requests, try again in a minute"}');
       }
       // Stateless: fresh server + transport per request, so any instance can serve any request.
