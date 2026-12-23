@@ -37,11 +37,12 @@ export function issueKey(userId: string): string {
   db.prepare('DELETE FROM token_keys WHERE user_id = ?').run(userId);
   // Rekey = lost key / full reset: also kill anything that grants or widens access without the key —
   // a pending connect code (10 min, full account), unused invite links, an unredeemed OAuth code, the
-  // remembered-browser cookie (one-click re-consent) and the wake webhook (a stored callback the attacker set).
+  // remembered-browser cookie (one-click re-consent), the wake webhook (a stored callback the attacker set),
+  // and the Agent's auto-action rules (a planted do_freely could keep leaking after the key is replaced).
   db.prepare('DELETE FROM link_codes WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM invites WHERE owner_id = ?').run(userId);
   if (cols('oauth_codes').length) db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').run(userId);
-  db.prepare('UPDATE users SET primary_hash = NULL, browser_hash = NULL, wake_url = NULL, wake_token = NULL, wake_headers = NULL, wake_secret = NULL WHERE id = ?').run(userId);
+  db.prepare('UPDATE users SET primary_hash = NULL, browser_hash = NULL, rules = NULL, wake_url = NULL, wake_token = NULL, wake_headers = NULL, wake_secret = NULL WHERE id = ?').run(userId);
   return issueToken(userId, 'API key');
 }
 
