@@ -170,6 +170,8 @@ function msgView(userId: string, m: Msg, opener?: Opener) {
   return { ...base, text: null, ...(box !== null && JSON.parse(box) as { text: string; attachment?: Attachment }) };
 }
 
+// Send times per sender for the hourly cap, delete-proof (see sendMessage). Pruned lazily on each send.
+const sends = new Map<string, number[]>();
 export function sendMessage(from: string, to: string, text: string, now: number, attachment?: Attachment): { message_id: string; waiting_for_ok?: true } | string {
   if (!areFriends(from, to)) return 'person_id is not a friend of the user; use get_my_circles';
   // The receiver decides: no messages at all (set_message_settings), or per friend and kind (set_friend_permissions).
@@ -180,14 +182,18 @@ export function sendMessage(from: string, to: string, text: string, now: number,
   const refused = kinds.filter((k) => accepts[k] === 'never');
   if (refused.length) return `this friend does not accept this from the user: ${refused.join(', ')}; send it without that`;
   const state = stateFor(kinds, accepts);
-  const recent = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?').get(from, iso(now - H)) as { n: number };
-  if (recent.n >= config.messagesPerHour) return 'too many messages this hour; try again later';
+  // Rate limit by send times, not by rows in `messages`: delete_messages erases rows, so counting them let a sender
+  // reset the hourly cap by deleting the thread and sending again. ponytail: in-memory, single process, like the HTTP
+  // rate limit in server.ts; a restart forgives the window, which is fine for an anti-spam cap.
+  const win = (sends.get(from) ?? []).filter((t) => t > now - H);
+  if (win.length >= config.messagesPerHour) return 'too many messages this hour; try again later';
   const theirs = keysOf(to);
   if (!theirs.length) return 'this friend has no Agent that can receive messages yet; it can once their Agent has checked in again';
   const id = randomUUID();
   const box = seal(JSON.stringify({ text, attachment }), [...theirs, ...keysOf(from)], msgAad({ id, from_id: from, to_id: to }));
   db.prepare('INSERT INTO messages (id, from_id, to_id, text, keys, kinds, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, from, to, box.text, box.keys, kinds.join(','), state, iso(now));
+  sends.set(from, [...win, now]);
   wake(to, now);
   return { message_id: id, ...(state === 'held' && { waiting_for_ok: true as const }) };
 }

@@ -33,6 +33,16 @@ export const keysOf = (userId: string) => db.prepare('SELECT token_hash, pub FRO
 // Only the hash is stored; the plain key is shown to the user once.
 /** The account's own key: a new one revokes the old key and every OAuth token (lost key / rekey). */
 export function issueKey(userId: string): string {
+  // One transaction: admin.ts (rekey) runs in a separate process against the same WAL DB while server.ts is live, so
+  // without BEGIN IMMEDIATE an in-flight /oauth/token could insert a new token in the gap between the deletes below.
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const key = rekeyInTx(userId);
+    db.exec('COMMIT');
+    return key;
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+function rekeyInTx(userId: string): string {
   db.prepare('DELETE FROM tokens WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM token_keys WHERE user_id = ?').run(userId);
   // Rekey = lost key / full reset: also kill anything that grants or widens access without the key —

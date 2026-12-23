@@ -15,7 +15,7 @@ for (const [net, bits] of [
   ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3],
 ] as const) blocked.addSubnet(net, bits, 'ipv4');
 for (const [net, bits] of [
-  ['::', 127], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8], ['2001:db8::', 32],
+  ['::', 96], ['::ffff:0:0:0', 96], ['100::', 64], ['2001::', 32], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8], ['2001:db8::', 32],
   ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['2002::', 16], // IPv4 carried inside IPv6: could point back at a private address (BlockList itself checks ::ffff:a.b.c.d against the IPv4 rules)
 ] as const) blocked.addSubnet(net, bits, 'ipv6');
 

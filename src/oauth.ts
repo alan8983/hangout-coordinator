@@ -71,7 +71,8 @@ async function redirectUris(clientId: string): Promise<string[] | null> {
   if (row) return JSON.parse(row.redirect_uris);
   let host: string;
   // "localhost." with a trailing dot is still localhost.
-  try { const u = new URL(clientId); if (u.protocol !== 'https:') return null; host = u.hostname.replace(/\.+$/, ''); } catch { return null; }
+  // https on the default port only, no credentials: a client_id with a port could reach an internal service on an odd port.
+  try { const u = new URL(clientId); if (u.protocol !== 'https:' || u.port || u.username || u.password) return null; host = u.hostname.replace(/\.+$/, ''); } catch { return null; }
   // Never fetch our own machine or a private address. Reject IP literals and loopback names, then resolve the host and
   // refuse it if any address is non-public (internal names, cloud metadata at 169.254.169.254, etc.).
   // ponytail: fetch() re-resolves, so active DNS rebinding between this check and the fetch is still possible — pin the

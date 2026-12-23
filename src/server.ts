@@ -55,7 +55,6 @@ http
     // ended the process. Answer 400 instead — an unauthenticated GET must never be able to crash the server.
     try { url = new URL(req.url ?? '/', 'http://x'); } catch { return send(res, 400); }
     const started = performance.now();
-    if (url.pathname === '/mcp') res.on('finish', () => requestMs.push(performance.now() - started));
     try {
       if (url.pathname === '/healthz') return send(res, 200, '{"ok":true}');
       if (url.pathname !== '/mcp') return (await handleOAuth(req, res, url)) || (await handleWeb(req, res, url)) || send(res, 404);
@@ -72,6 +71,9 @@ http
       // Count 1 up front: a malformed or oversized body still costs the account, and an already-over account is turned
       // away before we read it. A JSON-RPC batch adds the rest below (the SDK runs each element as its own tool call).
       if (overLimit(user0.id)) return send(res, 429, '{"error":"too many requests, try again in a minute"}');
+      // Record timing only now, past auth: an unauthenticated flood must not grow requestMs[] unbounded (it is flushed
+      // once an hour). Authenticated traffic is already capped at 60/min per account.
+      res.on('finish', () => requestMs.push(performance.now() - started));
       const body = await readJson(req);
       // Re-authenticate after the body and use THIS result: a token revoked (disconnect / rekey) while the request was
       // held open mid-stream must not keep running, and the fresh user also reflects a primary-Agent takeover that
