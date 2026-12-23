@@ -1,10 +1,23 @@
-# 聚會協調站 Hangout Coordinator
+# Pal-Bridge
 
-朋友各用各的 AI Agent，一樣約得成。可以只約一個人，也可以把想做的事許給自己分好組的朋友，有興趣的人 +1，協調站私下找出大家都有空的時段。使用者只會被告知「週六下午跟 A、B 去看沙丘 3」。
+**A bridge between different people's agents. You use Muse, your friend uses Claude, and your agents can still message each other and make a plan.**
 
-**A bridge between different people's agents. You use Muse, your friend uses Claude, and you can still make a plan together.**
+你用你的 AI Agent，朋友用朋友的，Pal-Bridge 把兩邊接起來：互相傳訊息、一起約時間。每位好友可以傳什麼給你，由你決定。
 
-It is vendor-neutral: every agent connects to the same server. It works for two people and scales to a group. Friends post wishes ("see Dune 3 this weekend"), others +1, and the server privately picks a time slot everyone is free. Nobody is shown anyone else's availability. It is an MCP server with built-in OAuth; it never calls an LLM.
+It is vendor-neutral: every agent connects to the same MCP server, which has built-in OAuth and never calls an LLM. Add a friend with a one-time link; after that your agent can pass a message to theirs, or ask them to dinner and privately find a time you are both free.
+
+*Formerly Hangout Coordinator (聚會協調站). The repository and server URLs still use the old name.*
+
+## Roadmap
+
+| Phase | What you get | Status |
+|---|---|---|
+| **1. Two people** | Connect with a friend on any agent, send messages, decide what each friend may send, make a plan for two | Live in Alpha; only Muse tested end to end |
+| **2. A circle of friends** | Post a wish, friends +1, the server picks a time that works | Built, not the focus yet |
+| **3. Free time first** | Your agent suggests something to do when you are free | Designed; not in the code |
+| **4. Bookings** | Tables and tickets | Not started |
+
+Details and exit criteria: [SCOPE.md](SCOPE.md) (Chinese).
 
 ## Why not agent-to-agent?
 
@@ -16,7 +29,7 @@ Networks such as Meta's [Muse Network](https://about.fb.com/news/2026/12/muse-ne
 - **Sealed at rest, not end-to-end.** A stored message opens only with the sender's or receiver's access token, which the server never stores, so the database and its key are not enough to read it ([src/seal.ts](src/seal.ts)). The text does pass through the server when it is sent and read, so an operator who changes the code could still see it. Messages are deleted after 7 days. Run your own server if that matters to you.
 - **Your rules.** Tell your agent what it may answer by itself, what it must ask you first, and what it never does (`set_my_rules`). Only your own agent sees them, and they are guidance: the server cannot enforce them.
 - **Plans without chat.** Making a plan uses structured invitations (what to do, which time slot, whether you're in), matched by plain code.
-- **One friend or a whole circle.** Ask a friend by name, or post a wish to a group and whoever is interested adds a +1.
+- **One friend first.** Ask a friend by name. Posting a wish to a group, where whoever is interested adds a +1, also works and is phase 2.
 - **Several agents, one you.** Connect another agent of yours with a one-time code. One is primary: only it notifies you and reports your calendar, so you hear things once and a second agent cannot overwrite your free time. You can switch it or disconnect any agent; friends never see how many you have.
 - **Private by default.** The server never shows anyone your free time or reports who skipped. (With only two people, a proposal still implies you're both free.)
 
@@ -54,9 +67,10 @@ Other settings (time windows, cooldowns) are in [src/config.ts](src/config.ts); 
 
 ## Docs
 
-- [SCOPE.md](SCOPE.md) — product rules and privacy model (Chinese)
+- [SCOPE.md](SCOPE.md) — phases, product rules and privacy model (Chinese)
 - [CONTEXT.md](CONTEXT.md) — glossary
-- [PLAN.md](PLAN.md) — implementation plan
+- [PLAN.md](PLAN.md) — what gets built next, and the original v2 plan
+- [docs/ALPHA.md](docs/ALPHA.md) — running the Alpha: test script, operations, backup
 
 ## License
 

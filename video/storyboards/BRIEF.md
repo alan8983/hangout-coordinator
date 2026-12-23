@@ -1,4 +1,16 @@
-# Storyboard brief: Hangout Coordinator launch video
+# Storyboard brief: Pal-Bridge launch video
+
+## Update 2026-12-23: new name, Phase 1 only
+
+**This section overrides everything below it.** The project is now **Pal-Bridge** (was Hangout Coordinator / 聚會協調站). Source of truth: [SCOPE.md](../../SCOPE.md) v4, "分階段實行" and "定位".
+
+- **The video sells Phase 1: a bridge between two people's agents.** Connect (one invite link) → your agent sends a message to your friend's agent → you decide what each friend may send (link, media, file: always / ask / never) → the two agents' owners get one plan on both calendars.
+- **Messages between agents are now shown.** The older rules below ("never agent-to-agent chat", "do not show agents messaging each other") are withdrawn. Still true: a plan's time is picked by plain code from structured invitations, not negotiated in chat, and an agent sends only what its owner asked for or allowed in their own rules.
+- **Wishes, +1 and circles are Phase 2.** At most one closing line.
+- Say "bridge", not "protocol". Never say "end-to-end encrypted", "the server can't read it", or "instant".
+- With two people, never claim that nobody learns who skipped.
+- Still in force: hourly checks, plain-text vendor names without logos, no mention of Muse Network, the release gate (one real run across Muse and another vendor), 60–90 s, English voice with Traditional Chinese subtitles.
+- The GitHub repository URL is still `github.com/alan8983/hangout-coordinator`. Keep the end-card URL easy to swap.
 
 Four models each propose 1–2 storyboards from this same brief. The goal is to define the **style** of the video. Alan picks one direction (or a mix) afterwards.
 

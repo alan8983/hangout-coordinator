@@ -1,5 +1,5 @@
 [Unit]
-Description=hangout-coordinator (Alpha)
+Description=Pal-Bridge (Alpha)
 
 [Service]
 WorkingDirectory=%h/hangout-coordinator

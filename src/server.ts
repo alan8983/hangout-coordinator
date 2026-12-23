@@ -64,7 +64,7 @@ http
 
       const body = req.method === 'POST' ? await readJson(req) : undefined;
       // Stateless: fresh server + transport per request, so any instance can serve any request.
-      const server = new McpServer({ name: 'hangout-coordinator', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+      const server = new McpServer({ name: 'pal-bridge', version: '0.1.0' }, { instructions: INSTRUCTIONS });
       registerTools(server, user);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on('close', () => { transport.close(); server.close(); });

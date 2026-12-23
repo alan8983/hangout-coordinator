@@ -168,8 +168,8 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
         ? `<p>你之前在這個瀏覽器用「${esc(known.display_name)}」連接過，這次沿用同一個身分。</p><input type="hidden" name="reuse" value="1">`
         : `<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" autocomplete="nickname" ${INPUT}></p>`;
       const bad = req.method === 'POST' && !known && !linkCode ? '<p><strong>暱稱要 1～20 個字、一行、不能有網址。</strong></p>' : '';
-      page(res, 200, '連接聚會協調站', `<h1>連接聚會協調站</h1>
-<p>你的 AI 助理想連接聚會協調站，替你配對跟朋友的聚會時間。協調站只會收到你哪些時段有事，不會看到行事曆內容。</p>
+      page(res, 200, '連接 Pal-Bridge', `<h1>連接 Pal-Bridge</h1>
+<p>你的 AI 助理想連接 Pal-Bridge，跟朋友的 AI 助理傳訊息、約時間。行事曆只會交出你哪些時段有事，不會交出內容。</p>
 <form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}${bad}${who}
 <p><button class="btn">同意並連接</button></p></form>
 <details${linkCode ? ' open' : ''}><summary>我已經用別的 Agent 連過</summary>

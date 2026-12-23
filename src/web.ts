@@ -87,8 +87,8 @@ textarea{width:100%;box-sizing:border-box;height:340px;background:var(--soft);co
 /** The one sentence a friend pastes into their own Agent. */
 const inviteSentence = (inviteUrl?: string) =>
   inviteUrl
-    ? `請幫我接上「聚會協調站」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`
-    : `請幫我接上「聚會協調站」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。`;
+    ? `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`
+    : `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。`;
 
 function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string | null; agent_code: string | null }) {
   const mcp = esc(`${config.publicUrl}/mcp`);
@@ -100,8 +100,8 @@ function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string
     ['grok', 'Grok', `新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。`],
   ];
   const open = inv.agent ?? 'muse';
-  page(res, 200, '聚會協調站', `${EXPLAINER}
-<h1>聚會協調站</h1>
+  page(res, 200, 'Pal-Bridge', `${EXPLAINER}
+<h1>Pal-Bridge</h1>
 <p>把這句話貼給你的 Personal Agent：</p>
 <textarea id="t" readonly style="height:120px">${esc(inviteSentence(inviteUrl))}</textarea>
 <p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>
@@ -136,7 +136,7 @@ const contact = config.contactEmail
   : '邀請你加入的朋友（Alpha 期間由營運者直接處理）';
 
 const PRIVACY = `<h1>隱私權政策</h1>
-<p>最後更新：2026-12-23。聚會協調站目前是 Alpha 測試版，只開放受邀的朋友使用。</p>
+<p>最後更新：2026-12-23。Pal-Bridge（原名「聚會協調站」）目前是 Alpha 測試版，只開放受邀的朋友使用。</p>
 <h2>我們收集什麼</h2>
 <ul>
 <li><b>暱稱</b>：你授權時填的稱呼。你的好友看得到。我們不需要你的真名、Email 或電話。</li>
@@ -167,9 +167,9 @@ const PRIVACY = `<h1>隱私權政策</h1>
 <p>你可以隨時要求查看、更正或刪除你的資料，或停用你的 API key。聯絡：${contact}。</p>`;
 
 const TERMS = `<h1>服務條款</h1>
-<p>最後更新：2026-12-15。</p>
+<p>最後更新：2026-12-23。</p>
 <ul>
-<li>聚會協調站是 Alpha 測試版，免費提供，可能隨時變更、中斷或結束，不保證提案一定成功。</li>
+<li>Pal-Bridge（原名「聚會協調站」）是 Alpha 測試版，免費提供，可能隨時變更、中斷或結束，不保證提案一定成功。</li>
 <li>你透過自己的 AI 助理（例如 Meta Muse）使用本服務。助理代表你做的回覆，視為你的回覆。</li>
 <li>要和誰成為好友、收對方傳來的什麼內容，由你自己決定並負責。</li>
 <li>見面的安排、交通和費用由參加者自己負責。本服務只協調時間和活動，不是活動主辦方。</li>

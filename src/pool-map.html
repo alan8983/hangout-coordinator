@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聚會協調站 — 好友許願池地圖</title>
+<title>Pal-Bridge — 好友許願池地圖</title>
 <style>
   :root{
     color-scheme:light dark;
@@ -253,8 +253,8 @@
 
   async function copyAgentCmd(w, btn) {
     const cmd = w.my_plus_one
-      ? `幫我在聚會協調站取消「${w.title}」的 +1`
-      : `幫我在聚會協調站的許願池，對 ${w.from} 許的「${w.title}」按 +1`;
+      ? `幫我在 Pal-Bridge 取消「${w.title}」的 +1`
+      : `幫我在 Pal-Bridge 的許願池，對 ${w.from} 許的「${w.title}」按 +1`;
     const orig = btn.dataset.orig || (btn.dataset.orig = btn.textContent);
     try { await navigator.clipboard.writeText(cmd); } catch {}
     btn.textContent = '已複製指令 ✓';
