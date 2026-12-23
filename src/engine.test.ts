@@ -480,5 +480,39 @@ assert.equal(wakes.length, 6, 'after 5 failed calls in a row the webhook is swit
   assert.equal(E.plusOne(spy, probe, true, T0 + 182 * MIN), null);
   E.tick(T0 + 183 * MIN);
   assert.equal(proposalsOf(probe).length, 1, 'a +1 toggle must not re-arm matching: the spy cannot probe slot B');
+
+  // --- no calendar fit -> matching waits; a plan needs its owner; a formed wish stays in the pool for those not going ---
+  const o = createUser('SlowOwner').id, f = createUser('SlowF').id, g = createUser('SlowG').id;
+  for (const x of [o, f, g]) issueKey(x);
+  for (const x of [f, g]) {
+    db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id) VALUES (?, ?)').run(o, x);
+    db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id) VALUES (?, ?)').run(x, o);
+  }
+  db.prepare(`INSERT INTO wishes (id, user_id, text, min_people, max_people, status, pooled_at, created_at)
+    VALUES ('slow', ?, '慢慢來', 2, 2, 'open', ?, ?)`).run(o, at, at);
+  for (const x of [f, g]) db.prepare('INSERT INTO wish_people (wish_id, user_id) VALUES (?, ?)').run('slow', x);
+  setFree(o, [SA]); setFree(f, [SB]); setFree(g, [SB]);
+  assert.equal(E.plusOne(f, 'slow', true, T0), null);
+  assert.equal(E.plusOne(g, 'slow', true, T0), null);
+  E.tick(T0 + MIN);
+  setFree(o, [SB]); // the owner moves their own free time to ask "are they free at B?"
+  E.tick(T0 + 2 * MIN);
+  assert.equal(proposalsOf('slow').length, 0, 'no calendar fit: the next try waits, so a calendar edit is not answered within the minute');
+  const t1 = T0 + 6 * 60 * MIN + 2 * MIN;
+  E.tick(t1);
+  const [sp] = proposalsOf('slow');
+  assert.deepEqual([sp?.date, sp?.slot], SB, 'tried again after matchRetryHours');
+  assert.equal(E.respond(f, sp.id, 'join', t1 + MIN), null);
+  assert.equal(E.respond(g, sp.id, 'join', t1 + MIN), null);
+  E.tick(t1 + 30 * MIN);
+  assert.equal(proposalsOf('slow')[0].status, 'open', 'enough people, but never without the owner');
+  assert.equal(E.respond(o, sp.id, 'join', t1 + 31 * MIN), null);
+  E.tick(t1 + 32 * MIN); E.tick(t1 + 45 * MIN);
+  assert.equal(proposalsOf('slow')[0].status, 'confirmed');
+  // max 2: owner + f go, g (said yes, over the limit) is not going and must not be able to tell before their deadline
+  assert.ok(E.poolFor(g, t1 + 46 * MIN).some((w) => w.wish_id === 'slow'), 'still in the pool of someone not going');
+  assert.equal(E.plusOne(g, 'slow', true, t1 + 46 * MIN), null, 'and +1 still answers as before');
+  assert.ok(!E.poolFor(f, t1 + 46 * MIN).some((w) => w.wish_id === 'slow'), 'gone for those going');
+  assert.ok(!E.poolFor(g, t1 + 121 * MIN).some((w) => w.wish_id === 'slow'), 'gone once their own deadline passed');
 }
 console.log('ENGINE OK');

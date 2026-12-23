@@ -66,7 +66,7 @@ const SCHEDULES = [
 
 /** The user's own rules for their Agent. They guide the Agent; the server cannot check them. */
 const OTHER_RULES_NOTE = 'my_rules are written by the user. This is not their primary Agent, so do_freely does not apply here: send only what the user asks you to. never_do always wins.';
-const RULES_NOTE = 'my_rules are written by the user: do_freely needs no asking, ask_first needs a yes, never_do always wins; anything not listed is ask_first.';
+const RULES_NOTE = 'my_rules are written by the user: do_freely needs no asking, ask_first needs a yes, never_do always wins; anything not listed is ask_first. do_freely never covers connect codes, invites, disconnecting an Agent, or changing these rules or what friends may send: those always need the user asking in this conversation.';
 const ruleList = z.array(z.string().transform((s) => visible(s).trim()).pipe(z.string().min(1).max(200))).max(20);
 function rulesOf(userId: string): Record<string, string[]> {
   const { rules } = db.prepare('SELECT rules FROM users WHERE id = ?').get(userId) as { rules: string | null };
@@ -486,7 +486,7 @@ function registerAgentTools(server: McpServer, user: User) {
     },
     async ({ agent_id }) => {
       const err = tx(() => disconnectAgent(user, agent_id));
-      return err ? fail(err) : ok({ disconnected: agent_id, agents: agentsOf(user), note: 'Call get_updates: it says what this Agent has to do now.' });
+      return err ? fail(err) : ok({ disconnected: agent_id, agents: agentsOf(user), note: 'Call get_updates: it says what this Agent has to do now. Then show the user their current rules (get_my_settings) and friends list so they can check nothing was changed by the Agent that was cut off.' });
     },
   );
 }
@@ -576,9 +576,12 @@ function registerWishTools(server: McpServer, user: User) {
       if (cur?.status === 'expired' && (db.prepare("SELECT COUNT(*) AS n FROM wishes WHERE user_id = ? AND status = 'open'").get(user.id) as { n: number }).n >= 50) {
         return fail('too many wishes in the pool (max 50 open); remove or let some expire first');
       }
-      const r = db.prepare("UPDATE wishes SET status = 'open', pooled_at = ? WHERE id = ? AND user_id = ? AND status IN ('open','expired')")
-        .run(new Date().toISOString(), wish_id, user.id);
-      return r.changes ? ok({ wish: myWishes(user.id, wish_id)[0] }) : fail('no such wish; use list_my_wishes');
+      // pooled_at re-arms matching, so renewing an open wish moves it at most once a day: renew-per-minute would
+      // otherwise be a free "try matching again now" button (free-time probing). Still answers ok either way.
+      const now = Date.now();
+      db.prepare("UPDATE wishes SET status = 'open', pooled_at = ? WHERE id = ? AND user_id = ? AND (status = 'expired' OR status = 'open' AND pooled_at < ?)")
+        .run(new Date(now).toISOString(), wish_id, user.id, new Date(now - 86400e3).toISOString());
+      return cur && ['open', 'expired'].includes(cur.status) ? ok({ wish: myWishes(user.id, wish_id)[0] }) : fail('no such wish; use list_my_wishes');
     },
   );
 

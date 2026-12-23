@@ -212,6 +212,8 @@ ${known ? `<p><a href="${esc(config.publicUrl)}/oauth/authorize?${esc(again.toSt
       && createHash('sha256').update(verifier).digest('base64url') === row.challenge;
     if (!ok) { json(res, 400, { error: 'invalid_grant' }); return true; }
     // No expiry, no refresh token: same lifetime as an API key. Revoke = rekey (drops every token of the account).
+    // Every token is one more key each message is sealed for, so an unbounded pile is a way to stall the process.
+    if (keysOf(row.user_id).length >= config.maxAgents) { json(res, 400, { error: 'invalid_grant', error_description: `too many Agents connected (max ${config.maxAgents}); disconnect one first` }); return true; }
     const another = keysOf(row.user_id).length > 0;
     json(res, 200, { access_token: issueToken(row.user_id, agentName(row.client_id, row.redirect_uri)), token_type: 'Bearer' });
     if (another) agentAdded(row.user_id, Date.now());

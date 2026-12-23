@@ -25,6 +25,8 @@ export const config = {
   messageDays: num('MESSAGE_DAYS', 7), // messages between friends are deleted after this
   inviteDays: num('INVITE_DAYS', 7), // an invite link works once and stops working after this
   messagesPerHour: num('MESSAGES_PER_HOUR', 30), // per sender
+  matchRetryHours: num('MATCH_RETRY_HOURS', 6), // a wish no slot fits by calendar waits this long before matching is tried again
+  maxAgents: num('MAX_AGENTS', 10), // connected Agents (tokens) per account
   tickSeconds: num('TICK_SECONDS', 60),
   updatesLookbackHours: num('UPDATES_LOOKBACK_HOURS', 48),
 };
