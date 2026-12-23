@@ -270,8 +270,9 @@ try {
   const consent = await (await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams(authParams)}`)).text();
   assert.match(consent, /同意並連接/);
   assert.equal((await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams({ ...authParams, redirect_uri: 'https://evil.example/cb' })}`, { redirect: 'manual' })).status, 400, 'unregistered redirect_uri is never followed');
+  const origin = new URL(asMeta.authorization_endpoint).origin; // a real consent POST is a same-origin browser form, which sends Origin
   const granted = await fetch(asMeta.authorization_endpoint, {
-    method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...authParams, name: 'Dana' }),
+    method: 'POST', redirect: 'manual', headers: { origin }, body: new URLSearchParams({ ...authParams, name: 'Dana' }),
   });
   const cb = new URL(granted.headers.get('location')!);
   assert.equal(cb.origin + cb.pathname, 'https://client.example/cb');
@@ -282,7 +283,7 @@ try {
   assert.equal((await tokenReq('wrong-verifier')).status, 400, 'PKCE enforced');
   assert.equal((await tokenReq(verifier)).status, 400, 'a code is single use, even after a failed try');
   // Fresh code, right verifier.
-  const granted2 = await fetch(asMeta.authorization_endpoint, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ ...authParams, name: 'Dana' }) });
+  const granted2 = await fetch(asMeta.authorization_endpoint, { method: 'POST', redirect: 'manual', headers: { origin }, body: new URLSearchParams({ ...authParams, name: 'Dana' }) });
   const code2 = new URL(granted2.headers.get('location')!).searchParams.get('code')!;
   const tok = await (await fetch(asMeta.token_endpoint, {
     method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: code2, client_id: reg.client_id, code_verifier: verifier }),
@@ -303,7 +304,7 @@ try {
   const again = await (await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams(authParams)}`, { headers: { cookie } })).text();
   assert.match(again, /之前在這個瀏覽器用「Dana」/);
   const granted3 = await fetch(asMeta.authorization_endpoint, {
-    method: 'POST', redirect: 'manual', headers: { cookie }, body: new URLSearchParams({ ...authParams, reuse: '1' }),
+    method: 'POST', redirect: 'manual', headers: { cookie, origin }, body: new URLSearchParams({ ...authParams, reuse: '1' }),
   });
   const tok3 = await (await fetch(asMeta.token_endpoint, {
     method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: new URL(granted3.headers.get('location')!).searchParams.get('code')!, client_id: reg.client_id, code_verifier: verifier }),
@@ -320,7 +321,7 @@ try {
 
   // Authorize page: cross-site posts, bad nicknames, redirect URIs and client metadata URLs.
   const post = (body: Record<string, string>, headers: Record<string, string> = {}) =>
-    fetch(asMeta.authorization_endpoint, { method: 'POST', redirect: 'manual', headers, body: new URLSearchParams({ ...authParams, ...body }) });
+    fetch(asMeta.authorization_endpoint, { method: 'POST', redirect: 'manual', headers: { origin, ...headers }, body: new URLSearchParams({ ...authParams, ...body }) });
   assert.equal((await post({ name: 'Eve' }, { origin: 'https://evil.example' })).status, 403, 'a form posted from another site is refused');
   const badName = await post({ name: 'see evil.com' });
   assert.equal(badName.status, 200);

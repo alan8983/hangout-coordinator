@@ -33,9 +33,26 @@ export const keysOf = (userId: string) => db.prepare('SELECT token_hash, pub FRO
 // Only the hash is stored; the plain key is shown to the user once.
 /** The account's own key: a new one revokes the old key and every OAuth token (lost key / rekey). */
 export function issueKey(userId: string): string {
+  // One transaction: admin.ts (rekey) runs in a separate process against the same WAL DB while server.ts is live, so
+  // without BEGIN IMMEDIATE an in-flight /oauth/token could insert a new token in the gap between the deletes below.
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const key = rekeyInTx(userId);
+    db.exec('COMMIT');
+    return key;
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+function rekeyInTx(userId: string): string {
   db.prepare('DELETE FROM tokens WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM token_keys WHERE user_id = ?').run(userId);
-  db.prepare('UPDATE users SET primary_hash = NULL WHERE id = ?').run(userId);
+  // Rekey = lost key / full reset: also kill anything that grants or widens access without the key —
+  // a pending connect code (10 min, full account), unused invite links, an unredeemed OAuth code, the
+  // remembered-browser cookie (one-click re-consent), the wake webhook (a stored callback the attacker set),
+  // and the Agent's auto-action rules (a planted do_freely could keep leaking after the key is replaced).
+  db.prepare('DELETE FROM link_codes WHERE user_id = ?').run(userId);
+  db.prepare('DELETE FROM invites WHERE owner_id = ?').run(userId);
+  if (cols('oauth_codes').length) db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').run(userId);
+  db.prepare('UPDATE users SET primary_hash = NULL, browser_hash = NULL, rules = NULL, wake_url = NULL, wake_token = NULL, wake_headers = NULL, wake_secret = NULL WHERE id = ?').run(userId);
   return issueToken(userId, 'API key');
 }
 
@@ -87,6 +104,14 @@ export function disconnectAgent(user: User, id: string): string | null {
   if (primaryHash(user.id) === t.token_hash) takeOver(user);
   db.prepare('DELETE FROM tokens WHERE token_hash = ?').run(t.token_hash);
   db.prepare('DELETE FROM token_keys WHERE token_hash = ?').run(t.token_hash);
+  // Disconnecting a (possibly compromised) Agent must also kill everything it could have minted to get back in without
+  // its token: a pending connect code (10 min, full account), an unredeemed OAuth code, and any unused invite links.
+  db.prepare('DELETE FROM link_codes WHERE user_id = ?').run(user.id);
+  db.prepare('DELETE FROM invites WHERE owner_id = ?').run(user.id);
+  if (cols('oauth_codes').length) db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').run(user.id);
+  // Also drop the remembered-browser cookie: a device that once consented in a browser could otherwise one-click a new
+  // token right back after this Agent is disconnected.
+  db.prepare('UPDATE users SET browser_hash = NULL WHERE id = ?').run(user.id);
   return null;
 }
 

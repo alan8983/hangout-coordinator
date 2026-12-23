@@ -7,10 +7,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
+import dns from 'node:dns';
 import { config } from './config.ts';
 import { db } from './db.ts';
 import { createUser, issueToken, keysOf, redeemLinkCode, shortText } from './auth.ts';
 import { agentAdded } from './engine.ts';
+import { isPublic } from './wake.ts';
 import { page } from './web.ts';
 
 db.exec(`
@@ -69,10 +71,14 @@ async function redirectUris(clientId: string): Promise<string[] | null> {
   if (row) return JSON.parse(row.redirect_uris);
   let host: string;
   // "localhost." with a trailing dot is still localhost.
-  try { const u = new URL(clientId); if (u.protocol !== 'https:') return null; host = u.hostname.replace(/\.+$/, ''); } catch { return null; }
-  // Never fetch our own machine or a private address by IP. ponytail: a public name resolving to a private IP (DNS
-  // rebinding) still gets through; pin the resolved address with a custom lookup if that ever matters.
+  // https on the default port only, no credentials: a client_id with a port could reach an internal service on an odd port.
+  try { const u = new URL(clientId); if (u.protocol !== 'https:' || u.port || u.username || u.password) return null; host = u.hostname.replace(/\.+$/, ''); } catch { return null; }
+  // Never fetch our own machine or a private address. Reject IP literals and loopback names, then resolve the host and
+  // refuse it if any address is non-public (internal names, cloud metadata at 169.254.169.254, etc.).
+  // ponytail: fetch() re-resolves, so active DNS rebinding between this check and the fetch is still possible — pin the
+  // resolved address with a custom lookup (see wake.ts) if that ever matters.
   if (LOOPBACK.includes(host) || host.endsWith('.localhost') || isIP(host.replace(/^\[|\]$/g, ''))) return null;
+  try { const addrs = await dns.promises.lookup(host, { all: true }); if (!addrs.length || addrs.some((a) => !isPublic(a.address))) return null; } catch { return null; }
   try {
     const res = await fetch(clientId, { redirect: 'error', signal: AbortSignal.timeout(5000) });
     const chunks: Buffer[] = [];
@@ -130,9 +136,10 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
   }
 
   if (path === '/oauth/authorize') {
-    // A form posted from another site (CSRF) never creates an account or a code.
+    // A form posted from another site (CSRF) never creates an account or a code. Fail closed on a missing Origin too:
+    // our own form always sends it (referrer-policy same-origin, see web.ts), so no Origin means not our form.
     const origin = req.headers.origin;
-    if (req.method === 'POST' && origin && origin !== new URL(config.publicUrl).origin) {
+    if (req.method === 'POST' && origin !== new URL(config.publicUrl).origin) {
       page(res, 403, '授權失敗', '<h1>這個連接請求無效</h1>');
       return true;
     }
@@ -170,6 +177,7 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
       const bad = req.method === 'POST' && !known && !linkCode ? '<p><strong>暱稱要 1～20 個字、一行、不能有網址。</strong></p>' : '';
       page(res, 200, '連接 Pal-Bridge', `<h1>連接 Pal-Bridge</h1>
 <p>你的 AI 助理想連接 Pal-Bridge，跟朋友的 AI 助理傳訊息、約時間。行事曆只會交出你哪些時段有事，不會交出內容。</p>
+<p>正在要求授權:<strong>${esc(agentName(clientId, redirectUri))}</strong>(${esc(new URL(redirectUri).host)})。不認得就別同意——同意後它就能用你的身分連上你的帳號。</p>
 <form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}${bad}${who}
 <p><button class="btn">同意並連接</button></p></form>
 <details${linkCode ? ' open' : ''}><summary>我已經用別的 Agent 連過</summary>
@@ -204,6 +212,8 @@ ${known ? `<p><a href="${esc(config.publicUrl)}/oauth/authorize?${esc(again.toSt
       && createHash('sha256').update(verifier).digest('base64url') === row.challenge;
     if (!ok) { json(res, 400, { error: 'invalid_grant' }); return true; }
     // No expiry, no refresh token: same lifetime as an API key. Revoke = rekey (drops every token of the account).
+    // Every token is one more key each message is sealed for, so an unbounded pile is a way to stall the process.
+    if (keysOf(row.user_id).length >= config.maxAgents) { json(res, 400, { error: 'invalid_grant', error_description: `too many Agents connected (max ${config.maxAgents}); disconnect one first` }); return true; }
     const another = keysOf(row.user_id).length > 0;
     json(res, 200, { access_token: issueToken(row.user_id, agentName(row.client_id, row.redirect_uri)), token_type: 'Bearer' });
     if (another) agentAdded(row.user_id, Date.now());

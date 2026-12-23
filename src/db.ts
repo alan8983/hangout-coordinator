@@ -206,6 +206,10 @@ for (const [table, col, def] of [
   ['messages', 'keys', 'TEXT'], // who can open text: the message key wrapped for each token (seal.ts)
   ['messages', 'kinds', "TEXT NOT NULL DEFAULT ''"], // what it carries besides text: link, media, file (comma separated)
   ['messages', 'state', "TEXT NOT NULL DEFAULT 'ok'"], // ok, held (the receiver is asked first), declined (gone for the receiver)
+  // +1 off is a soft delete: the row stays with active = 0 so its created_at survives. Re-+1 keeps that timestamp, so
+  // toggling off/on cannot re-arm match() to probe a friend's free time slot by slot (only a genuinely new +1'er does).
+  ['plus_ones', 'active', 'INTEGER NOT NULL DEFAULT 1'],
+  ['wishes', 'tried_at', 'TEXT'], // last time matching found no slot that fits by calendar alone (engine.ts match)
 ]) {
   if (!cols(table).includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }

@@ -170,6 +170,8 @@ function msgView(userId: string, m: Msg, opener?: Opener) {
   return { ...base, text: null, ...(box !== null && JSON.parse(box) as { text: string; attachment?: Attachment }) };
 }
 
+// Send times per sender for the hourly cap, delete-proof (see sendMessage). Pruned lazily on each send.
+const sends = new Map<string, number[]>();
 export function sendMessage(from: string, to: string, text: string, now: number, attachment?: Attachment): { message_id: string; waiting_for_ok?: true } | string {
   if (!areFriends(from, to)) return 'person_id is not a friend of the user; use get_my_circles';
   // The receiver decides: no messages at all (set_message_settings), or per friend and kind (set_friend_permissions).
@@ -180,14 +182,18 @@ export function sendMessage(from: string, to: string, text: string, now: number,
   const refused = kinds.filter((k) => accepts[k] === 'never');
   if (refused.length) return `this friend does not accept this from the user: ${refused.join(', ')}; send it without that`;
   const state = stateFor(kinds, accepts);
-  const recent = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?').get(from, iso(now - H)) as { n: number };
-  if (recent.n >= config.messagesPerHour) return 'too many messages this hour; try again later';
+  // Rate limit by send times, not by rows in `messages`: delete_messages erases rows, so counting them let a sender
+  // reset the hourly cap by deleting the thread and sending again. ponytail: in-memory, single process, like the HTTP
+  // rate limit in server.ts; a restart forgives the window, which is fine for an anti-spam cap.
+  const win = (sends.get(from) ?? []).filter((t) => t > now - H);
+  if (win.length >= config.messagesPerHour) return 'too many messages this hour; try again later';
   const theirs = keysOf(to);
   if (!theirs.length) return 'this friend has no Agent that can receive messages yet; it can once their Agent has checked in again';
   const id = randomUUID();
   const box = seal(JSON.stringify({ text, attachment }), [...theirs, ...keysOf(from)], msgAad({ id, from_id: from, to_id: to }));
   db.prepare('INSERT INTO messages (id, from_id, to_id, text, keys, kinds, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, from, to, box.text, box.keys, kinds.join(','), state, iso(now));
+  sends.set(from, [...win, now]);
   wake(to, now);
   return { message_id: id, ...(state === 'held' && { waiting_for_ok: true as const }) };
 }
@@ -233,7 +239,7 @@ function recipients(wishId: string): string[] {
 /** +1s from people who still receive the wish, in the order they came. */
 export function plusOners(wishId: string): string[] {
   const r = new Set(recipients(wishId));
-  return (db.prepare('SELECT user_id FROM plus_ones WHERE wish_id = ? ORDER BY created_at, rowid').all(wishId) as { user_id: string }[])
+  return (db.prepare('SELECT user_id FROM plus_ones WHERE wish_id = ? AND active = 1 ORDER BY created_at, rowid').all(wishId) as { user_id: string }[])
     .map((x) => x.user_id).filter((id) => r.has(id));
 }
 export const plusOneNames = (wishId: string) => names(plusOners(wishId));
@@ -251,18 +257,29 @@ function poolView(userId: string, w: Wish) {
   return v;
 }
 
-const poolWishes = (userId: string) => db.prepare(`
+// A wish that formed a plan stays visible to anyone who got the proposal but isn't going, until their own reply
+// deadline: the wish vanishing from the pool early would tell them it formed without them (same rule as "沒對上").
+const poolWishes = (userId: string, now: number) => db.prepare(`
   SELECT w.* FROM wishes w JOIN friends f ON f.user_id = w.user_id AND f.friend_id = ?
-  WHERE w.status = 'open' AND ${RECEIVES} ORDER BY w.created_at DESC`).all(userId) as Wish[];
+  WHERE (w.status = 'open' OR w.status = 'done' AND EXISTS (
+    SELECT 1 FROM proposal_members pm JOIN proposals p ON p.id = pm.proposal_id
+    WHERE p.wish_id = w.id AND pm.user_id = f.friend_id AND p.status IN ('open','cooling','confirmed')
+      AND pm.state IN ('invited','cut') AND pm.reply_until > ?))
+    AND ${RECEIVES} ORDER BY w.created_at DESC`).all(userId, iso(now)) as Wish[];
 
-export const poolFor = (userId: string) => poolWishes(userId).map((w) => poolView(userId, w));
+export const poolFor = (userId: string, now = Date.now()) => poolWishes(userId, now).map((w) => poolView(userId, w));
 
 export function plusOne(userId: string, wishId: string, on: boolean, now: number): string | null {
   const w = getWish(wishId);
-  if (!w || w.status !== 'open' || !recipients(wishId).includes(userId)) return 'no such wish in your pool; use get_wish_pool';
+  if (!w || !poolWishes(userId, now).some((x) => x.id === wishId)) return 'no such wish in your pool; use get_wish_pool';
   tx(() => {
-    if (!on) { db.prepare('DELETE FROM plus_ones WHERE wish_id = ? AND user_id = ?').run(wishId, userId); return; }
-    if (!db.prepare('INSERT OR IGNORE INTO plus_ones (wish_id, user_id, created_at) VALUES (?, ?, ?)').run(wishId, userId, iso(now)).changes) return;
+    // Soft delete: keep the row (active = 0) so created_at survives a toggle.
+    if (!on) { db.prepare('UPDATE plus_ones SET active = 0 WHERE wish_id = ? AND user_id = ?').run(wishId, userId); return; }
+    if (has('SELECT 1 FROM plus_ones WHERE wish_id = ? AND user_id = ? AND active = 1', wishId, userId)) return; // already +1'd
+    // A new +1 arms matching (fresh created_at); reactivating a toggled-off +1 keeps the old created_at, so an off/on
+    // toggle cannot re-arm match() to map a friend's free time slot by slot.
+    db.prepare(`INSERT INTO plus_ones (wish_id, user_id, created_at, active) VALUES (?, ?, ?, 1)
+      ON CONFLICT (wish_id, user_id) DO UPDATE SET active = 1`).run(wishId, userId, iso(now));
     // A late +1 who is free at a proposal still open for replies gets it too.
     const p = db.prepare("SELECT * FROM proposals WHERE wish_id = ? AND status IN ('open','cooling')").get(wishId) as Proposal | undefined;
     if (p && now < Date.parse(p.deadline_at) && !has('SELECT 1 FROM proposal_members WHERE proposal_id = ? AND user_id = ?', p.id, userId)
@@ -344,8 +361,10 @@ function createProposal(w: Wish, date: string, slot: Slot, people: string[], now
 export function match(now: number) {
   const wishes = db.prepare(`SELECT w.* FROM wishes w WHERE w.status = 'open' AND NOT EXISTS (
     SELECT 1 FROM proposals p WHERE p.wish_id = w.id AND (p.status IN ('open','cooling')
-      OR p.created_at >= max(w.pooled_at, COALESCE((SELECT MAX(created_at) FROM plus_ones x WHERE x.wish_id = w.id), ''))))
-    ORDER BY w.created_at`).all() as Wish[];
+      OR p.created_at >= max(w.pooled_at, COALESCE((SELECT MAX(created_at) FROM plus_ones x WHERE x.wish_id = w.id AND x.active = 1), ''))))
+    AND (w.tried_at IS NULL OR w.tried_at <= ?
+      OR w.tried_at < max(w.pooled_at, COALESCE((SELECT MAX(created_at) FROM plus_ones x WHERE x.wish_id = w.id AND x.active = 1), '')))
+    ORDER BY w.created_at`).all(iso(now - config.matchRetryHours * H)) as Wish[];
   const slots = upcomingSlots(now);
   for (const w of wishes) {
     const group = [w.user_id, ...plusOners(w.id)];
@@ -359,6 +378,15 @@ export function match(now: number) {
     }
     const pick = best;
     if (pick) tx(() => createProposal(w, pick.date, pick.slot, pick.free, now));
+    // No slot fits even by calendar alone: wait matchRetryHours (or a new +1 / renew) before trying again. Otherwise
+    // "no proposal this minute" answers one calendar question a minute, and someone who edits their own calendar
+    // between ticks could map a friend's free time slot by slot. A wish held back only because a slot is taken by
+    // another proposal (busy) is not marked: it retries as soon as that proposal clears.
+    // ponytail: per wish, so many wishes shared with one friend still give many questions; throttle per pair if abused.
+    else if (!slots.some((s) => isFree(w.user_id, s.date, s.slot, now) && group.filter((id) => isFree(id, s.date, s.slot, now)).length >= w.min_people
+      && !has('SELECT 1 FROM proposals WHERE wish_id = ? AND date = ? AND slot = ?', w.id, s.date, s.slot))) {
+      db.prepare('UPDATE wishes SET tried_at = ? WHERE id = ?').run(iso(now), w.id);
+    }
   }
 }
 
@@ -410,16 +438,20 @@ export function advance(id: string, now: number) {
   const w = getWish(p.wish_id)!;
   const ok = new Set([w.user_id, ...recipients(w.id), ...revealed(id)]);
   const accepted = w.status === 'removed' ? [] : membersOf(id).filter((m) => m.state === 'accepted' && ok.has(m.user_id));
+  // A plan first forms only with the wish's owner in it (SCOPE: 許願人優先): "A's wish is on" without A would tell
+  // everyone going that A skipped. Once it has formed, the owner dropping out leaves it to the others (refill).
+  const enough = accepted.length >= p.min_people
+    && (accepted.some((m) => m.user_id === w.user_id) || has("SELECT 1 FROM events WHERE proposal_id = ? AND kind = 'confirmed'", id));
 
   if (p.status === 'open') {
-    if (accepted.length >= p.min_people) {
+    if (enough) {
       db.prepare("UPDATE proposals SET status = 'cooling', cooling_until = ? WHERE id = ?").run(iso(Math.min(now + config.cooldownMinutes * 60e3, Date.parse(p.deadline_at))), id); // never past the deadline
     } else if (now >= Date.parse(p.deadline_at)) tx(() => lapse(p, now));
     return;
   }
 
   if (p.status === 'cooling' && now >= Date.parse(p.cooling_until!)) {
-    if (accepted.length < p.min_people) {
+    if (!enough) {
       // Someone changed their mind during cooling.
       if (now < Date.parse(p.deadline_at)) db.prepare("UPDATE proposals SET status = 'open', cooling_until = NULL WHERE id = ?").run(id);
       else tx(() => lapse(p, now));
@@ -677,7 +709,7 @@ export function updatesFor(userId: string, now: number, opener?: Opener, shownUn
       : `${v.from} 傳了訊息給你。` });
   }
   // New wishes in the pool: the Agent bundles these into at most one message a day, except when the user was asked by name.
-  for (const w of poolWishes(userId).filter((w) => w.created_at > since).reverse()) {
+  for (const w of poolWishes(userId, now).filter((w) => w.created_at > since).reverse()) {
     out.push({ update_id: `wish-${w.id}`, kind: 'new_wish', ...mark(w.created_at), message: askedByName(userId, w.id) ? `${nameOf(w.user_id)} 想約你：${w.text}` : `${nameOf(w.user_id)}：${w.text}`, wish: poolView(userId, w) });
   }
   return out;

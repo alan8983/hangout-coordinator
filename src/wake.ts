@@ -15,8 +15,8 @@ for (const [net, bits] of [
   ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3],
 ] as const) blocked.addSubnet(net, bits, 'ipv4');
 for (const [net, bits] of [
-  ['::', 127], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['2001:db8::', 32],
-  ['64:ff9b::', 96], ['2002::', 16], // IPv4 carried inside IPv6: could point back at a private address (BlockList itself checks ::ffff:a.b.c.d against the IPv4 rules)
+  ['::', 96], ['::ffff:0:0:0', 96], ['100::', 64], ['2001::', 32], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8], ['2001:db8::', 32],
+  ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['2002::', 16], // IPv4 carried inside IPv6: could point back at a private address (BlockList itself checks ::ffff:a.b.c.d against the IPv4 rules)
 ] as const) blocked.addSubnet(net, bits, 'ipv6');
 
 export const isPublic = (address: string) => isIP(address) !== 0 && !blocked.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
@@ -47,7 +47,11 @@ const lookup = ((host: string, opts: dns.LookupOptions, cb: (...a: unknown[]) =>
 
 function post(url: string, headers: Record<string, string>, body: string): Promise<number> {
   return new Promise((ok, no) => {
-    const req = https.request(url, { method: 'POST', headers, lookup, timeout: 5000, agent: false }, (res) => { res.resume(); ok(res.statusCode ?? 0); });
+    // timeout:5000 is only an idle timeout — a server dripping one byte every few seconds would never trip it and could
+    // hold the socket open indefinitely. AbortSignal.timeout is a hard overall deadline; we take the status code and
+    // drop the body (res.destroy) rather than draining whatever the host sends.
+    const req = https.request(url, { method: 'POST', headers, lookup, timeout: 5000, agent: false, signal: AbortSignal.timeout(5000) },
+      (res) => { ok(res.statusCode ?? 0); res.destroy(); });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', no);
     req.end(body);

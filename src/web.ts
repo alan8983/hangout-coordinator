@@ -31,6 +31,9 @@ export function page(res: ServerResponse, status: number, title: string, body: s
     // Not no-referrer: browsers then send "Origin: null" with the login form, which the origin check in oauth.ts refuses.
     // Other sites still get no referrer.
     'referrer-policy': 'same-origin',
+    // Clickjacking: the consent page must never be framed, so a hidden iframe can't trick a user into clicking 同意並連接.
+    'x-frame-options': 'DENY',
+    'content-security-policy': "frame-ancestors 'none'",
   });
   res.end(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>

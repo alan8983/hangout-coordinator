@@ -28,12 +28,15 @@ function send(res: http.ServerResponse, status: number, body = '') {
 }
 
 // 60 calls per account per minute (SCOPE 資安). ponytail: in-memory fixed window, single process; move to the DB if we ever run more than one.
+// weight counts a JSON-RPC batch as its message count: the SDK executes each element as a separate tool call, so one
+// HTTP request can carry up to MAX_BATCH_SIZE (100) calls. Counting the request as 1 would let a batch bypass the limit 100x.
 const calls = new Map<string, { minute: number; n: number }>();
-function overLimit(userId: string): boolean {
+function overLimit(userId: string, weight = 1): boolean {
   const minute = Math.floor(Date.now() / 60_000);
   const c = calls.get(userId);
-  if (!c || c.minute !== minute) { calls.set(userId, { minute, n: 1 }); return false; }
-  return ++c.n > 60;
+  if (!c || c.minute !== minute) { calls.set(userId, { minute, n: weight }); return weight > 60; }
+  c.n += weight;
+  return c.n > 60;
 }
 
 // Hourly timing line, numbers only: tells us when one process is no longer enough. A tick blocks every request while it runs.
@@ -47,22 +50,39 @@ setInterval(() => {
 
 http
   .createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://x');
+    let url: URL;
+    // Malformed request-target (e.g. "//"): new URL throws, and outside the try that was an unhandled rejection that
+    // ended the process. Answer 400 instead — an unauthenticated GET must never be able to crash the server.
+    try { url = new URL(req.url ?? '/', 'http://x'); } catch { return send(res, 400); }
     const started = performance.now();
-    if (url.pathname === '/mcp') res.on('finish', () => requestMs.push(performance.now() - started));
     try {
       if (url.pathname === '/healthz') return send(res, 200, '{"ok":true}');
       if (url.pathname !== '/mcp') return (await handleOAuth(req, res, url)) || (await handleWeb(req, res, url)) || send(res, 404);
 
-      const user = authenticate(req);
-      if (!user) {
+      // Stateless JSON transport: only POST carries a request. A GET would open a server→client SSE stream the SDK keeps
+      // alive, which a token holder could open 60/min and never close (even after revoke) — so refuse non-POST outright.
+      if (req.method !== 'POST') return send(res, 405, '{"error":"method not allowed"}');
+      const user0 = authenticate(req);
+      if (!user0) {
         // Points OAuth-capable clients at our authorization server (MCP auth spec).
         res.setHeader('www-authenticate', `Bearer resource_metadata="${resourceMetadataUrl()}"`);
         return send(res, 401, '{"error":"unauthorized"}');
       }
-      if (overLimit(user.id)) return send(res, 429, '{"error":"too many requests, try again in a minute"}');
-
-      const body = req.method === 'POST' ? await readJson(req) : undefined;
+      // Count 1 up front: a malformed or oversized body still costs the account, and an already-over account is turned
+      // away before we read it. A JSON-RPC batch adds the rest below (the SDK runs each element as its own tool call).
+      if (overLimit(user0.id)) return send(res, 429, '{"error":"too many requests, try again in a minute"}');
+      // Record timing only now, past auth: an unauthenticated flood must not grow requestMs[] unbounded (it is flushed
+      // once an hour). Authenticated traffic is already capped at 60/min per account.
+      res.on('finish', () => requestMs.push(performance.now() - started));
+      const body = await readJson(req);
+      // Re-authenticate after the body and use THIS result: a token revoked (disconnect / rekey) while the request was
+      // held open mid-stream must not keep running, and the fresh user also reflects a primary-Agent takeover that
+      // happened meanwhile (otherwise a stale primary flag would let it set the wake webhook / report the calendar).
+      const user = authenticate(req);
+      if (!user || user.id !== user0.id) return send(res, 401, '{"error":"unauthorized"}');
+      if (Array.isArray(body) && body.length > 1 && overLimit(user.id, body.length - 1)) {
+        return send(res, 429, '{"error":"too many requests, try again in a minute"}');
+      }
       // Stateless: fresh server + transport per request, so any instance can serve any request.
       const server = new McpServer({ name: 'pal-bridge', version: '0.1.0' }, { instructions: INSTRUCTIONS });
       registerTools(server, user);
