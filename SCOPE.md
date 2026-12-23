@@ -66,6 +66,7 @@
 
 - 端對端加密的附加元件（plug-in）。
 - ChatGPT 的 MCP Events 喚醒。
+- MCP 以外的入口（Poppy、A2A），條件見「協定策略」。
 
 ## 願景與假設
 
@@ -96,7 +97,7 @@ Meta 在 2026-12-21 推出 Muse Network：兩個人的 Muse 互相連線、對�
   - 只能說「官方公告只提到 Muse 對 Muse」，不能說「Muse 不支援其他家」。
   - 其他廠牌沒實測過之前，只能說「設計上支援」。
   - 不說「端對端加密」「伺服器讀不到」「即時」。
-- **最大風險**：Meta 開放其他廠牌加入，第 ① 點就沒了，剩下 ②③④。
+- **最大風險**：Meta 開放其他廠牌加入，或把 Poppy 延伸到朋友之間，第 ① 點就沒了，剩下 ②③④。
 - 來源見文末「研究來源」。
 
 ## 目標使用者
@@ -113,6 +114,29 @@ Meta 在 2026-12-21 推出 Muse Network：兩個人的 Muse 互相連線、對�
 4. **我們只做協調站。** 不做 Agent，也不做 App。協調站走 MCP 標準 OAuth，任何支援自訂 MCP 的 Agent 都能接，**好友之間混用不同廠牌是主要情境，不是附帶支援**。新功能不能只在某一家 Agent 上能用；某一家做不到的步驟要有替代做法。目前只在 Meta Muse 實測過；Gemini 要從網頁版加 Custom app（官方限美國、英文介面的個人帳號）。
 5. **協調站只轉送和配對，不理解內容。** 每個 Agent 只跟協調站連線，不直接互連。協調站永遠不用 LLM，所有邏輯是寫死的程式，所以協調站本身不會被 prompt 注入；收到訊息的 Agent 還是可能會，防護見「資安」的好友訊息。
 6. **跟誰連接、收什麼，由使用者自己決定並負責。**
+7. **核心不依賴任何一種協定。** 入口可以有很多個，好友兩邊用不同協定也接得起來，見「協定策略」。
+
+## 協定策略
+
+**兼容現有的協定，不自創。** 現在唯一的入口是 MCP。某家個人 Agent 開始支援 A2A 時，Pal-Bridge 就加 A2A 入口：一邊用 MCP、一邊用 A2A 的好友照樣互通。
+
+- **核心**（好友、訊息、好友權限、配對）用自己的格式，不出現協定的名詞。
+- **入口**只翻譯格式、確認是哪個使用者。隱私和權限規則只寫在核心，每個入口都套用同一套。
+- 現況：`src/engine.ts` 沒有用到 MCP；`src/tools.ts` 還有直接讀寫資料庫的動作（例如建圈子），加第二個入口時才搬進核心。
+
+三個條件都成立才加新入口：
+
+1. 至少一家主流個人 Agent 的一般使用者現在就能用，而且我們實測過。
+2. 帶來 MCP 做不到的事，例如主動推播，或接上原本接不了的 Agent。
+3. 能確認是哪個使用者，並套用同一套好友權限。
+
+| 協定 | 管什麼 | 狀況（2026-12-24 查） |
+|---|---|---|
+| MCP | Agent 對工具或服務 | 使用中 |
+| Poppy（Personal Agent Protocol，Meta 和 Sierra） | 個人 Agent 對公司 | 1.0，2026-11-14 發布。可以列出 MCP 網址，但要有自己的網域，登入也要補 refresh token；推播還沒寫進規格。兩家 Agent 實測通過後再試 |
+| A2A（Agent2Agent） | Agent 對 Agent | 沒查到 Muse、Claude、ChatGPT 的一般使用者能用它連外。等第一家支援 |
+
+沒查到已上線的開放協定在處理「朋友的 Agent 對朋友的 Agent」。有人想自架或串接時，再把我們的格式整理成公開規格，優先做成 A2A 的擴充；有第二個獨立團隊實作之後，才對外稱它是協定。
 
 ## 架構
 
@@ -379,4 +403,6 @@ Meta 在 2026-12-21 推出 Muse Network：兩個人的 Muse 互相連線、對�
 - Muse 發表：https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/
 - WhatsApp Business Platform 條款（第 4.7 節，AI 業者限制）：https://www.facebook.com/legal/Meta-Terms-for-WhatsApp-Business-Platform
 - Muse 自述的能力（2026-12-11 Alan 實測詢問）：外部觸發不行、排程輪詢可以、Messenger 非加密群組看得到參與者，但不能交給第三方
+- Poppy 規格與更新紀錄：https://personalagentprotocol.org/docs/1.0/spec 、https://personalagentprotocol.org/docs/changelog
+- A2A 規格與擴充：https://a2a-protocol.org/latest/specification/ 、https://a2a-protocol.org/latest/topics/extensions/
 - v2 的三份獨立提案：[docs/proposals/](docs/proposals/)
