@@ -1,5 +1,6 @@
-// Landing page (/), invite page and policy pages. The invite page shows the explainer animation, then one sentence to paste into any Agent; the Agent
-// connects over OAuth (oauth.ts asks for the nickname) and calls join_circle, which returns the setup steps.
+// Landing page (/), invite page and policy pages. Landing and invite page share the picture of the bridge (explainer.html), the look (site.css)
+// and the steps per Agent (AGENTS). A friend pastes one sentence into any Agent; the Agent connects over OAuth (oauth.ts asks for the nickname)
+// and calls join_circle, which returns the setup steps.
 // Privacy: an invite page shows no circle name, members, counts, or who sent the invite; only which Agent product the
 // inviter uses and their invite code for it, when they chose to add them. Opening the page does not use the invite up.
 import { readFileSync } from 'node:fs';
@@ -7,9 +8,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from './config.ts';
 import { liveInvite } from './engine.ts';
 
-// Inline HTML + CSS + JS, no external requests (invite page).
-const EXPLAINER = readFileSync(new URL('./explainer.html', import.meta.url), 'utf8');
-const LANDING_HTML = readFileSync(new URL('./landing.html', import.meta.url), 'utf8');
+const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
+const CSS = read('./site.css');
+const EXPLAINER = read('./explainer.html');
 
 function rawHtml(res: ServerResponse, html: string) {
   res.writeHead(200, {
@@ -36,28 +37,8 @@ export function page(res: ServerResponse, status: number, title: string, body: s
   res.end(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>
-:root{color-scheme:light dark;--fg:#151514;--bg:#faf9f5;--muted:#5e5d58;--accent:#1f6f5c;--accent-h:#18594a;--accent-soft:rgba(31,111,92,.11);--coral:#e05638;--coral-h:#c44529;--coral-soft:rgba(224,86,56,.11);--box:#fff;--soft:#f2f0ea;--line:#e2dfd6}
-@media (prefers-color-scheme:dark){:root{--fg:#f0efe9;--bg:#141413;--muted:#9e9c95;--accent:#5cc3a6;--accent-h:#74d4b9;--accent-soft:rgba(92,195,166,.16);--coral:#f2775b;--coral-h:#ff8d73;--coral-soft:rgba(242,119,91,.16);--box:#1c1b1a;--soft:#252422;--line:#34322e}}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Noto Sans TC",sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:660px;margin:0 auto;padding:28px 16px 64px}
-h1{font-size:1.95rem;line-height:1.2;letter-spacing:-.03em;font-weight:900;margin:0 0 10px}
-h1 em{font-style:normal;white-space:nowrap;color:var(--coral)}
-h2{font-size:1.35rem;line-height:1.3;margin:28px 0 10px}
-p{color:var(--muted);margin:0 0 12px}
-a{color:var(--accent);text-underline-offset:3px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--coral);color:#fff;border:0;border-radius:10px;padding:11px 18px;font:700 14.5px/1.2 inherit;text-decoration:none;cursor:pointer;transition:background .15s}
-.btn:hover{background:var(--coral-h)}
-.btn-ghost{background:transparent;color:var(--fg);border:1.5px solid var(--line)}
-.btn-ghost:hover{background:var(--soft)}
-@media (prefers-color-scheme:dark){.btn{color:#1a0c08}.btn-ghost{color:var(--fg)}}
-textarea{width:100%;box-sizing:border-box;height:340px;background:var(--soft);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:11px;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
-
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style></head><body><main>${body}</main></body></html>`);
+${CSS}</style></head><body><main>${body}</main></body></html>`);
 }
-
 
 const googleOn = !!(config.googleClientId && config.googleClientSecret);
 
@@ -67,35 +48,68 @@ const inviteSentence = (inviteUrl?: string) =>
     ? `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp（如果你是 Muse，OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`
     : `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp（如果你是 Muse，OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。`;
 
-const MCP = `<code style="word-break:break-all;user-select:all">${esc(`${config.publicUrl}/mcp`)}</code>`;
-/** How to connect each Agent: [key, name, steps as HTML]. Shown on the invite page and on the landing page. */
-const HOW: [string, string, string][] = [
-  ['muse', 'Muse', '直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。如果要你填「用戶端編號」，填 muse。'],
-  ['claude', 'Claude', `先到「設定 → Connectors」新增自訂 connector，網址填 ${MCP}，再把這句話貼到對話裡。`],
-  ['chatgpt', 'ChatGPT', `先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${MCP}，再把這句話貼到對話裡。`],
-  ['gemini', 'Gemini', `要用電腦開 gemini.google.com：設定 → Connected Apps（沒看到就先點 Personal Intelligence）→ Custom apps → Add a custom app，網址填 ${MCP}，Client ID 留空，登入後按 Connect。之後手機版也能用。再把這句話貼到對話裡（不要用臨時對話）。`],
-  ['grok', 'Grok', `先在電腦版新增自訂 connector，網址填 ${MCP}，再把這句話貼到對話裡。`],
+const MCP = `<code>${esc(`${config.publicUrl}/mcp`)}</code>`;
+/** key: as in new_invite_link. who: who can connect (looked up 2026-12); empty for the one we tested. */
+const AGENTS = [
+  { key: 'muse', name: 'Muse', url: 'https://muse.ai', who: '',
+    how: '直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。如果要你填「用戶端編號」，填 muse。' },
+  { key: 'claude', name: 'Claude', url: 'https://claude.ai', who: 'Duet 要付費方案，英國、歐洲經濟區和瑞士不能用。',
+    how: `先到「設定 → Connectors」新增自訂 connector，網址填 ${MCP}，再把這句話貼到對話裡。` },
+  { key: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com', who: 'Business、Enterprise、Edu 可以用，個人方案官方沒有寫明。',
+    how: `先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${MCP}，再把這句話貼到對話裡。` },
+  { key: 'gemini', name: 'Gemini', url: 'https://gemini.google.com', who: '限美國、英文介面的個人帳號。',
+    how: `要用電腦開 gemini.google.com：設定 → Connected Apps（沒看到就先點 Personal Intelligence）→ Custom apps → Add a custom app，網址填 ${MCP}，Client ID 留空，登入後按 Connect。之後手機版也能用。再把這句話貼到對話裡（不要用臨時對話）。` },
+  { key: 'grok', name: 'Grok', url: 'https://grok.com', who: '要 X Premium 以上。',
+    how: `先在電腦版新增自訂 connector，網址填 ${MCP}，再把這句話貼到對話裡。` },
 ];
+
+/** A sentence to paste, with its copy button. Where the clipboard is refused (in-app browsers), the sentence is left selected. */
+const say = (text: string) => `<p class="say">${esc(text)}</p><p><button type="button" class="btn" onclick="copy(this)">複製</button></p>`;
+const COPY = `<script>
+async function copy(b) {
+  const s = b.parentElement.previousElementSibling;
+  try { await navigator.clipboard.writeText(s.textContent); b.textContent = '已複製'; }
+  catch { getSelection().selectAllChildren(s); b.textContent = document.execCommand('copy') ? '已複製' : '請長按上面的字複製'; }
+  setTimeout(() => { b.textContent = '複製'; }, 2500);
+}
+</script>`;
 
 function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string | null; agent_code: string | null }) {
   const open = inv.agent ?? 'muse';
-  page(res, 200, 'Pal-Bridge', `<h1>朋友邀你一起用 <em>Pal-Bridge</em></h1>
-<p>不管你用哪一家的 AI Agent，接上就能和朋友互相傳訊息、約時間。</p>
-<p><a class="btn" href="#join">接上我的 Agent</a></p>
-${EXPLAINER}
-<h2 id="join">把這句話貼給你的 Agent</h2>
-<textarea id="t" readonly style="height:150px">${esc(inviteSentence(inviteUrl))}</textarea>
-<p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>
-${HOW.map(([key, label, text]) => `<details name="agent"${key === open ? ' open' : ''}><summary>${label}</summary><p>${text}</p>${
-    key === inv.agent && inv.agent_code ? `<p>朋友的 ${label} 邀請碼：<b>${esc(inv.agent_code)}</b></p>` : ''}</details>`).join('\n')}
+  const link = (a: typeof AGENTS[number]) => `<a href="${a.url}">${a.name}</a>`;
+  page(res, 200, '朋友邀你接上 Pal-Bridge', `<style>
+main{max-width:1080px}
+@media (min-width:900px){.invite{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:start}.invite>:first-child{position:sticky;top:24px}main{padding-top:56px}.invite h2:first-child{margin-top:0}}
+</style>
+<h1>朋友邀你接上 Pal-Bridge</h1>
+<p>你用你的 Agent，朋友用朋友的，也能互相傳訊息、約時間。</p>
+<div class="invite"><div>${EXPLAINER}</div>
+<div><h2 id="join">把這句話貼給你的 Agent</h2>
+${say(inviteSentence(inviteUrl))}
+<div class="agents">
+${AGENTS.map((a) => `<details name="agent"${a.key === open ? ' open' : ''}><summary>${a.name}</summary><p>${a.how}</p>${
+    a.key === inv.agent && inv.agent_code ? `<p>朋友的 ${a.name} 邀請碼：<b>${esc(inv.agent_code)}</b></p>` : ''}</details>`).join('\n')}
+</div>
 <h2>已經有 Agent 接上 Pal-Bridge？</h2>
 <p>貼給它就好，不用再接一次。想改用另一個 Agent，${googleOn
     ? '授權時用同一個 Google 帳號登入。'
     : '先跟原本的說「我要接另一個 Agent」拿連接碼，授權時填上，不然你會變成兩個帳號。'}</p>
 <h2>還沒有 Personal Agent？</h2>
-<p>目前實測過的是 Muse。Claude、ChatGPT、Gemini、Grok 設計上支援，還沒實測。<a href="${esc(config.publicUrl)}/#screen-agents">看各家的條件</a></p>
-<p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
+<p>目前實測過的是 ${link(AGENTS[0])}。${AGENTS.slice(1).map(link).join('、')} 設計上支援，還沒實測。<a href="${esc(config.publicUrl)}/#join">看各家的條件</a></p>
+<p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a>　<a href="${esc(config.publicUrl)}/terms">服務條款</a></p></div></div>${COPY}`);
 }
+
+// Only Muse adds the connector by itself; on the others the person does it first (how), then pastes a shorter sentence.
+const LANDING = Object.entries({
+  CSS,
+  EXPLAINER,
+  PUBLIC_URL: config.publicUrl,
+  LOGIN_STEP: googleOn ? '用 Google 登入' : '填個暱稱',
+  SAME_ACCOUNT: googleOn ? '用同一個 Google 帳號登入就好。' : '先跟原本的 Agent 要連接碼，授權時填上。',
+  AGENTS: `<div class="agents">${AGENTS.map((a, i) => `<details name="agent"${i ? '' : ' open'}><summary>${a.name} ${
+    i ? '<small>設計上支援</small>' : '<small class="ok">已實測</small>'}</summary>${a.who && `<p>${a.who}（2026-12 查）</p>`}<p>${a.how}</p>${
+    say(i ? '我接好「Pal-Bridge」了，請呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。' : inviteSentence())}<p>還沒有 ${a.name}？<a href="${a.url}">去看看</a></p></details>`).join('\n')}</div>${COPY}`,
+}).reduce((html, [key, value]) => html.replaceAll(`{{${key}}}`, () => value), read('./landing.html'));
 
 /** Returns true if the request was a web route. */
 export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
@@ -106,10 +120,7 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
 
   if (req.method !== 'GET') return false;
   if (inv) invitePage(res, `${config.publicUrl}/join/${join![1]}`, inv);
-  else if (path === '/') rawHtml(res, LANDING_HTML.replaceAll('{{MCP_URL}}', `${config.publicUrl}/mcp`).replaceAll('{{PUBLIC_URL}}', config.publicUrl)
-    .replace('{{LOGIN_STEP}}', googleOn ? '用 Google 登入' : '填個暱稱').replace('{{LOGIN_NOTE}}', googleOn ? '第一次填暱稱' : '免設帳號密碼')
-    .replace('{{SAME_ACCOUNT}}', googleOn ? '用同一個 Google 帳號登入就好。' : '先跟原本的 Agent 要連接碼，授權時填上。')
-    .replace('{{AGENT_TIPS}}', () => JSON.stringify(Object.fromEntries(HOW.map(([key, , text]) => [key, text])))));
+  else if (path === '/') rawHtml(res, LANDING);
   else if (path === '/privacy') page(res, 200, '隱私權政策', PRIVACY);
   else if (path === '/terms') page(res, 200, '服務條款', TERMS);
   else return false;

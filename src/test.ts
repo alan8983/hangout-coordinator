@@ -158,6 +158,7 @@ async function googleLogin() {
 try {
   assert.equal((await fetch(`${BASE}/oauth/authorize`, { method: 'POST', headers: { origin: 'https://evil.example' }, body: 'name=X' })).status, 403, 'a form on another site cannot log in');
   assert.match(await (await fetch(`${BASE}/`)).text(), new RegExp(`${BASE}/mcp`), 'the landing page is served, with the MCP URL filled in');
+  assert.doesNotMatch(await (await fetch(`${BASE}/`)).text(), /\{\{/, 'every placeholder of the landing page is filled in');
   // --- Flow 1+2: own circle, invite link (wish first), friends ---
   const callA = await mcp(await login('Alan'));
   const start = (await callA('get_my_circles')).data;

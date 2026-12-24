@@ -1,0 +1,213 @@
+<!-- Invite page explainer: three acts with a behind-the-scenes toggle, then what leaves the Agent. Phase 1 only (SCOPE.md). -->
+<!-- Inline HTML + CSS + JS, zero external requests. -->
+<div class="lp-explainer">
+  <style>
+    .lp-chap{padding:30px 0;border-bottom:1px solid var(--line)}
+    .lp-chap-h{font-size:1.38rem;line-height:1.28;letter-spacing:-.02em;font-weight:900;margin:0 0 14px;color:var(--fg)}
+
+    /* What leaves the Agent */
+    .lp-customs{display:grid;grid-template-columns:1fr;border:1.5px solid var(--fg);border-radius:16px;overflow:hidden;background:var(--box)}
+    @media (min-width:540px){.lp-customs{grid-template-columns:1fr auto 1fr}}
+    .lp-zone{padding:15px}
+    .lp-zone-l{background:var(--soft)}
+    .lp-stamp{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.05em;padding:2px 8px;border-radius:4px;margin-bottom:9px}
+    .lp-st-hold{border:2px solid var(--coral);color:var(--coral);transform:rotate(-2deg)}
+    .lp-st-pass{border:2px solid var(--accent);color:var(--accent)}
+    .lp-ztitle{font-size:14.5px;font-weight:800;margin:0 0 8px;color:var(--fg)}
+    .lp-zitems{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:var(--fg)}
+    .lp-zitems li{padding:6px 9px;border-radius:8px;background:var(--box);border:1px solid var(--line)}
+    .lp-zone-r .lp-zitems li{background:var(--accent-soft);border-color:transparent}
+    .lp-gate{display:flex;align-items:center;justify-content:center;padding:9px;background:var(--fg);color:var(--bg);font-size:11.5px;font-weight:800;letter-spacing:.08em}
+    @media (min-width:540px){.lp-gate{writing-mode:vertical-rl;text-orientation:upright;padding:14px 9px}}
+
+    /* Three acts */
+    .lp-stage-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+    .lp-xray-btn{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);font:700 12.5px/1.2 inherit;cursor:pointer}
+    .lp-xray-btn[aria-pressed="true"]{background:var(--accent);color:#fff}
+    @media (prefers-color-scheme:dark){.lp-xray-btn[aria-pressed="true"]{color:#0d1a16}}
+    .lp-dot{width:8px;height:8px;border-radius:999px;background:currentColor}
+
+    .lp-acts{display:grid;gap:14px}
+    .lp-act{background:var(--box);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+    .lp-act-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;background:var(--soft);border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}
+    .lp-act-bar span:last-child{color:var(--accent)}
+    .lp-surface{padding:14px}
+    .lp-bstack{display:flex;flex-direction:column;gap:8px}
+    .lp-b{max-width:90%;padding:9px 13px;border-radius:13px;font-size:13.8px;line-height:1.5}
+    .lp-b-me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+    @media (prefers-color-scheme:dark){.lp-b-me{color:#0d1a16;font-weight:600}}
+    .lp-b-ai{align-self:flex-start;background:var(--soft);color:var(--fg);border-bottom-left-radius:4px;border:1px solid var(--line)}
+    .lp-b-ai small{display:block;font-size:11px;color:var(--muted);margin-bottom:3px;font-weight:700}
+
+    .lp-rbtns{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+    .lp-rbtn{appearance:none;border:1px solid var(--line);background:var(--box);color:var(--fg);padding:6px 13px;border-radius:999px;font:700 12.5px/1.2 inherit;cursor:pointer}
+    .lp-rbtn.go{background:var(--accent);color:#fff;border-color:var(--accent)}
+    @media (prefers-color-scheme:dark){.lp-rbtn.go{color:#0d1a16}}
+    .lp-rfb{margin-top:8px;font-size:12.5px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-weight:600;display:none}
+    .lp-rfb.show{display:block}
+
+    .lp-cal{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:12px 14px;background:var(--soft)}
+    .lp-cal-t{font-size:12px;font-weight:700;color:var(--accent);margin-bottom:2px}
+    .lp-cal-h{font-size:15px;font-weight:800;margin:0 0 3px;color:var(--fg)}
+    .lp-cal-m{font-size:12.5px;color:var(--muted);margin:0}
+
+    .lp-xray{display:none;border-top:1.5px dashed var(--line);padding:12px 14px;background:var(--soft)}
+    .lp-acts.is-xray .lp-xray{display:block}
+    .lp-xgrid{display:grid;grid-template-columns:1fr;gap:9px}
+    @media (min-width:520px){.lp-xgrid{grid-template-columns:1fr 1fr}}
+    .lp-xp{border-radius:11px;padding:10px 11px;font-size:12.5px;line-height:1.5;border:1px solid var(--line);background:var(--box);color:var(--fg)}
+    .lp-xp h4{margin:0 0 5px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+    .lp-xpill{font-size:10.5px;padding:2px 7px;border-radius:999px;font-weight:700}
+    .lp-xlock{border-color:#3b82f6;background:rgba(59,130,246,.08)}
+    .lp-xlock .lp-xpill{background:#2563eb;color:#fff}
+    .lp-xmcp{border-color:var(--accent);background:var(--accent-soft)}
+    .lp-xmcp .lp-xpill{background:var(--accent);color:#fff}
+    @media (prefers-color-scheme:dark){.lp-xmcp .lp-xpill{color:#0d1a16}}
+    .lp-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:var(--soft);padding:2px 5px;border-radius:4px;display:inline-block;margin:2px 2px 0 0}
+  </style>
+
+  <section class="lp-chap" aria-labelledby="lp-ch3">
+    <div class="lp-stage-head">
+      <h2 id="lp-ch3" class="lp-chap-h" style="margin:0">從一句話，到約好週五</h2>
+      <button type="button" class="lp-xray-btn" id="lp-xray-btn" aria-pressed="false">
+        <span class="lp-dot" aria-hidden="true"></span>
+        <span id="lp-xray-label">看幕後</span>
+      </button>
+    </div>
+
+    <div class="lp-acts" id="lp-acts">
+      <article class="lp-act">
+        <div class="lp-act-bar"><span>第一幕</span><span>傳一句話</span></div>
+        <div class="lp-surface">
+          <div class="lp-bstack">
+            <div class="lp-b lp-b-me">跟 Alan 說我週五到台北</div>
+            <div class="lp-b lp-b-ai"><small>你的 Agent</small>傳給 Alan 了。</div>
+          </div>
+        </div>
+        <div class="lp-xray">
+          <div class="lp-xgrid">
+            <div class="lp-xp lp-xlock">
+              <h4>留在你的 Agent <span class="lp-xpill">不送出</span></h4>
+              <div>你和 Agent 的其他對話</div>
+            </div>
+            <div class="lp-xp lp-xmcp">
+              <h4>Pal-Bridge 收到 <span class="lp-xpill">只轉送</span></h4>
+              <div><span class="lp-mono">給 Alan：我週五到台北</span></div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lp-act">
+        <div class="lp-act-bar"><span>第二幕</span><span>你決定收什麼</span></div>
+        <div class="lp-surface">
+          <div class="lp-bstack">
+            <div class="lp-b lp-b-ai">
+              <small>你的 Agent</small>
+              Alan 傳來一個網址，要收嗎？
+              <div class="lp-rbtns">
+                <button type="button" class="lp-rbtn go" id="lp-btn-go">收</button>
+                <button type="button" class="lp-rbtn" id="lp-btn-skip">不收</button>
+              </div>
+              <div class="lp-rfb" id="lp-rfb" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+        <div class="lp-xray">
+          <div class="lp-xgrid">
+            <div class="lp-xp lp-xmcp">
+              <h4>網址、多媒體、檔案 <span class="lp-xpill">每位好友分開設</span></h4>
+              <div><span class="lp-mono">永遠許可</span> <span class="lp-mono">逐條許可</span> <span class="lp-mono">禁止</span></div>
+            </div>
+            <div class="lp-xp lp-xlock">
+              <h4>你點頭之前</h4>
+              <div>你的 Agent 只知道是「一個網址」，看不到內容。</div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lp-act">
+        <div class="lp-act-bar"><span>第三幕</span><span>約好週五</span></div>
+        <div class="lp-surface">
+          <div class="lp-bstack">
+            <div class="lp-b lp-b-ai"><small>你的 Agent</small>Alan 想約你：吃拉麵</div>
+            <div class="lp-b lp-b-me">好啊</div>
+            <div class="lp-b lp-b-ai"><small>你的 Agent</small>週五晚餐跟 Alan 吃拉麵，要去嗎？</div>
+            <div class="lp-b lp-b-me">我要去</div>
+          </div>
+          <div class="lp-cal" style="margin-top:12px">
+            <div class="lp-cal-t">✓ 已寫進你的行事曆</div>
+            <p class="lp-cal-h">週五晚餐 吃拉麵</p>
+            <p class="lp-cal-m">跟 Alan</p>
+          </div>
+        </div>
+        <div class="lp-xray">
+          <div class="lp-xgrid">
+            <div class="lp-xp lp-xmcp">
+              <h4>怎麼挑時段？ <span class="lp-xpill">不攤開空檔</span></h4>
+              <div>只比對兩邊哪些時段有事，不收行程寫什麼。找出都可以的，再各問一次。</div>
+            </div>
+            <div class="lp-xp lp-xlock">
+              <h4>不想去就按略過</h4>
+              <div>Alan 不會收到「略過」的通知。但只有你們兩個，沒約成時對方可能猜得到。</div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="lp-chap" aria-labelledby="lp-ch2">
+    <h2 id="lp-ch2" class="lp-chap-h">哪些會送出去，哪些不會</h2>
+    <div class="lp-customs">
+      <div class="lp-zone lp-zone-l">
+        <span class="lp-stamp lp-st-hold">不送出</span>
+        <p class="lp-ztitle">你的 Agent</p>
+        <ul class="lp-zitems">
+          <li>行程的標題、地點、參與者</li>
+          <li>你和 Agent 的其他對話</li>
+        </ul>
+      </div>
+      <div class="lp-gate" aria-hidden="true">不用 AI 讀內容</div>
+      <div class="lp-zone lp-zone-r">
+        <span class="lp-stamp lp-st-pass">送出</span>
+        <p class="lp-ztitle">Pal-Bridge</p>
+        <ul class="lp-zitems">
+          <li>你傳給好友的訊息（7 天後刪除，不是端對端加密）</li>
+          <li>你的邀約，還有要去或略過</li>
+          <li>哪些時段有事（朋友看不到，過了就刪）</li>
+          <li>2～3 個常去的區域或捷運站</li>
+          <li>好友名單和你的規則（朋友看不到）</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const btn = document.getElementById('lp-xray-btn');
+  const lbl = document.getElementById('lp-xray-label');
+  const acts = document.getElementById('lp-acts');
+  if (btn && acts) {
+    btn.addEventListener('click', () => {
+      const on = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', String(!on));
+      acts.classList.toggle('is-xray', !on);
+      if (lbl) lbl.textContent = !on ? '收起幕後' : '看幕後';
+    });
+  }
+  const fb = document.getElementById('lp-rfb');
+  const go = document.getElementById('lp-btn-go');
+  const skip = document.getElementById('lp-btn-skip');
+  if (go && fb) go.addEventListener('click', () => {
+    fb.textContent = '好，網址現在才會給你的 Agent。';
+    fb.classList.add('show');
+  });
+  if (skip && fb) skip.addEventListener('click', () => {
+    fb.textContent = '好，不會給你的 Agent 看，也不會通知 Alan。';
+    fb.classList.add('show');
+  });
+})();
+</script>

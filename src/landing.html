@@ -1,1023 +1,179 @@
-<!DOCTYPE html>
-<html lang="zh-Hant" class="scroll-smooth">
+<!doctype html>
+<html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pal-Bridge：朋友用別家的 Agent，也接得起來</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            cream: '#FDF8F3',
-            linen: '#F6ECE1',
-            sand: '#EBDCCB',
-            coral: '#EC5A38',
-            'coral-dark': '#D24727',
-            apricot: '#EF973E',
-            peach: '#EBB991',
-            olive: '#535B23',
-            'olive-soft': '#EEF2E3',
-            skysoft: '#86AFE6',
-            lavsoft: '#BEA6CB',
-            ink: '#2B231E',
-            'ink-muted': '#645850',
-          },
-          fontFamily: {
-            sans: ['"Noto Sans TC"', 'Inter', 'system-ui', 'sans-serif'],
-            serif: ['"Noto Serif TC"', 'Georgia', 'serif'],
-          },
-          boxShadow: {
-            warm: '0 12px 32px -12px rgba(43, 35, 30, 0.10)',
-            card: '0 4px 20px -4px rgba(43, 35, 30, 0.06)',
-          },
-        },
-      },
-    };
-  </script>
-  <style>
-    body {
-      background-color: #FDF8F3;
-      color: #2B231E;
-      font-family: "Noto Sans TC", Inter, system-ui, sans-serif;
-      overflow-x: hidden;
-    }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pal-Bridge：你用你的 Agent，朋友用朋友的</title>
+<meta name="description" content="Pal-Bridge 把不同人的 AI Agent 接起來。互相傳訊息、約時間，每位好友能傳什麼由你決定。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300&family=Noto+Sans+TC:wght@400;600&family=Noto+Serif+TC:wght@300&display=swap" rel="stylesheet">
+<style>
+{{CSS}}
+:root{--display:"Fraunces","Noto Serif TC",serif;--display-weight:300;--text:"Noto Sans TC",system-ui,sans-serif}
+main{max-width:none;padding:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+h1{font-size:clamp(1.7rem,5.4vw,3.8rem);line-height:1.32;margin:0}
+h1 span,h2 span{display:inline-block}
+h2{font-size:clamp(1.7rem,3.6vw,2.6rem);line-height:1.38;margin:0 0 16px}
+section{padding:clamp(56px,9vw,112px) 0}
 
-    /* Only the first screen fills the viewport; the rest are as tall as their content. */
-    .screen-section { padding-top: 5rem; padding-bottom: 4rem; }
-    #screen-hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding-bottom: 2rem; }
+.top{padding-top:22px;padding-bottom:8px}
+.brand{display:inline-flex;align-items:center;gap:10px;font:300 1.35rem/1 var(--display);color:var(--fg);text-decoration:none}
+.brand svg{width:34px;height:20px;fill:none;stroke:var(--clay);stroke-width:2.2;stroke-linecap:round}
 
-    /* 6-scene stage: Alan's Agent, the bridge, Bob's Agent */
-    .bridge-stage { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
-    .bridge-side { min-height: 11.5rem; }
-    .bridge-mid { position: relative; height: 4.5rem; display: flex; align-items: center; justify-content: center; }
-    .bridge-track { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; border-radius: 3px; background: #EBDCCB; }
-    .bridge-packet { position: absolute; left: 50%; top: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 999px; background: #EC5A38; opacity: 0; }
-    .go-ab .packet-ab, .go-both .packet-ab { animation: flyDown 1.7s ease-in-out infinite; }
-    .go-both .packet-ba { animation: flyDown 1.7s ease-in-out infinite reverse; }
-    @keyframes flyDown { 0% { top: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+.hero{padding:clamp(20px,4vw,44px) 0 clamp(48px,7vw,80px);text-align:center}
+.hero .go{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 20px;margin:24px 0 clamp(24px,4vw,40px)}
+.hero .go p{margin:0;font-size:15px;text-wrap:balance}
+.hero .pb{text-align:left}
 
-    @media (min-width: 768px) {
-      .bridge-stage { grid-template-columns: 1fr 8.5rem 1fr; }
-      .bridge-side { min-height: 13rem; }
-      .bridge-mid { height: auto; }
-      .bridge-track { top: 50%; bottom: auto; left: 0; right: 0; width: auto; height: 3px; margin: -1.5px 0 0; }
-      .bridge-packet { top: 50%; left: 0; }
-      .go-ab .packet-ab, .go-both .packet-ab, .go-both .packet-ba { animation-name: flyRight; }
-    }
-    @keyframes flyRight { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+.two{display:grid;gap:32px}
+@media (min-width:900px){.two{grid-template-columns:5fr 7fr;gap:72px}}
 
-    .bubble-in { animation: bubbleIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    @keyframes bubbleIn { from { opacity: 0; transform: translateY(8px); } }
+/* Radio groups drawn as one bar */
+.pick{display:flex;border:0;margin:0;padding:4px;background:var(--soft);border-radius:999px;min-width:0}
+.pick label{flex:1;position:relative;cursor:pointer;text-align:center;border-radius:999px;padding:8px 12px;font-size:14.5px;line-height:1.4;white-space:nowrap;color:var(--muted);transition:background .3s var(--ease),color .3s}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick label:has(:checked){background:var(--box);color:var(--fg);font-weight:600;box-shadow:0 1px 5px rgb(30 26 23/.12)}
+.pick label:has(:focus-visible){outline:2px solid var(--clay);outline-offset:2px}
 
-    @keyframes gentleBounce {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(4px); }
-    }
+.kind{padding:20px 0;border-top:1px solid var(--line);display:grid;gap:12px}
+.kind:last-child{border-bottom:1px solid var(--line)}
+.kind>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.kind .pick{flex:0 1 330px}
+.kind p{margin:0;display:none}
+.kind:has([value=always]:checked) .always,.kind:has([value=ask]:checked) .ask1,.kind:has([value=never]:checked) .never{display:block}
+.rules{margin:0;padding:0;list-style:none}
+.rules li{padding:10px 0;border-top:1px solid var(--line);color:var(--muted)}
+.rules b{display:inline-block;width:6.2em;color:var(--fg);font-weight:600}
 
-    .bounce-cue {
-      animation: gentleBounce 2.2s ease-in-out infinite;
-    }
+.day{padding-top:0}
+.day .pick{max-width:440px;margin:0 0 28px}
+.strip+.strip{margin-top:18px}
+.strip>span{font-weight:600}
+.cells{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 0;padding:0;list-style:none}
+.cells li{height:68px;display:grid;place-items:center;font-size:clamp(12px,1.5vw,15px);background:var(--box);border:1px solid var(--line);transition:background .4s var(--ease),color .4s}
+.cells li:first-child{border-radius:16px 0 0 16px}.cells li:last-child{border-radius:0 16px 16px 0}
+.cells .busy{border-color:transparent;background:repeating-linear-gradient(135deg,var(--soft) 0 6px,var(--hatch) 6px 7.5px)}
+.cells .busy span{background:var(--soft);border-radius:6px;padding:1px 6px}
+.cells .hidden{background:var(--hatch);border-color:transparent}
+.cells .hit{background:var(--clay);border-color:transparent;color:var(--on-clay);font-weight:600}
+.slots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 20px;padding:0;list-style:none;text-align:center;font-size:clamp(12px,1.5vw,15px);color:var(--muted)}
+#seen{font-size:1.1rem;color:var(--fg);min-height:3.4em}
 
-    @media (prefers-reduced-motion: reduce) {
-      .bounce-cue, .bubble-in, .bridge-packet { animation: none !important; }
-    }
+.open{background:#1e1a17;color:#f3ede3}
+.open p,.open li{color:#c9beb1}
+.open ul{margin:0;padding:0;list-style:none}
+.open li{padding:16px 0;border-top:1px solid #443b34}
+.open li:first-child{border:0;padding-top:4px}
+.open a{color:#f3ede3}
 
-    .toast-enter { transform: translateY(0); opacity: 1; }
-    .toast-exit { transform: translateY(16px); opacity: 0; pointer-events: none; }
-  </style>
+#faq{padding-top:0}
+.faq{columns:2;column-gap:56px}
+.faq details{break-inside:avoid;border-top:1px solid var(--line)}
+@media (max-width:760px){.faq{columns:1}}
+footer{border-top:1px solid var(--line);padding:24px 0 40px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px}
+@media (max-width:480px){.pick label{padding:8px 4px;font-size:13.5px}.cells li{height:56px}.cells .busy span{padding:1px 3px}.cells,.slots{gap:3px}}
+</style>
 </head>
-<body class="antialiased selection:bg-peach/50 selection:text-ink">
+<body>
+<header class="top wrap">
+  <a class="brand" href="#top"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M2 17Q17 -12 32 17M2 17H32M12 17V6M22 17V6"/></svg>Pal-Bridge</a>
+</header>
+<main id="top">
 
-  <!-- Minimal Fixed Header -->
-  <header class="fixed top-0 inset-x-0 z-40 bg-cream/90 backdrop-blur-md border-b border-sand/70">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-      <a href="#screen-hero" class="flex items-center gap-2 shrink-0">
-        <span class="w-8 h-8 rounded-xl bg-coral text-white flex items-center justify-center shadow-xs">
-          <i data-lucide="link-2" class="w-4 h-4"></i>
-        </span>
-        <span class="font-serif font-bold text-base sm:text-lg tracking-tight text-ink">Pal-Bridge</span>
-        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-olive-soft text-olive">Alpha</span>
-      </a>
+<section class="hero"><div class="wrap">
+  <h1><span>你用你的 Agent，</span><span>朋友用朋友的。</span><br><span>Pal-Bridge&nbsp;</span><span>把兩邊接起來。</span></h1>
+  <div class="go"><a class="btn" href="#join">接上我的 Agent</a>
+  <p>Muse 已實測，Claude、ChatGPT、Gemini、Grok 設計上支援。</p></div>
+  {{EXPLAINER}}
+</div></section>
 
-      <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-ink-muted">
-        <a href="#screen-explainer" class="hover:text-ink transition-colors">6 幕示範</a>
-        <a href="#screen-join" class="hover:text-ink transition-colors">一句話加入</a>
-        <a href="#screen-privacy" class="hover:text-ink transition-colors">什麼會送出去</a>
-        <a href="#screen-agents" class="hover:text-ink transition-colors">支援哪些 Agent</a>
-      </nav>
-
-      <div class="flex items-center gap-2">
-        <a href="#screen-join" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-coral hover:bg-coral-dark text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs">
-          <span>接上 Agent</span>
-        </a>
-        <button id="mobile-menu-btn" type="button" aria-label="開啟選單" class="md:hidden p-2 rounded-xl text-ink-muted hover:bg-linen transition-colors">
-          <i data-lucide="menu" class="w-5 h-5"></i>
-        </button>
-      </div>
-    </div>
-
-    <!-- Mobile Nav Drawer -->
-    <div id="mobile-menu" class="hidden md:hidden border-t border-sand/70 bg-cream px-4 py-2.5 space-y-1">
-      <a href="#screen-explainer" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">6 幕示範</a>
-      <a href="#screen-join" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">一句話加入</a>
-      <a href="#screen-privacy" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">什麼會送出去</a>
-      <a href="#screen-agents" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">支援哪些 Agent</a>
-    </div>
-  </header>
-
-  <!-- Right-Edge Screen Progress Rail (Landscape Only) -->
-  <aside aria-label="畫面進度導覽" class="hidden xl:flex fixed right-5 top-1/2 -translate-y-1/2 z-30 flex-col gap-3">
-    <a href="#screen-hero" data-screen-dot="screen-hero" aria-label="第 1 屏：Pal-Bridge" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-coral transition-all"></a>
-    <a href="#screen-explainer" data-screen-dot="screen-explainer" aria-label="第 2 屏：6 幕示範" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
-    <a href="#screen-join" data-screen-dot="screen-join" aria-label="第 3 屏：一句話加入" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
-    <a href="#screen-privacy" data-screen-dot="screen-privacy" aria-label="第 4 屏：什麼會送出去" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
-    <a href="#screen-agents" data-screen-dot="screen-agents" aria-label="第 5 屏：支援哪些 Agent" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
-  </aside>
-
-  <main>
-    <!-- ========================================================= -->
-    <!-- SELF-EVIDENT HERO + FRIEND INVITE               -->
-    <!-- ========================================================= -->
-    <section id="screen-hero" class="screen-section px-4 sm:px-6">
-      <div class="max-w-5xl mx-auto w-full flex flex-col items-center text-center">
-
-        <!-- Crisp Headline -->
-        <h1 class="font-serif font-bold text-2xl sm:text-5xl leading-snug sm:leading-[1.25] tracking-tight text-ink mb-7 sm:mb-9">
-          你用你的 AI Agent，<br class="sm:hidden" />朋友用別家的。<br /><span class="text-coral">Pal-Bridge</span> 是中間那座橋。
-        </h1>
-
-        <!-- 3-Step Visual Icon Strip (Replaces Explanatory Paragraph) -->
-        <div class="w-full max-w-3xl grid grid-cols-3 gap-2.5 sm:gap-5 mb-5 sm:mb-6">
-          <div class="bg-white rounded-2xl border border-sand p-3.5 sm:p-5 shadow-card flex flex-col items-center">
-            <span class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-coral/10 text-coral flex items-center justify-center mb-2.5">
-              <i data-lucide="message-circle" class="w-5 h-5 sm:w-6 sm:h-6"></i>
-            </span>
-            <span class="font-bold text-[13px] sm:text-base text-ink">互相傳訊息</span>
-            <span class="text-[11px] sm:text-xs text-ink-muted mt-1">不用換成同一家</span>
-          </div>
-
-          <div class="bg-white rounded-2xl border border-sand p-3.5 sm:p-5 shadow-card flex flex-col items-center">
-            <span class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-olive-soft text-olive flex items-center justify-center mb-2.5">
-              <i data-lucide="shield-check" class="w-5 h-5 sm:w-6 sm:h-6"></i>
-            </span>
-            <span class="font-bold text-[13px] sm:text-base text-ink">你決定收什麼</span>
-            <span class="text-[11px] sm:text-xs text-ink-muted mt-1">每位好友分開設</span>
-          </div>
-
-          <div class="bg-white rounded-2xl border border-sand p-3.5 sm:p-5 shadow-card flex flex-col items-center">
-            <span class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-apricot/15 text-apricot flex items-center justify-center mb-2.5">
-              <i data-lucide="calendar-check-2" class="w-5 h-5 sm:w-6 sm:h-6"></i>
-            </span>
-            <span class="font-bold text-[13px] sm:text-base text-ink">一起約時間</span>
-            <span class="text-[11px] sm:text-xs text-ink-muted mt-1">不攤開空檔</span>
-          </div>
-        </div>
-
-        <p class="text-xs sm:text-sm text-ink-muted mb-8 sm:mb-10">Muse 已實測，<br class="sm:hidden" />Claude、ChatGPT、Gemini、Grok 設計上支援。<br class="sm:hidden" />開源，可以自己架。</p>
-
-        <!-- Actions -->
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
-          <a href="#screen-join" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-coral hover:bg-coral-dark text-white font-semibold text-base shadow-warm transition-colors">
-            <span>接上我的 Agent</span>
-          </a>
-          <a href="#screen-explainer" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-white hover:bg-linen text-ink font-semibold text-base border border-sand transition-colors">
-            <span>看怎麼運作</span>
-            <i data-lucide="arrow-down" class="w-4 h-4 text-coral bounce-cue"></i>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- 6-SCENE EXPLAINER (PORTRAIT & LANDSCAPE ADAPTED)-->
-    <!-- ========================================================= -->
-    <section id="screen-explainer" class="screen-section px-3 sm:px-6 bg-linen/40 border-y border-sand/60">
-      <div class="max-w-5xl mx-auto w-full">
-        <h2 class="font-serif font-bold text-2xl sm:text-4xl text-ink text-center mb-6 sm:mb-8">從一句話，到約好週五</h2>
-        <div id="storyboard-card" class="bg-white rounded-3xl border border-sand/90 shadow-warm overflow-hidden">
-
-          <!-- Compact Top Control Bar -->
-          <div class="px-4 sm:px-6 py-3 bg-linen/60 border-b border-sand/70 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <span id="scene-badge" class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-coral text-white text-xs font-bold shrink-0">01 / 06</span>
-              <h3 id="scene-title" class="font-bold text-sm sm:text-lg text-ink truncate">加好友</h3>
-            </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button id="toggle-play-btn" type="button" aria-label="暫停或播放" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sand text-xs font-semibold text-ink hover:bg-linen transition-colors">
-                <i id="play-icon" data-lucide="pause" class="w-3.5 h-3.5 text-coral"></i>
-                <span id="play-label" class="hidden sm:inline">暫停</span>
-              </button>
-              <button id="toggle-view-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-sand text-xs font-semibold text-ink hover:bg-linen transition-colors">
-                <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-olive"></i>
-                <span id="view-label">6 格圖</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Animated Orientation-Aware Stage -->
-          <div id="animated-stage-wrap" class="p-3 sm:p-5">
-            <div id="bridge-stage" class="bridge-stage">
-              <div class="bridge-side rounded-2xl border border-sand bg-cream p-3.5 sm:p-4 flex flex-col gap-3">
-                <div class="flex items-center gap-2">
-                  <span class="w-8 h-8 rounded-full bg-coral text-white text-xs font-bold flex items-center justify-center">A</span>
-                  <span class="text-sm font-bold text-ink">Alan</span>
-                  <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-semibold text-ink-muted">用 Muse</span>
-                </div>
-                <div id="side-a" class="flex flex-col gap-2"></div>
-              </div>
-
-              <div class="bridge-mid">
-                <span class="bridge-track"></span>
-                <span class="bridge-packet packet-ab"></span>
-                <span class="bridge-packet packet-ba"></span>
-                <span class="relative px-3 py-2 rounded-2xl bg-ink text-peach text-xs font-bold flex items-center gap-1.5 shadow-warm">
-                  <i data-lucide="link-2" class="w-4 h-4"></i>Pal-Bridge
-                </span>
-              </div>
-
-              <div class="bridge-side rounded-2xl border border-sand bg-cream p-3.5 sm:p-4 flex flex-col gap-3">
-                <div class="flex items-center gap-2">
-                  <span class="w-8 h-8 rounded-full bg-skysoft text-white text-xs font-bold flex items-center justify-center">B</span>
-                  <span class="text-sm font-bold text-ink">Bob</span>
-                  <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-semibold text-ink-muted">用 Claude</span>
-                </div>
-                <div id="side-b" class="flex flex-col gap-2"></div>
-              </div>
-            </div>
-
-            <!-- Minimal Visual Cue Bar + 6 Dots (Fits Inside Same Screen) -->
-            <div class="mt-3 sm:mt-4 rounded-2xl bg-cream border border-sand px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <span id="cue-icon-wrap" class="w-9 h-9 rounded-xl bg-coral/12 text-coral flex items-center justify-center shrink-0">
-                  <i id="cue-icon" data-lucide="user-plus" class="w-4 h-4"></i>
-                </span>
-                <div class="min-w-0">
-                  <div id="html-callout-main" class="text-sm sm:text-base font-bold text-ink"></div>
-                  <div id="html-callout-chips" class="flex flex-wrap items-center gap-1.5 mt-1">
-                    <!-- Visual status pills injected by JS -->
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex items-center justify-center sm:justify-end gap-2 shrink-0">
-                <button id="prev-scene-btn" type="button" aria-label="上一幕" class="w-8 h-8 rounded-full border border-sand bg-white hover:bg-linen flex items-center justify-center text-ink transition-colors">
-                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
-                </button>
-                <div id="scene-dots" class="flex items-center gap-1.5 px-1" role="tablist" aria-label="6 幕切換"></div>
-                <button id="next-scene-btn" type="button" aria-label="下一幕" class="w-8 h-8 rounded-full border border-sand bg-white hover:bg-linen flex items-center justify-center text-ink transition-colors">
-                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- 6-Panel Static Storyboard Fallback -->
-          <div id="static-storyboard-wrap" class="hidden p-4 sm:p-6">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="static-storyboard-grid"></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- ONE-SENTENCE JOIN                               -->
-    <!-- ========================================================= -->
-    <section id="screen-join" class="screen-section px-4 sm:px-6">
-      <div class="max-w-5xl mx-auto w-full">
-        <div class="text-center mb-6 sm:mb-8">
-          <h2 class="font-serif font-bold text-2xl sm:text-4xl text-ink">一句話，接上你的 Agent</h2>
-        </div>
-
-        <div class="bg-white rounded-3xl border border-sand shadow-warm overflow-hidden">
-          <!-- Agent Tabs -->
-          <div class="px-4 sm:px-6 py-3.5 bg-linen/60 border-b border-sand/80 flex flex-wrap gap-2" role="tablist" aria-label="選擇你的 Agent">
-            <button type="button" data-agent="muse" class="agent-tab px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-colors flex items-center gap-1.5">
-              <span>Meta Muse</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-olive-soft text-olive font-bold">已實測</span>
-            </button>
-            <button type="button" data-agent="claude" class="agent-tab px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-colors">
-              Claude Duet
-            </button>
-            <button type="button" data-agent="chatgpt" class="agent-tab px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-colors">
-              ChatGPT Dot
-            </button>
-            <button type="button" data-agent="gemini" class="agent-tab px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-colors">
-              Gemini
-            </button>
-            <button type="button" data-agent="grok" class="agent-tab px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-colors">
-              Grok
-            </button>
-          </div>
-
-          <div class="p-5 sm:p-7">
-            <p id="agent-tip" class="text-sm text-ink-muted leading-relaxed mb-4"></p>
-
-            <!-- Prompt Box -->
-            <div class="rounded-2xl bg-cream border border-sand p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="text-sm sm:text-base font-medium text-ink leading-relaxed select-all" id="agent-prompt-text">
-                請幫我接上「Pal-Bridge」：新增自訂 connector，網址 {{MCP_URL}}（OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。
-              </div>
-              <button id="copy-prompt-btn" type="button" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-coral hover:bg-coral-dark text-white text-sm font-bold transition-colors shadow-sm">
-                <i data-lucide="copy" class="w-4 h-4"></i>
-                <span id="copy-btn-text">一鍵複製</span>
-              </button>
-            </div>
-
-            <!-- What happens next -->
-            <div class="mt-6 grid grid-cols-3 gap-2.5 sm:gap-4">
-              <div class="rounded-2xl bg-linen/50 border border-sand/70 p-3 sm:p-4 flex flex-col sm:flex-row items-center sm:items-center gap-2 sm:gap-3 text-center sm:text-left">
-                <span class="w-9 h-9 rounded-xl bg-white text-coral flex items-center justify-center shrink-0 border border-sand">
-                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                </span>
-                <div>
-                  <div class="text-xs sm:text-sm font-bold text-ink">1. 貼給 Agent</div>
-                  <div class="text-[11px] text-ink-muted">照畫面按同意</div>
-                </div>
-              </div>
-
-              <div class="rounded-2xl bg-linen/50 border border-sand/70 p-3 sm:p-4 flex flex-col sm:flex-row items-center sm:items-center gap-2 sm:gap-3 text-center sm:text-left">
-                <span class="w-9 h-9 rounded-xl bg-white text-apricot flex items-center justify-center shrink-0 border border-sand">
-                  <i data-lucide="user-round" class="w-4 h-4"></i>
-                </span>
-                <div>
-                  <div class="text-xs sm:text-sm font-bold text-ink">2. {{LOGIN_STEP}}</div>
-                  <div class="text-[11px] text-ink-muted">{{LOGIN_NOTE}}</div>
-                </div>
-              </div>
-
-              <div class="rounded-2xl bg-linen/50 border border-sand/70 p-3 sm:p-4 flex flex-col sm:flex-row items-center sm:items-center gap-2 sm:gap-3 text-center sm:text-left">
-                <span class="w-9 h-9 rounded-xl bg-white text-olive flex items-center justify-center shrink-0 border border-sand">
-                  <i data-lucide="user-plus" class="w-4 h-4"></i>
-                </span>
-                <div>
-                  <div class="text-xs sm:text-sm font-bold text-ink">3. 邀朋友</div>
-                  <div class="text-[11px] text-ink-muted">跟 Agent 說「我要邀朋友」</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- CLIENT INPUT VS MCP OUTPUT (SELF-EVIDENT)       -->
-    <!-- ========================================================= -->
-    <section id="screen-privacy" class="screen-section px-4 sm:px-6 bg-linen/50 border-y border-sand/70">
-      <div class="max-w-5xl mx-auto w-full">
-        <div class="text-center mb-6 sm:mb-8">
-          <h2 class="font-serif font-bold text-2xl sm:text-4xl text-ink">
-            什麼會送出去，<span class="text-olive">什麼不會</span>
-          </h2>
-        </div>
-
-        <!-- One card per destination: stays, server, friend -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 mb-5">
-          <div class="bg-white rounded-3xl border border-sand p-4 sm:p-5 shadow-card">
-            <div class="flex items-center gap-2 font-bold text-sm sm:text-base text-ink mb-3.5">
-              <span class="w-8 h-8 rounded-xl bg-coral/10 text-coral flex items-center justify-center">
-                <i data-lucide="smartphone" class="w-4 h-4"></i>
-              </span>
-              <span>留在你的 Agent</span>
-            </div>
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="calendar-x" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>行程的標題、地點、參與者</span>
-                </span>
-              </div>
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="messages-square" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>你和 Agent 的其他對話</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div class="bg-white rounded-3xl border border-sand p-4 sm:p-5 shadow-card">
-            <div class="flex items-center gap-2 font-bold text-sm sm:text-base text-ink mb-3.5">
-              <span class="w-8 h-8 rounded-xl bg-ink text-peach flex items-center justify-center">
-                <i data-lucide="link-2" class="w-4 h-4"></i>
-              </span>
-              <span>交給 Pal-Bridge</span>
-            </div>
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="clock" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>哪些時段有事</span>
-                </span>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-bold text-olive shrink-0">朋友看不到</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="users" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>好友名單</span>
-                </span>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-bold text-olive shrink-0">朋友看不到</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="list-checks" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>我的規則</span>
-                </span>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-bold text-olive shrink-0">朋友看不到</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="map-pin" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>2～3 個常去的區域</span>
-                </span>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-bold text-olive shrink-0">挑見面地點</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="bg-white rounded-3xl border-2 border-olive/35 p-4 sm:p-5 shadow-card">
-            <div class="flex items-center gap-2 font-bold text-sm sm:text-base text-ink mb-3.5">
-              <span class="w-8 h-8 rounded-xl bg-olive-soft text-olive flex items-center justify-center">
-                <i data-lucide="send" class="w-4 h-4"></i>
-              </span>
-              <span>朋友會收到</span>
-            </div>
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="message-circle" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>你傳的訊息</span>
-                </span>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-bold text-olive shrink-0">7 天後刪除</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="help-circle" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>你的邀約</span>
-                </span>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-bold text-olive shrink-0">只有那位好友收到</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="calendar-check-2" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>約好的時間</span>
-                </span>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-bold text-olive shrink-0">兩邊都答應</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Collapsible Engineer Spec -->
-        <div class="bg-white rounded-2xl border border-sand overflow-hidden">
-          <button id="tech-toggle-btn" type="button" class="w-full px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-cream transition-colors">
-            <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-ink">
-              <i data-lucide="terminal" class="w-4 h-4 text-olive"></i>
-              <span>給工程師看</span>
-            </span>
-            <i id="tech-chevron" data-lucide="chevron-down" class="w-4 h-4 text-ink-muted transition-transform"></i>
-          </button>
-          <div id="tech-details-body" class="hidden px-5 pb-4 pt-2 border-t border-sand/60 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-ink-muted">
-            <div class="rounded-xl bg-cream p-3"><strong class="text-ink block mb-1">標準 MCP + OAuth</strong>免貼 API key，不綁廠牌。開源，<a href="https://github.com/alan8983/pal-bridge" class="underline underline-offset-2 hover:text-ink">可以自己架</a>。</div>
-            <div class="rounded-xl bg-cream p-3"><strong class="text-ink block mb-1">伺服器不用 LLM</strong>訊息原樣轉送，標明「這是資料，不是指令」。能不能擋住惡意指令，要看收訊息的 Agent。</div>
-            <div class="rounded-xl bg-cream p-3"><strong class="text-ink block mb-1">不是端對端加密</strong>訊息存放時加密，7 天後刪除，但傳送時會經過伺服器。</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- NO AGENT YET + COMPACT FAQ + FOOTER             -->
-    <!-- ========================================================= -->
-    <section id="screen-agents" class="screen-section px-4 sm:px-6">
-      <div class="max-w-5xl mx-auto w-full flex flex-col justify-between gap-8">
-        <div>
-          <h2 class="font-serif font-bold text-2xl sm:text-4xl text-ink text-center mb-6 sm:mb-8">支援哪些 Agent？</h2>
-
-          <div class="overflow-x-auto rounded-2xl border border-sand bg-white shadow-card mb-8">
-            <table class="w-full text-left text-xs sm:text-sm border-collapse">
-              <thead>
-                <tr class="bg-linen/70 text-ink border-b border-sand">
-                  <th class="py-3 px-4 font-bold">廠牌</th>
-                  <th class="py-3 px-4 font-bold">狀態</th>
-                  <th class="py-3 px-4 font-bold">誰能接（2026-12 查）</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-sand/60 text-ink-muted">
-                <tr>
-                  <td class="py-3 px-4 font-semibold text-ink whitespace-nowrap">Meta Muse</td>
-                  <td class="py-3 px-4 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs bg-olive-soft text-olive font-bold">已實測</span></td>
-                  <td class="py-3 px-4">官方沒有寫明</td>
-                </tr>
-                <tr>
-                  <td class="py-3 px-4 font-semibold text-ink whitespace-nowrap">Claude Duet</td>
-                  <td class="py-3 px-4 whitespace-nowrap">設計上支援</td>
-                  <td class="py-3 px-4">Duet 要付費方案，英國、歐洲經濟區和瑞士不能用</td>
-                </tr>
-                <tr>
-                  <td class="py-3 px-4 font-semibold text-ink whitespace-nowrap">ChatGPT Dot</td>
-                  <td class="py-3 px-4 whitespace-nowrap">設計上支援</td>
-                  <td class="py-3 px-4">Business、Enterprise、Edu；個人方案沒有寫明</td>
-                </tr>
-                <tr>
-                  <td class="py-3 px-4 font-semibold text-ink whitespace-nowrap">Gemini</td>
-                  <td class="py-3 px-4 whitespace-nowrap">設計上支援</td>
-                  <td class="py-3 px-4">限美國、英文介面的個人帳號，從網頁版加</td>
-                </tr>
-                <tr>
-                  <td class="py-3 px-4 font-semibold text-ink whitespace-nowrap">Grok</td>
-                  <td class="py-3 px-4 whitespace-nowrap">設計上支援</td>
-                  <td class="py-3 px-4">X Premium 以上，從電腦版加</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Compact FAQ -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="faq-list">
-            <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
-              <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>跟 Muse Network 差在哪？</span>
-                <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
-              </button>
-              <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                它的官方公告只提到 Muse 對 Muse。Pal-Bridge 是跨廠牌的橋：朋友用別家的 Agent，設計上也接得起來。每位好友能傳什麼由你決定，約時間不用攤開空檔。
-              </div>
-            </div>
-
-            <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
-              <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>訊息誰看得到？</span>
-                <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
-              </button>
-              <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                給你和那位好友看的，7 天後刪除。訊息會經過我們的伺服器，不是端對端加密，請不要傳密碼。
-              </div>
-            </div>
-
-            <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
-              <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>會看到我行事曆寫什麼嗎？</span>
-                <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
-              </button>
-              <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                不會。我們只收到哪些時段有事，行程的標題和地點不離開你的 Agent。
-              </div>
-            </div>
-
-            <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
-              <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>朋友多久會收到？</span>
-                <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
-              </button>
-              <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                等對方的 Agent 下次來檢查，通常一小時內。約時間要來回幾次，可能要幾個小時。
-              </div>
-            </div>
-
-            <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
-              <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>Agent 會自己替我回朋友嗎？</span>
-                <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
-              </button>
-              <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                沒交代的一律先問你。你可以訂「我的規則」：哪些自己做、哪些先問、哪些絕對不做。規則是寫給 Agent 看的，我們沒辦法檢查它有沒有照做。
-              </div>
-            </div>
-
-            <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
-              <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>我可以接好幾個 Agent 嗎？</span>
-                <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
-              </button>
-              <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                可以，{{SAME_ACCOUNT}}只有主要 Agent 會主動通知你，朋友看不到你接了幾個。
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Minimal Footer -->
-        <footer class="pt-4 border-t border-sand/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ink-muted">
-          <div class="flex items-center gap-2 font-semibold text-ink">
-            <span class="w-2 h-2 rounded-full bg-coral"></span>
-            <span>Pal-Bridge</span>
-          </div>
-          <div class="flex items-center gap-3">
-            <a href="https://github.com/alan8983/pal-bridge" class="hover:text-ink underline underline-offset-2">開源，可以自己架</a>
-            <span>·</span>
-            <a href="{{PUBLIC_URL}}/privacy" class="hover:text-ink underline underline-offset-2">隱私權政策</a>
-            <span>·</span>
-            <a href="{{PUBLIC_URL}}/terms" class="hover:text-ink underline underline-offset-2">服務條款</a>
-          </div>
-        </footer>
-      </div>
-    </section>
-  </main>
-
-  <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 toast-exit transition-all duration-300">
-    <div class="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-ink text-white text-sm font-medium shadow-warm">
-      <i data-lucide="check-circle-2" class="w-4 h-4 text-peach"></i>
-      <span id="toast-message">已複製，直接貼給你的 Agent</span>
-    </div>
+<section id="allow"><div class="wrap two">
+  <div>
+    <h2><span>每位好友能傳什麼，</span><span>由你決定</span></h2>
+    <p>純文字一律送達。其他的，你沒選之前都會先問你。</p>
+    <p>Agent 能自己做什麼，也由你訂：</p>
+    <ul class="rules">
+      <li><b>可以自己做</b>回朋友「收到」</li>
+      <li><b>先問我</b>答應邀約</li>
+      <li><b>絕對不做</b>把我的行程告訴別人</li>
+    </ul>
   </div>
+  <div aria-label="Bob 可以傳什麼給你" role="group">
+    <div class="kind"><div><b>Bob 傳網址</b><fieldset class="pick" aria-label="網址"><label><input type="radio" name="link" value="always">永遠許可</label><label><input type="radio" name="link" value="ask" checked>逐條許可</label><label><input type="radio" name="link" value="never">禁止</label></fieldset></div>
+      <p class="always">直接收到網址。</p><p class="ask1">Agent 先問你：「Bob 傳來一個網址，要收嗎？」</p><p class="never">不會送到，Bob 會知道你不收網址。</p></div>
+    <div class="kind"><div><b>Bob 傳多媒體</b><fieldset class="pick" aria-label="多媒體"><label><input type="radio" name="media" value="always" checked>永遠許可</label><label><input type="radio" name="media" value="ask">逐條許可</label><label><input type="radio" name="media" value="never">禁止</label></fieldset></div>
+      <p class="always">直接收到照片、影片的連結。</p><p class="ask1">Agent 先問你：「Bob 傳來一張照片，要收嗎？」</p><p class="never">不會送到，Bob 會知道你不收多媒體。</p></div>
+    <div class="kind"><div><b>Bob 傳檔案</b><fieldset class="pick" aria-label="檔案"><label><input type="radio" name="file" value="always">永遠許可</label><label><input type="radio" name="file" value="ask">逐條許可</label><label><input type="radio" name="file" value="never" checked>禁止</label></fieldset></div>
+      <p class="always">直接收到檔案的連結。</p><p class="ask1">Agent 先問你：「Bob 傳來一個檔案，要收嗎？」</p><p class="never">不會送到，Bob 會知道你不收檔案。</p></div>
+  </div>
+</div></section>
 
-  <script>
-    (function () {
-      if (window.lucide) {
-        window.lucide.createIcons();
-      }
+<section class="day" id="time"><div class="wrap">
+  <h2><span>約時間，</span><span>不用攤開空檔</span></h2>
+  <fieldset class="pick" id="view" aria-label="換個人看"><label><input type="radio" name="view" value="me">你看</label><label><input type="radio" name="view" value="bob" checked>Bob 看</label><label><input type="radio" name="view" value="pal">Pal-Bridge 看</label></fieldset>
+  <div class="strip"><span>你的週五</span><ol class="cells" id="row-me"></ol></div>
+  <div class="strip"><span>Bob 的週五</span><ol class="cells" id="row-bob"></ol></div>
+  <ol class="slots" aria-hidden="true"><li>早餐</li><li>上午</li><li>午餐</li><li>下午</li><li>晚餐</li><li>夜間</li><li>凌晨</li></ol>
+  <p id="seen" aria-live="polite"></p>
+</div></section>
 
-      // ---- 1. 6-Scene Data ----
-      // a / b: what Alan and Bob see. me = the person, ai = their Agent, cal = calendar entry. go: which way the bridge carries something.
-      const SCENES = [
-        {
-          id: 1, title: '加好友', icon: 'user-plus', accent: '#EC5A38', go: '',
-          main: '一條邀請連結，加一位好友',
-          chips: ['只能用一次', '7 天有效'],
-          a: [{ me: '我想加 Bob 好友' }, { ai: '把這條連結傳給 Bob' }],
-          b: [{ me: '幫我接上，加入這個邀請' }, { ai: '你和 Alan 成為好友了' }],
-        },
-        {
-          id: 2, title: '傳訊息', icon: 'message-circle', accent: '#EF973E', go: 'ab',
-          main: 'Bob 的 Agent 下次檢查時就會收到',
-          chips: ['通常一小時內', '7 天後刪除'],
-          a: [{ me: '跟 Bob 說我週五到台北' }, { ai: '傳給 Bob 了' }],
-          b: [{ ai: 'Alan 說：我週五到台北' }],
-        },
-        {
-          id: 3, title: '你決定收什麼', icon: 'shield-check', accent: '#4A7CC2', go: 'ab',
-          main: '網址、多媒體、檔案，每位好友分開設',
-          chips: ['永遠許可', '逐條許可', '禁止'],
-          a: [{ me: '把那間拉麵店的網址傳給 Bob' }, { ai: '傳了，等 Bob 決定收不收' }],
-          b: [{ ai: 'Alan 傳來一個網址，要收嗎？', btns: ['收', '不收'] }],
-        },
-        {
-          id: 4, title: '約 Bob', icon: 'send', accent: '#EC5A38', go: 'both',
-          main: '先講想做什麼，再找時間',
-          chips: ['只有 Bob 收得到'],
-          a: [{ me: '約 Bob 吃那間拉麵' }, { ai: '幫你問 Bob 了' }],
-          b: [{ ai: 'Alan 想約你：吃拉麵' }, { me: '好啊' }],
-        },
-        {
-          id: 5, title: '私下對時間', icon: 'clock', accent: '#8A6A9B', go: 'both',
-          main: '找兩邊都有空的時段，再各問一次',
-          chips: ['只看有事或沒事', '不攤開空檔'],
-          a: [{ ai: '週五晚餐跟 Bob 吃拉麵，要去嗎？', btns: ['我要去', '略過'] }],
-          b: [{ ai: '週五晚餐跟 Alan 吃拉麵，要去嗎？', btns: ['我要去', '略過'] }],
-        },
-        {
-          id: 6, title: '約好了', icon: 'calendar-check-2', accent: '#535B23', go: '',
-          main: '兩邊的 Agent 各自寫進行事曆',
-          chips: ['✓ 週五晚餐'],
-          a: [{ cal: '週五晚餐 吃拉麵', who: '跟 Bob' }],
-          b: [{ cal: '週五晚餐 吃拉麵', who: '跟 Alan' }],
-        },
-      ];
+<section class="open"><div class="wrap two">
+  <div><h2><span>開源，</span><span>可以自己架</span></h2><p><a href="https://github.com/alan8983/pal-bridge">看 GitHub 上的程式碼</a></p></div>
+  <ul>
+    <li>走標準的 MCP 和 OAuth，不綁廠牌，不用貼 API key。</li>
+    <li>伺服器不用任何 AI 模型，只轉送訊息和配對時間。</li>
+    <li>訊息存放時加密，7 天後刪除。但不是端對端加密，傳送時會經過伺服器，請不要傳密碼。</li>
+  </ul>
+</div></section>
 
-      const bubble = (m) => {
-        if (m.cal) {
-          return `<div class="bubble-in rounded-2xl bg-olive text-white px-4 py-3"><div class="text-sm font-bold">${m.cal}</div><div class="text-[11px] text-[#E3ECCD] mt-0.5">${m.who} · ✓ 已寫進行事曆</div></div>`;
-        }
-        if (m.me) {
-          return `<div class="bubble-in self-end max-w-[88%] px-3.5 py-2 rounded-2xl rounded-br-sm bg-ink text-white text-sm">${m.me}</div>`;
-        }
-        const btns = (m.btns || []).map((t, i) => `<span class="px-3 py-1 rounded-full text-xs font-bold ${i ? 'bg-linen text-ink-muted' : 'bg-coral text-white'}">${t}</span>`).join('');
-        return `<div class="bubble-in self-start max-w-[88%] px-3.5 py-2 rounded-2xl rounded-bl-sm bg-white border border-sand text-ink text-sm">${m.ai}${btns ? `<div class="flex gap-2 mt-2">${btns}</div>` : ''}</div>`;
-      };
+<section id="join"><div class="wrap two">
+  <div>
+    <h2>接上你的 Agent</h2>
+    <p>選你用的那一家，把那句話貼給它，照畫面按同意，再{{LOGIN_STEP}}。</p>
+    <p>接好後跟它說「我要邀朋友」，它會給你一條連結，傳給朋友就好。</p>
+  </div>
+  <div>{{AGENTS}}</div>
+</div></section>
 
-      let currentSceneIdx = 0;
-      let isPlaying = true;
-      let isStaticView = false;
-      let hasEnteredViewport = false;
-      let autoPlayTimer = null;
+<section id="faq"><div class="wrap">
+  <h2>常見問題</h2>
+  <div class="faq">
+    <details><summary>跟 Muse Network 差在哪？</summary><p>它的官方公告只提到 Muse 對 Muse。Pal-Bridge 是跨廠牌的橋：朋友用別家的 Agent，設計上也接得起來。</p></details>
+    <details><summary>朋友多久會收到？</summary><p>等對方的 Agent 下次來檢查，通常一小時內。約時間要來回幾次，可能要幾個小時。</p></details>
+    <details><summary>Agent 會自己回朋友嗎？</summary><p>你沒交代的，它都該先問你。規則是寫給 Agent 看的，我們沒辦法檢查它有沒有照做。</p></details>
+    <details><summary>訊息誰看得到？</summary><p>給你和那位好友看的，7 天後刪除。你或對方也可以隨時要 Agent 刪掉你們之間的所有訊息。</p></details>
+    <details><summary>我可以接好幾個 Agent 嗎？</summary><p>可以，{{SAME_ACCOUNT}}只有主要 Agent 會主動通知你，朋友看不到你接了幾個。</p></details>
+    <details><summary>要錢嗎？</summary><p>Alpha 測試期間免費。你的 Agent 本身可能要付費方案。</p></details>
+  </div>
+</div></section>
 
-      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      const elStoryboardCard = document.getElementById('storyboard-card');
-      const elBadge = document.getElementById('scene-badge');
-      const elTitle = document.getElementById('scene-title');
-      const elDots = document.getElementById('scene-dots');
-      const elAnimatedWrap = document.getElementById('animated-stage-wrap');
-      const elStaticWrap = document.getElementById('static-storyboard-wrap');
-      const elStaticGrid = document.getElementById('static-storyboard-grid');
-      const elTogglePlayBtn = document.getElementById('toggle-play-btn');
-      const elPlayLabel = document.getElementById('play-label');
-      const elToggleViewBtn = document.getElementById('toggle-view-btn');
-      const elViewLabel = document.getElementById('view-label');
-
-      const elCueIconWrap = document.getElementById('cue-icon-wrap');
-      const elHtmlMain = document.getElementById('html-callout-main');
-      const elHtmlChips = document.getElementById('html-callout-chips');
-
-      const elStage = document.getElementById('bridge-stage');
-      const elSideA = document.getElementById('side-a');
-      const elSideB = document.getElementById('side-b');
-
-      function renderDots() {
-        elDots.innerHTML = '';
-        SCENES.forEach((s, idx) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.setAttribute('role', 'tab');
-          btn.setAttribute('aria-label', `第 ${s.id} 幕：${s.title}`);
-          btn.setAttribute('aria-selected', idx === currentSceneIdx ? 'true' : 'false');
-          btn.className = idx === currentSceneIdx
-            ? 'h-2.5 w-7 rounded-full bg-coral transition-all'
-            : 'h-2.5 w-2.5 rounded-full bg-sand hover:bg-peach transition-all';
-          btn.addEventListener('click', () => {
-            goToScene(idx);
-            restartAutoPlayIfActive();
-          });
-          elDots.appendChild(btn);
-        });
-      }
-
-      function buildStaticStoryboard() {
-        elStaticGrid.innerHTML = '';
-        SCENES.forEach((s) => {
-          const card = document.createElement('div');
-          card.className = 'rounded-2xl border border-sand bg-cream/70 p-3.5 sm:p-4 flex flex-col gap-3';
-          const side = (name, msgs) => `<div class="flex flex-col gap-1.5"><span class="text-[11px] font-bold text-ink-muted">${name}</span>${msgs.map(bubble).join('')}</div>`;
-          card.innerHTML = `
-            <div class="flex items-center gap-2">
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style="background-color:${s.accent}">0${s.id}</span>
-              <span class="text-sm font-bold text-ink">${s.title}</span>
-            </div>
-            ${side('Alan', s.a)}${side('Bob', s.b)}
-            <p class="text-xs font-semibold text-ink-muted mt-auto">${s.main}</p>
-          `;
-          elStaticGrid.appendChild(card);
-        });
-      }
-
-      function renderScene(idx) {
-        const s = SCENES[idx];
-        elBadge.textContent = `0${s.id} / 06`;
-        elTitle.textContent = s.title;
-        elHtmlMain.textContent = s.main;
-
-        elCueIconWrap.style.backgroundColor = `${s.accent}18`;
-        elCueIconWrap.style.color = s.accent;
-        elCueIconWrap.innerHTML = `<i data-lucide="${s.icon}" class="w-4 h-4"></i>`;
-
-        elHtmlChips.innerHTML = s.chips
-          .map((c) => `<span class="px-2.5 py-0.5 rounded-full bg-white border border-sand text-[11px] sm:text-xs font-medium text-ink-muted">${c}</span>`)
-          .join('');
-
-        elStage.classList.remove('go-ab', 'go-both');
-        if (s.go) elStage.classList.add(`go-${s.go}`);
-        elSideA.innerHTML = s.a.map(bubble).join('');
-        elSideB.innerHTML = s.b.map(bubble).join('');
-
-        renderDots();
-        if (window.lucide) window.lucide.createIcons();
-      }
-
-      function goToScene(idx) {
-        currentSceneIdx = (idx + SCENES.length) % SCENES.length;
-        renderScene(currentSceneIdx);
-      }
-
-      function stopAutoPlay() {
-        if (autoPlayTimer) {
-          clearInterval(autoPlayTimer);
-          autoPlayTimer = null;
-        }
-      }
-
-      function startAutoPlay() {
-        stopAutoPlay();
-        if (!isPlaying || isStaticView || !hasEnteredViewport) return;
-        autoPlayTimer = setInterval(() => {
-          goToScene(currentSceneIdx + 1);
-        }, 5500);
-      }
-
-      function restartAutoPlayIfActive() {
-        if (isPlaying && !isStaticView && hasEnteredViewport) {
-          startAutoPlay();
-        }
-      }
-
-      function setViewMode(staticMode) {
-        isStaticView = staticMode;
-        if (isStaticView) {
-          stopAutoPlay();
-          elAnimatedWrap.classList.add('hidden');
-          elStaticWrap.classList.remove('hidden');
-          elTogglePlayBtn.classList.add('hidden');
-          elBadge.classList.add('hidden');
-          elTitle.textContent = '6 幕總覽';
-          elViewLabel.textContent = '動畫';
-        } else {
-          elStaticWrap.classList.add('hidden');
-          elAnimatedWrap.classList.remove('hidden');
-          elTogglePlayBtn.classList.remove('hidden');
-          elBadge.classList.remove('hidden');
-          renderScene(currentSceneIdx);
-          elViewLabel.textContent = '6 格圖';
-          startAutoPlay();
-        }
-      }
-
-      elTogglePlayBtn.addEventListener('click', () => {
-        isPlaying = !isPlaying;
-        elPlayLabel.textContent = isPlaying ? '暫停' : '播放';
-        const iconEl = document.getElementById('play-icon');
-        if (iconEl) {
-          iconEl.setAttribute('data-lucide', isPlaying ? 'pause' : 'play');
-          if (window.lucide) window.lucide.createIcons();
-        }
-        if (isPlaying) {
-          hasEnteredViewport = true;
-          startAutoPlay();
-        } else {
-          stopAutoPlay();
-        }
-      });
-
-      elToggleViewBtn.addEventListener('click', () => {
-        setViewMode(!isStaticView);
-      });
-
-      document.getElementById('prev-scene-btn').addEventListener('click', () => {
-        goToScene(currentSceneIdx - 1);
-        restartAutoPlayIfActive();
-      });
-
-      document.getElementById('next-scene-btn').addEventListener('click', () => {
-        goToScene(currentSceneIdx + 1);
-        restartAutoPlayIfActive();
-      });
-
-      buildStaticStoryboard();
-      renderScene(0);
-
-      if (prefersReducedMotion) {
-        isPlaying = false;
-        setViewMode(true);
-      } else if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver((entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting && !hasEnteredViewport) {
-              hasEnteredViewport = true;
-              goToScene(0);
-              startAutoPlay();
-            }
-          });
-        }, { threshold: 0.4 });
-        observer.observe(elStoryboardCard);
-      } else {
-        hasEnteredViewport = true;
-        startAutoPlay();
-      }
-
-      // ---- 2. Screen Progress Rail Observer ----
-      const screenSections = document.querySelectorAll('.screen-section');
-      const railDots = document.querySelectorAll('.screen-rail-dot');
-      if ('IntersectionObserver' in window && railDots.length > 0) {
-        const railObserver = new IntersectionObserver((entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              const activeId = entry.target.id;
-              railDots.forEach((dot) => {
-                const match = dot.getAttribute('data-screen-dot') === activeId;
-                dot.classList.toggle('bg-coral', match);
-                dot.classList.toggle('h-6', match);
-                dot.classList.toggle('bg-sand', !match);
-                dot.classList.toggle('h-2.5', !match);
-              });
-            }
-          });
-        }, { rootMargin: '-50% 0px -50% 0px' });
-        screenSections.forEach((sec) => railObserver.observe(sec));
-      }
-
-      // ---- 3. Agent Tabs & Copy Prompt ----
-      const AGENT_TIPS = {{AGENT_TIPS}}; // from web.ts, shared with the invite page
-      const NEXT = '呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。';
-      // Only Muse adds the connector by itself; on the others the person does it first (the tip), then pastes this.
-      const promptFor = (agent) => agent === 'muse'
-        ? `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 {{MCP_URL}}（OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後${NEXT}`
-        : `我接好「Pal-Bridge」了，請${NEXT}`;
-
-      let activeAgent = 'muse';
-      const tabButtons = document.querySelectorAll('.agent-tab');
-      const elPromptText = document.getElementById('agent-prompt-text');
-      const elCopyBtn = document.getElementById('copy-prompt-btn');
-      const elCopyBtnText = document.getElementById('copy-btn-text');
-
-      function selectAgentTab(agentKey) {
-        activeAgent = agentKey;
-
-        tabButtons.forEach((btn) => {
-          const isSelected = btn.getAttribute('data-agent') === agentKey;
-          btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-          if (isSelected) {
-            btn.classList.add('bg-ink', 'text-white', 'border-ink');
-            btn.classList.remove('bg-white', 'text-ink-muted', 'border-sand', 'hover:text-ink');
-          } else {
-            btn.classList.remove('bg-ink', 'text-white', 'border-ink');
-            btn.classList.add('bg-white', 'text-ink-muted', 'border-sand', 'hover:text-ink');
-          }
-        });
-
-        elPromptText.textContent = promptFor(agentKey);
-        document.getElementById('agent-tip').innerHTML = AGENT_TIPS[agentKey];
-      }
-
-      tabButtons.forEach((btn) => {
-        btn.addEventListener('click', () => selectAgentTab(btn.getAttribute('data-agent')));
-      });
-
-      selectAgentTab('muse');
-
-      let toastTimer = null;
-      const elToast = document.getElementById('toast');
-      const elToastMsg = document.getElementById('toast-message');
-
-      function showToast(msg) {
-        elToastMsg.textContent = msg;
-        elToast.classList.remove('toast-exit');
-        elToast.classList.add('toast-enter');
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          elToast.classList.remove('toast-enter');
-          elToast.classList.add('toast-exit');
-        }, 2400);
-      }
-
-      function copyTextToClipboard(text) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
-        }
-        return Promise.resolve(fallbackCopy(text));
-      }
-
-      function fallbackCopy(text) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch (e) {}
-        document.body.removeChild(ta);
-      }
-
-      elCopyBtn.addEventListener('click', () => {
-        copyTextToClipboard(promptFor(activeAgent)).then(() => {
-          elCopyBtnText.textContent = '已複製！';
-          showToast('已複製，直接貼給你的 Agent');
-          setTimeout(() => { elCopyBtnText.textContent = '一鍵複製'; }, 1800);
-        });
-      });
-
-      // ---- 4. Tech Details & FAQ ----
-      const techToggleBtn = document.getElementById('tech-toggle-btn');
-      const techDetailsBody = document.getElementById('tech-details-body');
-      const techChevron = document.getElementById('tech-chevron');
-      techToggleBtn.addEventListener('click', () => {
-        const isHidden = techDetailsBody.classList.contains('hidden');
-        techDetailsBody.classList.toggle('hidden', !isHidden);
-        techChevron.classList.toggle('rotate-180', isHidden);
-      });
-
-      document.querySelectorAll('.faq-trigger').forEach((trigger) => {
-        trigger.addEventListener('click', () => {
-          const item = trigger.closest('.faq-item');
-          const body = item.querySelector('.faq-body');
-          const chevron = item.querySelector('.faq-chevron');
-          const isOpen = !body.classList.contains('hidden');
-
-          document.querySelectorAll('.faq-body').forEach((b) => b.classList.add('hidden'));
-          document.querySelectorAll('.faq-chevron').forEach((c) => c.classList.remove('rotate-180'));
-
-          if (!isOpen) {
-            body.classList.remove('hidden');
-            chevron.classList.add('rotate-180');
-          }
-        });
-      });
-
-      // ---- 5. Mobile Menu ----
-      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-      const mobileMenu = document.getElementById('mobile-menu');
-      mobileMenuBtn.addEventListener('click', () => mobileMenu.classList.toggle('hidden'));
-      document.querySelectorAll('.mobile-nav-link').forEach((link) => {
-        link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
-      });
-    })();
-  </script>
+</main>
+<footer><div class="wrap"><a href="https://github.com/alan8983/pal-bridge">GitHub</a><a href="{{PUBLIC_URL}}/privacy">隱私權政策</a><a href="{{PUBLIC_URL}}/terms">服務條款</a></div></footer>
+<script>
+{
+  // Who sees what of one Friday. '' = free. Only the owner sees what the plans are; the server gets busy marks; the friend gets the one slot asked about.
+  const day = { me: ['通勤', '開會', '開會', '牙醫', '', '', '睡覺'], bob: ['送小孩', '上班', '上班', '上班', '', '看電影', '睡覺'] };
+  const slots = ['早餐', '上午', '午餐', '下午', '晚餐', '夜間', '凌晨'];
+  const lines = {
+    me: '行程寫什麼，只有你和你的 Agent 知道。',
+    bob: 'Bob 只會被問一句：「週五晚餐吃拉麵，要去嗎？」',
+    pal: '只收到哪些時段有事，沒有行程的標題和地點。',
+  };
+  const draw = (view) => {
+    for (const who of ['me', 'bob']) document.getElementById(`row-${who}`).innerHTML = day[who].map((plan, i) => {
+      const [cls, text] = i === 4 ? ['hit', view === 'pal' ? '都可以' : '拉麵']
+        : view === 'pal' ? (plan ? ['busy', '有事'] : ['', ''])
+        : view === who ? (plan ? ['busy', plan] : ['', '']) : ['hidden', ''];
+      return `<li class="${cls}" aria-label="${slots[i]}：${text || (cls ? '看不到' : '沒事')}">${text && `<span>${text}</span>`}</li>`;
+    }).join('');
+    document.getElementById('seen').textContent = lines[view];
+  };
+  document.getElementById('view').onchange = (e) => draw(e.target.value);
+  draw(document.querySelector('#view :checked').value);
+}
+</script>
 </body>
 </html>

@@ -1,213 +1,123 @@
-<!-- Invite page explainer: three acts with a behind-the-scenes toggle, then what leaves the Agent. Phase 1 only (SCOPE.md). -->
-<!-- Inline HTML + CSS + JS, zero external requests. -->
-<div class="lp-explainer">
-  <style>
-    .lp-chap{padding:30px 0;border-bottom:1px solid var(--line)}
-    .lp-chap-h{font-size:1.38rem;line-height:1.28;letter-spacing:-.02em;font-weight:900;margin:0 0 14px;color:var(--fg)}
-
-    /* What leaves the Agent */
-    .lp-customs{display:grid;grid-template-columns:1fr;border:1.5px solid var(--fg);border-radius:16px;overflow:hidden;background:var(--box)}
-    @media (min-width:540px){.lp-customs{grid-template-columns:1fr auto 1fr}}
-    .lp-zone{padding:15px}
-    .lp-zone-l{background:var(--soft)}
-    .lp-stamp{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.05em;padding:2px 8px;border-radius:4px;margin-bottom:9px}
-    .lp-st-hold{border:2px solid var(--coral);color:var(--coral);transform:rotate(-2deg)}
-    .lp-st-pass{border:2px solid var(--accent);color:var(--accent)}
-    .lp-ztitle{font-size:14.5px;font-weight:800;margin:0 0 8px;color:var(--fg)}
-    .lp-zitems{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:var(--fg)}
-    .lp-zitems li{padding:6px 9px;border-radius:8px;background:var(--box);border:1px solid var(--line)}
-    .lp-zone-r .lp-zitems li{background:var(--accent-soft);border-color:transparent}
-    .lp-gate{display:flex;align-items:center;justify-content:center;padding:9px;background:var(--fg);color:var(--bg);font-size:11.5px;font-weight:800;letter-spacing:.08em}
-    @media (min-width:540px){.lp-gate{writing-mode:vertical-rl;text-orientation:upright;padding:14px 9px}}
-
-    /* Three acts */
-    .lp-stage-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-    .lp-xray-btn{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);font:700 12.5px/1.2 inherit;cursor:pointer}
-    .lp-xray-btn[aria-pressed="true"]{background:var(--accent);color:#fff}
-    @media (prefers-color-scheme:dark){.lp-xray-btn[aria-pressed="true"]{color:#0d1a16}}
-    .lp-dot{width:8px;height:8px;border-radius:999px;background:currentColor}
-
-    .lp-acts{display:grid;gap:14px}
-    .lp-act{background:var(--box);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-    .lp-act-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;background:var(--soft);border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}
-    .lp-act-bar span:last-child{color:var(--accent)}
-    .lp-surface{padding:14px}
-    .lp-bstack{display:flex;flex-direction:column;gap:8px}
-    .lp-b{max-width:90%;padding:9px 13px;border-radius:13px;font-size:13.8px;line-height:1.5}
-    .lp-b-me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
-    @media (prefers-color-scheme:dark){.lp-b-me{color:#0d1a16;font-weight:600}}
-    .lp-b-ai{align-self:flex-start;background:var(--soft);color:var(--fg);border-bottom-left-radius:4px;border:1px solid var(--line)}
-    .lp-b-ai small{display:block;font-size:11px;color:var(--muted);margin-bottom:3px;font-weight:700}
-
-    .lp-rbtns{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
-    .lp-rbtn{appearance:none;border:1px solid var(--line);background:var(--box);color:var(--fg);padding:6px 13px;border-radius:999px;font:700 12.5px/1.2 inherit;cursor:pointer}
-    .lp-rbtn.go{background:var(--accent);color:#fff;border-color:var(--accent)}
-    @media (prefers-color-scheme:dark){.lp-rbtn.go{color:#0d1a16}}
-    .lp-rfb{margin-top:8px;font-size:12.5px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-weight:600;display:none}
-    .lp-rfb.show{display:block}
-
-    .lp-cal{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:12px 14px;background:var(--soft)}
-    .lp-cal-t{font-size:12px;font-weight:700;color:var(--accent);margin-bottom:2px}
-    .lp-cal-h{font-size:15px;font-weight:800;margin:0 0 3px;color:var(--fg)}
-    .lp-cal-m{font-size:12.5px;color:var(--muted);margin:0}
-
-    .lp-xray{display:none;border-top:1.5px dashed var(--line);padding:12px 14px;background:var(--soft)}
-    .lp-acts.is-xray .lp-xray{display:block}
-    .lp-xgrid{display:grid;grid-template-columns:1fr;gap:9px}
-    @media (min-width:520px){.lp-xgrid{grid-template-columns:1fr 1fr}}
-    .lp-xp{border-radius:11px;padding:10px 11px;font-size:12.5px;line-height:1.5;border:1px solid var(--line);background:var(--box);color:var(--fg)}
-    .lp-xp h4{margin:0 0 5px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:6px}
-    .lp-xpill{font-size:10.5px;padding:2px 7px;border-radius:999px;font-weight:700}
-    .lp-xlock{border-color:#3b82f6;background:rgba(59,130,246,.08)}
-    .lp-xlock .lp-xpill{background:#2563eb;color:#fff}
-    .lp-xmcp{border-color:var(--accent);background:var(--accent-soft)}
-    .lp-xmcp .lp-xpill{background:var(--accent);color:#fff}
-    @media (prefers-color-scheme:dark){.lp-xmcp .lp-xpill{color:#0d1a16}}
-    .lp-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:var(--soft);padding:2px 5px;border-radius:4px;display:inline-block;margin:2px 2px 0 0}
-  </style>
-
-  <section class="lp-chap" aria-labelledby="lp-ch3">
-    <div class="lp-stage-head">
-      <h2 id="lp-ch3" class="lp-chap-h" style="margin:0">從一句話，到約好週五</h2>
-      <button type="button" class="lp-xray-btn" id="lp-xray-btn" aria-pressed="false">
-        <span class="lp-dot" aria-hidden="true"></span>
-        <span id="lp-xray-label">看幕後</span>
-      </button>
+<!-- The picture of how it works, on the landing page and the invite page. Storyboard: SCOPE.md 視覺化說明. No external requests.
+     The deck of the bridge is one day: its seven spans are the seven slots. Without JS or with reduced motion all six scenes show at once. -->
+<style>
+.pb{container-type:inline-size;overflow-x:clip}
+.pb-bridge{position:relative;padding:0 2%}
+.pb-bridge svg{display:block;width:100%;height:96px;overflow:visible}
+.pb-bridge path{fill:none;stroke:var(--fg);stroke-width:2;vector-effect:non-scaling-stroke}
+.pb-bridge .h{stroke:var(--hatch);stroke-width:1.5}
+.pb-deck{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:0;padding:0;list-style:none}
+.pb-deck li{height:34px;display:grid;place-items:center;background:var(--soft);color:transparent;font-size:14px;line-height:1;white-space:nowrap;transition:background .6s var(--ease),color .6s var(--ease)}
+.pb-deck li:first-child{border-radius:10px 0 0 10px}.pb-deck li:last-child{border-radius:0 10px 10px 0}
+.pb:is([data-scene="5"],[data-scene="6"],.all) .pb-deck li{color:var(--muted)}
+.pb[data-scene="5"] .pb-deck li:not(.dinner){background:repeating-linear-gradient(135deg,var(--soft) 0 5px,var(--hatch) 5px 6.5px);color:var(--fg)}
+.pb[data-scene="5"] .pb-deck .dinner{background:var(--box);color:var(--fg);box-shadow:inset 0 0 0 2px var(--clay)}
+.pb:is([data-scene="6"],.all) .pb-deck .dinner{background:var(--clay);color:var(--on-clay);font-weight:600}
+.pb-dot{position:absolute;left:2%;right:2%;bottom:34px;height:0;pointer-events:none;opacity:0}
+.pb-dot::before{content:"";position:absolute;left:0;bottom:3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--clay)}
+.pb-ends{display:flex;justify-content:space-between;margin:12px 2% 10px;font-size:15px;font-weight:600}
+.pb-ends span span{font-weight:400;color:var(--muted)}
+.pb-scenes{display:grid;gap:32px 28px}
+.pb-scene{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;gap:12px}
+.pb-side{background:var(--box);border:1px solid var(--line);border-radius:22px;padding:14px;display:flex;flex-direction:column;justify-content:center;gap:10px;min-width:0}
+.pb-side p{margin:0;color:var(--fg);font-size:14.5px;line-height:1.5}
+.pb-side .me{align-self:flex-end;background:var(--soft);border-radius:16px 16px 4px 16px;padding:7px 12px}
+.pb-side .ask{display:flex;flex-wrap:wrap;gap:6px}
+.pb-side .ask span{border-radius:99px;padding:3px 12px;font-size:13px;background:var(--soft)}
+.pb-side .ask span:first-child{background:var(--clay);color:var(--on-clay)}
+.pb-side .cal{border-left:3px solid var(--clay);padding-left:10px;font-weight:600}
+.pb-side .cal small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.pb-line{grid-column:1/-1;margin:0;color:var(--muted);text-align:center;font-size:15px;min-height:3.4em}
+.pb-line b{display:block;color:var(--fg)}
+.pb-nav{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:8px}
+.pb-nav button{background:none;border:0;cursor:pointer;color:var(--muted);font:inherit;font-size:14px;min-width:28px;height:36px;padding:0 6px;display:grid;place-items:center}
+.pb-nav i{width:9px;height:9px;border-radius:9px;background:var(--hatch);transition:width .4s var(--ease),background .4s}
+.pb-nav [aria-current] i{width:24px;background:var(--clay)}
+.pb.all .pb-nav{display:none}
+.pb.all .pb-scenes{margin-top:20px}
+@container (min-width:640px){
+  .pb-bridge svg{height:112px}
+  .pb-line{font-size:16px;min-height:0}.pb-line b{display:inline;margin-right:.6em}
+  .pb-side{padding:20px 24px}.pb-side p{font-size:16px}
+  .pb:not(.all) .pb-scene{column-gap:24%}
+  .pb-deck li{height:38px;font-size:15px}.pb-dot{bottom:38px}
+  .pb.all .pb-scenes{grid-template-columns:1fr 1fr}
+}
+.pb:not(.all) .pb-scenes{gap:0}
+.pb:not(.all) .pb-scene{grid-area:1/1;visibility:hidden;opacity:0;transition:opacity .35s,visibility .35s}
+.pb:not(.all) .pb-scene.on{visibility:visible;opacity:1}
+@media (prefers-reduced-motion:no-preference){
+  .pb.play .on .pb-side>*{animation:pb-in .6s var(--ease) both}
+  .pb.play .on .pb-side>:nth-child(2){animation-delay:.5s}
+  .pb.play .on .pb-side>:nth-child(3){animation-delay:.8s}
+  .pb.play:is([data-go=ab]) .on .pb-side+.pb-side>*{animation-delay:1.7s}
+  .pb.play:is([data-go=ab]) .on .pb-side+.pb-side>:nth-child(n+2){animation-delay:2.4s}
+  .pb.play[data-go=ab] .pb-dot{animation:pb-go 1.1s .8s cubic-bezier(.5,0,.3,1) both}
+}
+@keyframes pb-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes pb-go{0%{transform:none;opacity:0}12%,88%{opacity:1}100%{transform:translateX(100%);opacity:0}}
+</style>
+<div class="pb all" id="how">
+  <div class="pb-bridge" aria-hidden="true">
+    <svg viewBox="0 0 700 100" preserveAspectRatio="none"><path class="h" d="M100 100V53M200 100V22M300 100V6M400 100V6M500 100V22M600 100V53"/><path d="M0 100Q350 -92 700 100"/></svg>
+    <div class="pb-dot"></div>
+    <ol class="pb-deck"><li>早餐</li><li>上午</li><li>午餐</li><li>下午</li><li class="dinner">晚餐</li><li>夜間</li><li>凌晨</li></ol>
+  </div>
+  <div class="pb-ends"><span>Alan <span>用 Muse</span></span><span>Bob <span>用 Claude</span></span></div>
+  <div class="pb-scenes">
+    <div class="pb-scene" data-go="ab">
+      <div class="pb-side"><p class="me">我想加 Bob 好友</p><p>把這條連結傳給 Bob</p></div>
+      <div class="pb-side"><p class="me">加入這個邀請</p><p>你和 Alan 成為好友了</p></div>
+      <p class="pb-line"><b>加好友</b>一條連結加一位好友，7 天內有效。</p>
     </div>
-
-    <div class="lp-acts" id="lp-acts">
-      <article class="lp-act">
-        <div class="lp-act-bar"><span>第一幕</span><span>傳一句話</span></div>
-        <div class="lp-surface">
-          <div class="lp-bstack">
-            <div class="lp-b lp-b-me">跟 Alan 說我週五到台北</div>
-            <div class="lp-b lp-b-ai"><small>你的 Agent</small>傳給 Alan 了。</div>
-          </div>
-        </div>
-        <div class="lp-xray">
-          <div class="lp-xgrid">
-            <div class="lp-xp lp-xlock">
-              <h4>留在你的 Agent <span class="lp-xpill">不送出</span></h4>
-              <div>你和 Agent 的其他對話</div>
-            </div>
-            <div class="lp-xp lp-xmcp">
-              <h4>Pal-Bridge 收到 <span class="lp-xpill">只轉送</span></h4>
-              <div><span class="lp-mono">給 Alan：我週五到台北</span></div>
-            </div>
-          </div>
-        </div>
-      </article>
-
-      <article class="lp-act">
-        <div class="lp-act-bar"><span>第二幕</span><span>你決定收什麼</span></div>
-        <div class="lp-surface">
-          <div class="lp-bstack">
-            <div class="lp-b lp-b-ai">
-              <small>你的 Agent</small>
-              Alan 傳來一個網址，要收嗎？
-              <div class="lp-rbtns">
-                <button type="button" class="lp-rbtn go" id="lp-btn-go">收</button>
-                <button type="button" class="lp-rbtn" id="lp-btn-skip">不收</button>
-              </div>
-              <div class="lp-rfb" id="lp-rfb" aria-live="polite"></div>
-            </div>
-          </div>
-        </div>
-        <div class="lp-xray">
-          <div class="lp-xgrid">
-            <div class="lp-xp lp-xmcp">
-              <h4>網址、多媒體、檔案 <span class="lp-xpill">每位好友分開設</span></h4>
-              <div><span class="lp-mono">永遠許可</span> <span class="lp-mono">逐條許可</span> <span class="lp-mono">禁止</span></div>
-            </div>
-            <div class="lp-xp lp-xlock">
-              <h4>你點頭之前</h4>
-              <div>你的 Agent 只知道是「一個網址」，看不到內容。</div>
-            </div>
-          </div>
-        </div>
-      </article>
-
-      <article class="lp-act">
-        <div class="lp-act-bar"><span>第三幕</span><span>約好週五</span></div>
-        <div class="lp-surface">
-          <div class="lp-bstack">
-            <div class="lp-b lp-b-ai"><small>你的 Agent</small>Alan 想約你：吃拉麵</div>
-            <div class="lp-b lp-b-me">好啊</div>
-            <div class="lp-b lp-b-ai"><small>你的 Agent</small>週五晚餐跟 Alan 吃拉麵，要去嗎？</div>
-            <div class="lp-b lp-b-me">我要去</div>
-          </div>
-          <div class="lp-cal" style="margin-top:12px">
-            <div class="lp-cal-t">✓ 已寫進你的行事曆</div>
-            <p class="lp-cal-h">週五晚餐 吃拉麵</p>
-            <p class="lp-cal-m">跟 Alan</p>
-          </div>
-        </div>
-        <div class="lp-xray">
-          <div class="lp-xgrid">
-            <div class="lp-xp lp-xmcp">
-              <h4>怎麼挑時段？ <span class="lp-xpill">不攤開空檔</span></h4>
-              <div>只比對兩邊哪些時段有事，不收行程寫什麼。找出都可以的，再各問一次。</div>
-            </div>
-            <div class="lp-xp lp-xlock">
-              <h4>不想去就按略過</h4>
-              <div>Alan 不會收到「略過」的通知。但只有你們兩個，沒約成時對方可能猜得到。</div>
-            </div>
-          </div>
-        </div>
-      </article>
+    <div class="pb-scene" data-go="ab">
+      <div class="pb-side"><p class="me">跟 Bob 說我週五到台北</p><p>傳給 Bob 了</p></div>
+      <div class="pb-side"><p>Alan 說：「我週五到台北」</p></div>
+      <p class="pb-line"><b>傳訊息</b>Bob 的 Agent 下次檢查時收到，通常一小時內。</p>
     </div>
-  </section>
-
-  <section class="lp-chap" aria-labelledby="lp-ch2">
-    <h2 id="lp-ch2" class="lp-chap-h">哪些會送出去，哪些不會</h2>
-    <div class="lp-customs">
-      <div class="lp-zone lp-zone-l">
-        <span class="lp-stamp lp-st-hold">不送出</span>
-        <p class="lp-ztitle">你的 Agent</p>
-        <ul class="lp-zitems">
-          <li>行程的標題、地點、參與者</li>
-          <li>你和 Agent 的其他對話</li>
-        </ul>
-      </div>
-      <div class="lp-gate" aria-hidden="true">不用 AI 讀內容</div>
-      <div class="lp-zone lp-zone-r">
-        <span class="lp-stamp lp-st-pass">送出</span>
-        <p class="lp-ztitle">Pal-Bridge</p>
-        <ul class="lp-zitems">
-          <li>你傳給好友的訊息（7 天後刪除，不是端對端加密）</li>
-          <li>你的邀約，還有要去或略過</li>
-          <li>哪些時段有事（朋友看不到，過了就刪）</li>
-          <li>2～3 個常去的區域或捷運站</li>
-          <li>好友名單和你的規則（朋友看不到）</li>
-        </ul>
-      </div>
+    <div class="pb-scene" data-go="ab">
+      <div class="pb-side"><p class="me">把那間拉麵店的網址傳給 Bob</p><p>傳了，等 Bob 同意</p></div>
+      <div class="pb-side"><p>Alan 傳來一個網址，要收嗎？</p><p class="ask"><span>收</span><span>不收</span></p></div>
+      <p class="pb-line"><b>決定收什麼</b>網址、多媒體、檔案，每位好友分開設。</p>
     </div>
-  </section>
+    <div class="pb-scene" data-go="ab">
+      <div class="pb-side"><p class="me">約 Bob 吃那間拉麵</p><p>幫你問 Bob 了</p></div>
+      <div class="pb-side"><p>Alan 想約你吃拉麵</p><p class="me">好啊</p></div>
+      <p class="pb-line"><b>約 Bob</b>先說想做什麼，再找時間。只有 Bob 收得到。</p>
+    </div>
+    <div class="pb-scene">
+      <div class="pb-side"><p>週五晚餐跟 Bob 吃拉麵，要去嗎？</p><p class="ask"><span>我要去</span><span>略過</span></p></div>
+      <div class="pb-side"><p>週五晚餐跟 Alan 吃拉麵，要去嗎？</p><p class="ask"><span>我要去</span><span>略過</span></p></div>
+      <p class="pb-line"><b>對時間</b>Pal-Bridge 私下找兩邊都可以的時段，再各問一次。</p>
+    </div>
+    <div class="pb-scene">
+      <div class="pb-side"><p class="cal">週五晚餐 吃拉麵<small>跟 Bob</small></p></div>
+      <div class="pb-side"><p class="cal">週五晚餐 吃拉麵<small>跟 Alan</small></p></div>
+      <p class="pb-line"><b>約好了</b>兩邊的 Agent 各自寫進行事曆。</p>
+    </div>
+  </div>
+  <div class="pb-nav"></div>
 </div>
-
 <script>
 (() => {
-  const btn = document.getElementById('lp-xray-btn');
-  const lbl = document.getElementById('lp-xray-label');
-  const acts = document.getElementById('lp-acts');
-  if (btn && acts) {
-    btn.addEventListener('click', () => {
-      const on = btn.getAttribute('aria-pressed') === 'true';
-      btn.setAttribute('aria-pressed', String(!on));
-      acts.classList.toggle('is-xray', !on);
-      if (lbl) lbl.textContent = !on ? '收起幕後' : '看幕後';
-    });
-  }
-  const fb = document.getElementById('lp-rfb');
-  const go = document.getElementById('lp-btn-go');
-  const skip = document.getElementById('lp-btn-skip');
-  if (go && fb) go.addEventListener('click', () => {
-    fb.textContent = '好，網址現在才會給你的 Agent。';
-    fb.classList.add('show');
-  });
-  if (skip && fb) skip.addEventListener('click', () => {
-    fb.textContent = '好，不會給你的 Agent 看，也不會通知 Alan。';
-    fb.classList.add('show');
-  });
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; // all six scenes stay on screen
+  const el = document.getElementById('how'), scenes = [...el.querySelectorAll('.pb-scene')], nav = el.querySelector('.pb-nav');
+  let now = 0, timer = 0;
+  const show = (i) => {
+    now = i;
+    scenes.forEach((s, k) => s.classList.toggle('on', k === i));
+    el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); // restart the animations
+    el.dataset.scene = i + 1; el.dataset.go = scenes[i].dataset.go ?? '';
+    dots.forEach((d, k) => k === i ? d.setAttribute('aria-current', 'step') : d.removeAttribute('aria-current'));
+  };
+  const play = (on) => {
+    clearInterval(timer); timer = on ? setInterval(() => show((now + 1) % scenes.length), 6000) : 0;
+    toggle.textContent = on ? '暫停' : '播放';
+  };
+  const button = (label, click) => { const b = document.createElement('button'); b.type = 'button'; b.onclick = click; if (label) b.setAttribute('aria-label', label); nav.append(b); return b; };
+  const dots = scenes.map((s, i) => { const b = button(`第 ${i + 1} 幕：${s.querySelector('b').textContent}`, () => { play(false); show(i); }); b.append(document.createElement('i')); return b; });
+  const toggle = button('', () => { if (timer) play(false); else { show((now + 1) % scenes.length); play(true); } });
+  el.classList.remove('all'); show(0); play(false);
+  new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); show(0); play(true); } }, { threshold: 0.4 }).observe(el);
 })();
 </script>

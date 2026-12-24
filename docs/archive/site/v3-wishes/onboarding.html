@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pal-Bridge — 快速設定你的「時・地・事」</title>
+<style>
+  :root{
+    color-scheme:light dark;
+    --fg:#161615;--bg:#faf9f5;--muted:#63625d;--accent:#1f6f5c;--accent-h:#185a4a;--accent-soft:rgba(31,111,92,.13);
+    --coral:#e05638;--coral-soft:rgba(224,86,56,.12);
+    --card:#ffffff;--soft:#f2f0ea;--line:#e2dfd6;--line-sub:rgba(128,128,128,.16);--cal-block:#1f6f5c;--cal-text:#ffffff;--hol-block:#d97706;--hol-text:#ffffff;--hol-bg:rgba(217,119,6,.06);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --fg:#f0efe9;--bg:#141413;--muted:#9e9c95;--accent:#5cc3a6;--accent-h:#74d4b9;--accent-soft:rgba(92,195,166,.18);
+      --coral:#f2775b;--coral-soft:rgba(242,119,91,.16);
+      --card:#1d1c1b;--soft:#262523;--line:#353330;--line-sub:rgba(255,255,255,.07);--cal-block:#3ea88b;--cal-text:#0b1915;--hol-block:#f59e0b;--hol-text:#1c1104;--hol-bg:rgba(245,158,11,.08);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Noto Sans TC",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:680px;margin:0 auto;padding:24px 14px 56px}
+  .kicker{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--accent);margin-bottom:4px;display:block}
+  h1{font-size:1.55rem;line-height:1.25;letter-spacing:-.02em;margin:0 0 6px}
+  .sub{font-size:.92rem;color:var(--muted);margin:0 0 22px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 16px;margin-bottom:16px}
+  .step-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .step-hd h2{font-size:1.08rem;margin:0;display:flex;align-items:center;gap:8px}
+  .step-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:800}
+  .step-hint{font-size:12px;color:var(--muted)}
+
+  /* Presets */
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center}
+  .p-btn{appearance:none;border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:999px;padding:5px 11px;font:600 12px/1.2 inherit;cursor:pointer}
+  .p-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .p-btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+  /* Google-Calendar-style hourly draggable grid (7 days + National Holiday column) */
+  .cal-wrap{border:1px solid var(--line);border-radius:12px;overflow:hidden;user-select:none;background:var(--card)}
+  .cal-days{display:grid;grid-template-columns:44px repeat(8,1fr);border-bottom:1px solid var(--line);background:var(--soft)}
+  .cal-days div{text-align:center;font-size:12px;font-weight:700;padding:7px 1px;color:var(--muted)}
+  .cal-days div.wknd{color:var(--coral)}
+  .cal-days div.hol{color:var(--hol-block);border-left:2px solid var(--line);background:var(--hol-bg)}
+  .cal-body{display:grid;grid-template-columns:44px repeat(8,1fr);position:relative;touch-action:none}
+  .time-col{border-right:1px solid var(--line);background:var(--soft)}
+  .time-lbl{height:24px;display:flex;align-items:flex-start;justify-content:flex-end;padding:2px 5px 0 0;font-size:10px;font-variant-numeric:tabular-nums;color:var(--muted);border-bottom:1px solid transparent}
+  .time-lbl.major{color:var(--fg);font-weight:700;border-top:1px solid var(--line)}
+  .time-lbl:first-child{border-top:0}
+
+  .day-col{position:relative;border-right:1px solid var(--line);cursor:crosshair}
+  .day-col.hol-col{border-left:2px solid var(--line);background:var(--hol-bg)}
+  .day-col:last-child{border-right:0}
+  .hr-bg{height:24px;border-bottom:1px solid var(--line-sub)}
+  .hr-bg.slot-start{border-top:1px solid var(--line)}
+  .hr-bg:first-child{border-top:0}
+  .hr-bg:last-child{border-bottom:0}
+  .hr-bg.late{background:rgba(128,128,128,.04)}
+
+  /* Merged draggable hourly event blocks */
+  .ev-block{
+    position:absolute;left:2px;right:2px;border-radius:7px;background:var(--cal-block);color:var(--cal-text);
+    display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+    padding:1px 1px;font-size:9.5px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.15);
+    z-index:2;
+  }
+  .ev-block.hol-block{background:var(--hol-block);color:var(--hol-text)}
+  .ev-block.dragging{opacity:.92;box-shadow:0 6px 16px rgba(0,0,0,.28);z-index:5}
+  .ev-handle{width:100%;height:9px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;flex:0 0 auto}
+  .ev-handle::after{content:'';width:16px;height:2.5px;border-radius:99px;background:currentColor;opacity:.55}
+  .ev-mid{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;pointer-events:none;font-variant-numeric:tabular-nums;overflow:hidden}
+  .ev-del{position:absolute;top:1px;right:1px;width:15px;height:15px;border-radius:999px;border:0;background:rgba(0,0,0,.25);color:#fff;font-size:10.5px;line-height:15px;padding:0;cursor:pointer;display:none;align-items:center;justify-content:center}
+  .ev-block:hover .ev-del,.ev-block:focus-within .ev-del{display:inline-flex}
+  @media (hover:none){.ev-del{display:inline-flex}}
+  .cal-legend{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+
+  /* Anchors */
+  .grid-2{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:500px){.grid-2{grid-template-columns:1fr 1fr}}
+  .field label{display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;color:var(--fg)}
+  .field input,.field select{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--fg);font:inherit;font-size:14px}
+  .field input:focus,.field select:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .quick-places{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+  .q-chip{appearance:none;border:1px solid var(--line);background:var(--soft);color:var(--muted);border-radius:999px;padding:3px 9px;font:600 11.5px/1.3 inherit;cursor:pointer}
+  .q-chip:hover{color:var(--fg);border-color:var(--accent)}
+
+  /* First Wish */
+  .cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .cat{appearance:none;border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:999px;padding:6px 11px;font:600 12.5px/1.2 inherit;cursor:pointer}
+  .cat[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+  @media (prefers-color-scheme:dark){.cat[aria-pressed="true"]{color:#0b1915}}
+  .wish-row{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:500px){.wish-row{grid-template-columns:1.4fr 1fr .8fr}}
+
+  /* Submit */
+  .submit-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+  .btn-main{appearance:none;border:0;border-radius:12px;padding:13px 22px;font:800 15px/1.2 inherit;background:var(--coral);color:#fff;cursor:pointer;flex:1 1 200px}
+  .btn-main:hover{opacity:.92}
+  @media (prefers-color-scheme:dark){.btn-main{color:#1b0c08}}
+  .result{display:none;margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--accent-soft);border:1px solid var(--accent)}
+  .result.show{display:block}
+  .result h3{margin:0 0 6px;font-size:.98rem;color:var(--accent)}
+  .result pre{margin:8px 0 0;padding:10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="kicker">ONBOARDING · 30 秒完成初始設定</span>
+  <h1>設定你的「時・地・事」</h1>
+  <p class="sub">填完只存在加密協調站用來配對，沒有人看得到你的空檔或據點。</p>
+
+  <!-- Step 1: Hourly Draggable Weekly Template -->
+  <section class="card">
+    <div class="step-hd">
+      <h2><span class="step-num">1</span> 平常可以約的時間（每小時拖曳）</h2>
+      <span class="step-hint">拖曳空白處新增，拉區塊上下邊界調整起訖小時</span>
+    </div>
+    <div class="presets">
+      <button type="button" class="p-btn" data-preset="default">預設（平日 18–24＋週末 12–24）</button>
+      <button type="button" class="p-btn" data-preset="afterwork">下班晚一點（平日 19–23）</button>
+      <button type="button" class="p-btn" data-preset="weekend">只約週末</button>
+      <button type="button" class="p-btn" data-preset="clear">清除</button>
+      <button type="button" class="p-btn" id="toggle-late" aria-pressed="false">+ 顯示凌晨 00–07</button>
+    </div>
+
+    <div class="cal-wrap">
+      <div class="cal-days">
+        <div>時間</div>
+        <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div>
+        <div class="wknd">六</div><div class="wknd">日</div>
+        <div class="hol" title="國定假日（預設比照週六）">國定</div>
+      </div>
+      <div class="cal-body" id="cal-body"></div>
+    </div>
+    <div class="cal-legend">
+      <span id="slot-summary">已開放 54 小時（對應 18 個粗時段）</span>
+      <span>右側琥珀色欄為「國定假日」，預設比照週六</span>
+    </div>
+  </section>
+
+  <!-- Step 2: Anchors -->
+  <section class="card">
+    <div class="step-hd">
+      <h2><span class="step-num">2</span> 2～3 個常在據點</h2>
+      <span class="step-hint">只收區名或捷運站（≤20 字），不收詳細地址</span>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label for="a-home">家附近（晚餐與週末預設）</label>
+        <input id="a-home" maxlength="20" placeholder="例：古亭站、大安區" value="古亭站">
+      </div>
+      <div class="field">
+        <label for="a-work">公司／學校附近（平日白天預設）</label>
+        <input id="a-work" maxlength="20" placeholder="例：市政府站、內湖區" value="市政府站">
+      </div>
+    </div>
+    <div class="field" style="margin-top:10px">
+      <label for="a-extra">常去的地方（選填）</label>
+      <input id="a-extra" maxlength="20" placeholder="例：中山站、公館">
+    </div>
+    <div class="quick-places" aria-label="快速填入常用地點">
+      <button type="button" class="q-chip" data-fill="中山站">+ 中山站</button>
+      <button type="button" class="q-chip" data-fill="信義區">+ 信義區</button>
+      <button type="button" class="q-chip" data-fill="公館">+ 公館</button>
+      <button type="button" class="q-chip" data-fill="板橋站">+ 板橋站</button>
+    </div>
+  </section>
+
+  <!-- Step 3: First Wish -->
+  <section class="card">
+    <div class="step-hd">
+      <h2><span class="step-num">3</span> 順手許第一個願望（選填）</h2>
+      <span class="step-hint">有願望，朋友收到邀請才更有感覺</span>
+    </div>
+    <div class="cats" id="cats">
+      <button type="button" class="cat" aria-pressed="true" data-cat="電影">🎬 電影</button>
+      <button type="button" class="cat" aria-pressed="false" data-cat="吃飯">🍜 吃飯</button>
+      <button type="button" class="cat" aria-pressed="false" data-cat="咖啡甜點">☕ 咖啡甜點</button>
+      <button type="button" class="cat" aria-pressed="false" data-cat="喝一杯">🍻 喝一杯</button>
+      <button type="button" class="cat" aria-pressed="false" data-cat="戶外">⛰️ 戶外</button>
+      <button type="button" class="cat" aria-pressed="false" data-cat="展覽演出">🎨 展覽演出</button>
+      <button type="button" class="cat" aria-pressed="false" data-cat="運動">🏃 運動</button>
+      <button type="button" class="cat" aria-pressed="false" data-cat="KTV">🎤 KTV</button>
+      <button type="button" class="cat" aria-pressed="false" data-cat="桌遊密室">🎲 桌遊密室</button>
+      <button type="button" class="cat" aria-pressed="false" data-cat="其他">✨ 其他</button>
+    </div>
+    <div class="wish-row">
+      <div class="field">
+        <label for="w-title">想做什麼（≤20 字）</label>
+        <input id="w-title" maxlength="20" placeholder="例：看沙丘 3、烏來泡湯" value="沙丘 3">
+      </div>
+      <div class="field">
+        <label for="w-place">地點（選填，≤20 字）</label>
+        <input id="w-place" maxlength="20" placeholder="例：信義威秀" value="信義威秀">
+      </div>
+      <div class="field">
+        <label for="w-size">人數範圍</label>
+        <select id="w-size">
+          <option value="2-4" selected>2～4 人</option>
+          <option value="3-6">3～6 人</option>
+          <option value="2-8">2～8 人</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <div class="submit-bar">
+    <button type="button" class="btn-main" id="save-btn">完成設定並儲存</button>
+  </div>
+
+  <div class="result" id="result" aria-live="polite">
+    <h3>✓ 設定已就緒（待串接後端 POST /setup/:token）</h3>
+    <p style="margin:0;font-size:13px;color:var(--fg)">同時產出「精確小時區間」與「相容現有引擎的 7 粗時段對應」：</p>
+    <pre id="result-json"></pre>
+  </div>
+</div>
+
+<script>
+(() => {
+  const DAYS = ['mon','tue','wed','thu','fri','sat','sun','holiday'];
+  const HOL_IDX = 7;
+  const COARSE_SLOTS = [
+    { id:'late_night', start:0,  end:7  },
+    { id:'breakfast',  start:7,  end:9  },
+    { id:'morning',    start:9,  end:12 },
+    { id:'lunch',      start:12, end:14 },
+    { id:'afternoon',  start:14, end:18 },
+    { id:'dinner',     start:18, end:21 },
+    { id:'night',      start:21, end:24 },
+  ];
+  const SLOT_BOUNDARIES = new Set([0, 7, 9, 12, 14, 18, 21]);
+  const ROW_H = 24;
+
+  let showLate = false; // false => 07..23 (17 rows), true => 00..23 (24 rows)
+  // State: 8 columns (mon..sun + holiday) x 24 hours (0..23)
+  const grid = Array.from({ length: 8 }, () => Array(24).fill(false));
+  const pad2 = (n) => String(n).padStart(2, '0');
+
+  const startHour = () => (showLate ? 0 : 7);
+
+  function setRange(d, h0, h1, val = true) {
+    for (let h = h0; h < h1; h++) grid[d][h] = val;
+  }
+
+  function applyPreset(name) {
+    for (let d = 0; d < 7; d++) {
+      grid[d].fill(false);
+      const wknd = d >= 5;
+      if (name === 'default') {
+        if (!wknd) setRange(d, 18, 24);
+        else setRange(d, 12, 24);
+      } else if (name === 'afterwork') {
+        if (!wknd) setRange(d, 19, 23);
+        else setRange(d, 13, 23);
+      } else if (name === 'weekend') {
+        if (wknd) setRange(d, 10, 23);
+      }
+    }
+    // National holiday defaults to mirror Saturday (index 5)
+    grid[HOL_IDX] = [...grid[5]];
+    renderAll();
+  }
+
+  const calBody = document.getElementById('cal-body');
+  let dayCols = [];
+  let drag = null;
+
+  function buildGridDOM() {
+    calBody.innerHTML = '';
+    dayCols = [];
+    const hStart = startHour();
+    const rowCount = 24 - hStart;
+
+    const timeCol = document.createElement('div');
+    timeCol.className = 'time-col';
+    for (let h = hStart; h < 24; h++) {
+      const lbl = document.createElement('div');
+      lbl.className = 'time-lbl' + (SLOT_BOUNDARIES.has(h) ? ' major' : '');
+      lbl.textContent = (SLOT_BOUNDARIES.has(h) || h % 2 === 0) ? `${pad2(h)}:00` : '';
+      timeCol.appendChild(lbl);
+    }
+    calBody.appendChild(timeCol);
+
+    for (let d = 0; d < 8; d++) {
+      const col = document.createElement('div');
+      col.className = 'day-col' + (d === HOL_IDX ? ' hol-col' : '');
+      col.style.height = (rowCount * ROW_H) + 'px';
+      col.dataset.day = String(d);
+      for (let h = hStart; h < 24; h++) {
+        const bg = document.createElement('div');
+        bg.className = 'hr-bg' + (SLOT_BOUNDARIES.has(h) ? ' slot-start' : '') + (h < 7 ? ' late' : '');
+        col.appendChild(bg);
+      }
+      bindDayEvents(col, d);
+      calBody.appendChild(col);
+      dayCols.push(col);
+    }
+  }
+
+  function hourFromY(col, clientY) {
+    const rect = col.getBoundingClientRect();
+    const hStart = startHour();
+    const idx = Math.floor((clientY - rect.top) / ROW_H);
+    return Math.max(hStart, Math.min(23, hStart + idx));
+  }
+
+  function getRuns(d) {
+    const hStart = startHour();
+    const runs = [];
+    let s = -1;
+    for (let h = hStart; h <= 24; h++) {
+      const on = h < 24 && grid[d][h];
+      if (on && s === -1) s = h;
+      else if (!on && s !== -1) { runs.push([s, h - 1]); s = -1; }
+    }
+    return runs;
+  }
+
+  function bindDayEvents(col, d) {
+    col.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.ev-block')) return;
+      col.setPointerCapture(e.pointerId);
+      const h = hourFromY(col, e.clientY);
+      drag = { mode: 'create', day: d, anchorStart: h, anchorEnd: h, baseCopy: [...grid[d]] };
+      grid[d][h] = true;
+      renderAll();
+    });
+    col.addEventListener('pointermove', (e) => {
+      if (!drag || drag.day !== d) return;
+      const h = hourFromY(col, e.clientY);
+      grid[d] = [...drag.baseCopy];
+      if (drag.mode === 'create') {
+        const a = Math.min(drag.anchorStart, h), b = Math.max(drag.anchorStart, h);
+        for (let i = a; i <= b; i++) grid[d][i] = true;
+      } else if (drag.mode === 'top') {
+        for (let i = drag.anchorStart; i <= drag.anchorEnd; i++) grid[d][i] = false;
+        const a = Math.min(h, drag.anchorEnd);
+        for (let i = a; i <= drag.anchorEnd; i++) grid[d][i] = true;
+      } else if (drag.mode === 'bottom') {
+        for (let i = drag.anchorStart; i <= drag.anchorEnd; i++) grid[d][i] = false;
+        const b = Math.max(h, drag.anchorStart);
+        for (let i = drag.anchorStart; i <= b; i++) grid[d][i] = true;
+      }
+      renderAll();
+    });
+    const endDrag = () => { if (drag && drag.day === d) { drag = null; renderAll(); } };
+    col.addEventListener('pointerup', endDrag);
+    col.addEventListener('pointercancel', endDrag);
+  }
+
+  function renderDay(d) {
+    const col = dayCols[d];
+    const hStart = startHour();
+    col.querySelectorAll('.ev-block').forEach((n) => n.remove());
+    for (const [h0, h1] of getRuns(d)) {
+      const span = h1 - h0 + 1;
+      const el = document.createElement('div');
+      el.className = 'ev-block' + (d === HOL_IDX ? ' hol-block' : '') + (drag && drag.day === d ? ' dragging' : '');
+      el.style.top = ((h0 - hStart) * ROW_H + 1) + 'px';
+      el.style.height = (span * ROW_H - 2) + 'px';
+
+      const topH = document.createElement('div');
+      topH.className = 'ev-handle';
+      topH.title = '上下拖曳調整開始時間';
+      topH.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        col.setPointerCapture(e.pointerId);
+        drag = { mode: 'top', day: d, anchorStart: h0, anchorEnd: h1, baseCopy: [...grid[d]] };
+      });
+
+      const mid = document.createElement('div');
+      mid.className = 'ev-mid';
+      mid.textContent = `${pad2(h0)}–${pad2(h1 + 1)}`;
+
+      const botH = document.createElement('div');
+      botH.className = 'ev-handle';
+      botH.title = '上下拖曳調整結束時間';
+      botH.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        col.setPointerCapture(e.pointerId);
+        drag = { mode: 'bottom', day: d, anchorStart: h0, anchorEnd: h1, baseCopy: [...grid[d]] };
+      });
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'ev-del';
+      del.textContent = '×';
+      del.title = '移除這段時間';
+      del.addEventListener('pointerdown', (e) => e.stopPropagation());
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        for (let h = h0; h <= h1; h++) grid[d][h] = false;
+        renderAll();
+      });
+
+      el.append(topH, mid, botH, del);
+      col.appendChild(el);
+    }
+  }
+
+  function mapToCoarseSlots() {
+    const weekly_pattern = {};
+    let slotCount = 0;
+    DAYS.forEach((day, d) => {
+      const open = [];
+      for (const cs of COARSE_SLOTS) {
+        let hit = 0;
+        for (let h = cs.start; h < cs.end; h++) if (grid[d][h]) hit++;
+        // Overlap >= 1 hour activates that coarse slot
+        if (hit >= 1) open.push(cs.id);
+      }
+      if (open.length) { weekly_pattern[day] = open; slotCount += open.length; }
+    });
+    return { weekly_pattern, slotCount };
+  }
+
+  function renderAll() {
+    let weekHours = 0;
+    let holHours = 0;
+    for (let d = 0; d < 8; d++) {
+      renderDay(d);
+      for (let h = 0; h < 24; h++) {
+        if (!grid[d][h]) continue;
+        if (d === HOL_IDX) holHours++; else weekHours++;
+      }
+    }
+    const { slotCount } = mapToCoarseSlots();
+    document.getElementById('slot-summary').textContent = `每週 ${weekHours} 小時＋國定假日 ${holHours} 小時（對應 ${slotCount} 個配對時段）`;
+  }
+
+  document.querySelectorAll('[data-preset]').forEach((b) => {
+    b.addEventListener('click', () => applyPreset(b.dataset.preset));
+  });
+
+  const lateBtn = document.getElementById('toggle-late');
+  lateBtn.addEventListener('click', () => {
+    showLate = !showLate;
+    lateBtn.setAttribute('aria-pressed', String(showLate));
+    lateBtn.textContent = showLate ? '✓ 已顯示凌晨 00–07' : '+ 顯示凌晨 00–07';
+    buildGridDOM();
+    renderAll();
+  });
+
+  document.querySelectorAll('[data-fill]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const inputs = ['a-home','a-work','a-extra'].map((id) => document.getElementById(id));
+      const target = inputs.find((i) => !i.value.trim()) || inputs[2];
+      target.value = b.dataset.fill;
+      target.focus();
+    });
+  });
+
+  let selectedCat = '電影';
+  document.querySelectorAll('#cats .cat').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedCat = btn.dataset.cat;
+      document.querySelectorAll('#cats .cat').forEach((x) => x.setAttribute('aria-pressed', String(x === btn)));
+    });
+  });
+
+  document.getElementById('save-btn').addEventListener('click', () => {
+    const hourly_ranges = {};
+    DAYS.forEach((day, d) => {
+      const ranges = [];
+      let s = -1;
+      for (let h = 0; h <= 24; h++) {
+        const on = h < 24 && grid[d][h];
+        if (on && s === -1) s = h;
+        else if (!on && s !== -1) { ranges.push(`${pad2(s)}:00-${pad2(h)}:00`); s = -1; }
+      }
+      if (ranges.length) hourly_ranges[day] = ranges;
+    });
+    const { weekly_pattern } = mapToCoarseSlots();
+    const anchors = {
+      home: document.getElementById('a-home').value.trim() || undefined,
+      work: document.getElementById('a-work').value.trim() || undefined,
+      extra: document.getElementById('a-extra').value.trim() || undefined,
+    };
+    const title = document.getElementById('w-title').value.trim();
+    const [min_people, max_people] = document.getElementById('w-size').value.split('-').map(Number);
+    const payload = {
+      hourly_ranges,
+      weekly_pattern,
+      anchors,
+      first_wish: title ? {
+        category: selectedCat,
+        title,
+        place: document.getElementById('w-place').value.trim() || undefined,
+        min_people,
+        max_people,
+      } : null,
+    };
+    document.getElementById('result-json').textContent = JSON.stringify(payload, null, 2);
+    const res = document.getElementById('result');
+    res.classList.add('show');
+    res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  buildGridDOM();
+  applyPreset('default');
+})();
+</script>
+</body>
+</html>
