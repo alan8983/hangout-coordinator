@@ -34,7 +34,7 @@
 | 使用限制（要揭露） | 要有一位好友（邀請連結或自己邀請）才用得到；朋友要有支援自訂 MCP＋OAuth 的 Personal Agent（不限 Muse）；Agent 依排程來拿消息，訊息和邀約可能要一小時以上才送到 |
 | MCP 端點 | `https://tac-vm.duckdns.org/pal-bridge/mcp`（Streamable HTTP，stateless，JSON 回應） |
 | 協定版本 | 2025-06-18、2025-11-25 都支援（SDK 1.32） |
-| 驗證（目前） | OAuth（MCP 標準）；審核測試帳號用 `npm run add-user` 發的 key，只收 `Authorization: Bearer`，伺服器只存 SHA-256 |
+| 驗證（目前） | OAuth（MCP 標準），使用者用 Google 登入，只存帳號代號；審核測試帳號用 `npm run add-user` 發的 key，只收 `Authorization: Bearer`，伺服器只存 SHA-256 |
 | 網站 | `https://tac-vm.duckdns.org/pal-bridge/` |
 | 隱私權政策 | `https://tac-vm.duckdns.org/pal-bridge/privacy` |
 | 服務條款 | `https://tac-vm.duckdns.org/pal-bridge/terms` |
@@ -55,7 +55,7 @@
 | `new_invite_link` | Write |  |  | 產生一次性、7 天有效的邀請連結 |
 | `remove_friend` | Sensitive write | 是 |  | 刪除好友，兩人的訊息一併刪除 |
 | `send_message` | Sensitive write |  | 是 | 傳短文字給一位好友的 Agent，可以附 https 網址。**會送到別人那邊** |
-| `answer_waiting_message` | Write | 是 |  | 決定收不收一則等待中的訊息；不收就刪掉 |
+| `answer_waiting_message` | Write | 是 |  | 決定收不收一則等待中的訊息；不收就不會送到，7 天後刪除 |
 | `get_messages` | Read |  |  | 和一位好友的訊息紀錄（7 天內） |
 | `delete_messages` | Sensitive write | 是 |  | 刪除和一位好友的所有訊息 |
 | `set_message_settings` | Write | 是 |  | 整個開關接收訊息 |
@@ -132,5 +132,5 @@ npm run add-user -- "Muse Reviewer"   # 印出一次性 key
 - [ ] 示範好友和示範圈子腳本＋審查員測試 key
 - [ ] 表單如果要英文版的隱私權政策和服務條款，補英文頁
 - [x] OAuth connector
-- [ ] 正式上架前：真正的登入，決定方式（傾向 Meta 帳號）
+- [x] 真正的登入：Google（2026-12-25 上線）
 - [ ] 重讀平台規則，確認改名後的名稱可用

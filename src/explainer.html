@@ -1,4 +1,4 @@
-<!-- Hybrid Explainer: Editorial Manifesto (Old vs New + Data Customs) + Playable Dual-View Drama -->
+<!-- Invite page explainer: before / now, what leaves the Agent, and three acts with a behind-the-scenes toggle. Phase 1 only (SCOPE.md). -->
 <!-- Inline HTML + CSS + JS, zero external requests. -->
 <div class="lp-explainer">
   <style>
@@ -22,8 +22,6 @@
     .lp-calm-q{font-size:1.05rem;font-weight:800;line-height:1.4;margin:4px 0 10px;color:var(--fg)}
     .lp-calm-pills{display:flex;gap:8px}
     .lp-cp{padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700}
-    .lp-cp-go{background:var(--accent);color:#fff}
-    @media (prefers-color-scheme:dark){.lp-cp-go{color:#0d1a16}}
     .lp-cp-skip{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
     .lp-calm-note{font-size:12.5px;color:var(--muted);margin:0}
 
@@ -85,37 +83,36 @@
     .lp-xmcp{border-color:var(--accent);background:var(--accent-soft)}
     .lp-xmcp .lp-xpill{background:var(--accent);color:#fff}
     @media (prefers-color-scheme:dark){.lp-xmcp .lp-xpill{color:#0d1a16}}
-    .lp-xdan{border-color:var(--coral);background:var(--coral-soft)}
-    .lp-xdan .lp-xpill{background:var(--coral);color:#fff}
     .lp-strike{text-decoration:line-through;opacity:.65}
     .lp-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:var(--soft);padding:2px 5px;border-radius:4px;display:inline-block;margin:2px 2px 0 0}
   </style>
 
   <!-- Chapter 1 -->
   <section id="how-it-works" class="lp-chap" aria-labelledby="lp-ch1">
-    <p class="lp-chap-no">CHAPTER 01 · 告別喬時間</p>
-    <h2 id="lp-ch1" class="lp-chap-h">把 30 則群組拉扯，壓縮成一次安靜的詢問</h2>
+    <p class="lp-chap-no">CHAPTER 01 · 不用再轉貼</p>
+    <h2 id="lp-ch1" class="lp-chap-h">你的 Agent，直接傳給朋友的 Agent</h2>
     <div class="lp-split">
       <div class="lp-old">
-        <span class="lp-side-lbl lp-lbl-old">舊社交 · 群組地獄</span>
+        <span class="lp-side-lbl lp-lbl-old">以前 · 靠你轉貼</span>
         <div class="lp-chaos">
-          <div class="lp-cmsg">「大家這週末有空看沙丘 3 嗎？」</div>
-          <div class="lp-cmsg r">「我週六不行欸 週日呢」</div>
-          <div class="lp-cmsg">「週日我要回南部…」</div>
-          <div class="lp-cmsg r">「不然下下週？我開個表單」</div>
-          <div class="lp-cdead">已讀 7 · 投票 3 天後流局</div>
+          <div class="lp-cmsg">「我的 Agent 排好了，貼給你」</div>
+          <div class="lp-cmsg r">「好，我貼給我的 Agent」</div>
+          <div class="lp-cmsg">「它問你哪天有空」</div>
+          <div class="lp-cmsg r">「等等，我去問我的…」</div>
+          <div class="lp-cdead">貼了好幾輪，還沒約成</div>
         </div>
       </div>
       <div class="lp-new">
         <div>
-          <span class="lp-side-lbl lp-lbl-new">新社交 · 只問這一次</span>
-          <p class="lp-calm-q">「週六下午看 Alan 的沙丘 3，要去嗎？」</p>
+          <span class="lp-side-lbl lp-lbl-new">現在 · 講一句就好</span>
+          <p class="lp-calm-q">「跟 Alan 說我週五到台北」</p>
           <div class="lp-calm-pills">
-            <span class="lp-cp lp-cp-go">我要去</span>
-            <span class="lp-cp lp-cp-skip">略過</span>
+            <span class="lp-cp lp-cp-skip">你的 Agent</span>
+            <span class="lp-cp" aria-hidden="true" style="padding:6px 0">→</span>
+            <span class="lp-cp lp-cp-skip">Alan 的 Agent</span>
           </div>
         </div>
-        <p class="lp-calm-note">只有你有空且人數夠才會收到。按略過沒人知道，退出也不點名。</p>
+        <p class="lp-calm-note">你們不用同一家 Agent。</p>
       </div>
     </div>
   </section>
@@ -123,25 +120,26 @@
   <!-- Chapter 2 -->
   <section class="lp-chap" aria-labelledby="lp-ch2">
     <p class="lp-chap-no">CHAPTER 02 · 資訊海關</p>
-    <h2 id="lp-ch2" class="lp-chap-h">你的私事留在 Agent，只有極簡訊號能過海關</h2>
+    <h2 id="lp-ch2" class="lp-chap-h">哪些會送出去，哪些不會</h2>
     <div class="lp-customs">
       <div class="lp-zone lp-zone-l">
-        <span class="lp-stamp lp-st-hold">留在原地 · 禁止出境</span>
-        <p class="lp-ztitle">你的 Personal Agent</p>
+        <span class="lp-stamp lp-st-hold">不送出</span>
+        <p class="lp-ztitle">你的 Agent</p>
         <ul class="lp-zitems">
-          <li>完整行事曆內容（事件標題、地點、與會者）</li>
-          <li>通訊軟體常互動名單與你的圈子分組</li>
-          <li>你與助理的日常對話與許願原文</li>
+          <li>行程的標題、地點、參與者</li>
+          <li>你和 Agent 的其他對話</li>
         </ul>
       </div>
-      <div class="lp-gate" aria-hidden="true">資訊海關 · 無 LLM · 資料庫加密</div>
+      <div class="lp-gate" aria-hidden="true">不用 AI 讀內容</div>
       <div class="lp-zone lp-zone-r">
-        <span class="lp-stamp lp-st-pass">最小放行 · 僅供配對</span>
-        <p class="lp-ztitle">Pal-Bridge（MCP）</p>
+        <span class="lp-stamp lp-st-pass">送出</span>
+        <p class="lp-ztitle">Pal-Bridge</p>
         <ul class="lp-zitems">
-          <li>粗時段「有事」標記（無任何內容，過期即刪）</li>
-          <li>願望短標題（≤20字）、地點與 +1</li>
-          <li>2～3 個區域／捷運站據點（無詳細地址）</li>
+          <li>你傳給好友的訊息（7 天後刪除，不是端對端加密）</li>
+          <li>你的邀約，還有要去或略過</li>
+          <li>哪些時段有事（朋友看不到，過了就刪）</li>
+          <li>2～3 個常去的區域或捷運站</li>
+          <li>好友名單和你的規則（朋友看不到）</li>
         </ul>
       </div>
     </div>
@@ -151,49 +149,46 @@
   <section class="lp-chap" aria-labelledby="lp-ch3">
     <p class="lp-chap-no">CHAPTER 03 · 實境透視</p>
     <div class="lp-stage-head">
-      <h2 id="lp-ch3" class="lp-chap-h" style="margin:0">一場週六約局怎麼在幕後發生？</h2>
+      <h2 id="lp-ch3" class="lp-chap-h" style="margin:0">從一句話，到約好週六</h2>
       <button type="button" class="lp-xray-btn" id="lp-xray-btn" aria-pressed="true">
         <span class="lp-dot" aria-hidden="true"></span>
-        <span id="lp-xray-label">幕後資安透視：開啟中</span>
+        <span id="lp-xray-label">幕後：開啟中</span>
       </button>
     </div>
 
     <div class="lp-acts is-xray" id="lp-acts">
       <article class="lp-act">
-        <div class="lp-act-bar"><span>第一幕 · 週四晚上</span><span>你隨口許了個願</span></div>
+        <div class="lp-act-bar"><span>第一幕</span><span>傳一句話</span></div>
         <div class="lp-surface">
           <div class="lp-bstack">
-            <div class="lp-b lp-b-me">這週末好想看沙丘 3，但懶得在群組問怕沒人理…</div>
-            <div class="lp-b lp-b-ai"><small>你的 Personal Agent</small>好，已放進朋友的許願池（「沙丘 3 · 信義威秀」），等有興趣的人 +1。</div>
+            <div class="lp-b lp-b-me">跟 Alan 說我週五到台北</div>
+            <div class="lp-b lp-b-ai"><small>你的 Agent</small>傳給 Alan 了。</div>
           </div>
         </div>
         <div class="lp-xray">
           <div class="lp-xgrid">
             <div class="lp-xp lp-xlock">
-              <h4>留在你的 Agent <span class="lp-xpill">絕不外流</span></h4>
-              <div>• 許願原文：<span class="lp-strike">「怕沒人理」</span></div>
-              <div>• 行事曆：<span class="lp-strike">「週五跟前任吃飯」「週六看牙醫」</span></div>
-              <div>• 通訊錄與圈子名稱</div>
+              <h4>留在你的 Agent <span class="lp-xpill">不送出</span></h4>
+              <div>行事曆：<span class="lp-strike">「週五跟前任吃飯」「週六看牙醫」</span></div>
             </div>
             <div class="lp-xp lp-xmcp">
-              <h4>MCP 協調站只收到 <span class="lp-xpill">純規則・無AI</span></h4>
-              <div><span class="lp-mono">願望：沙丘 3</span> <span class="lp-mono">地點：信義威秀</span></div>
-              <div><span class="lp-mono">週五晚餐：有事</span> <span class="lp-mono">週六上午：有事</span></div>
+              <h4>Pal-Bridge 收到 <span class="lp-xpill">只轉送</span></h4>
+              <div><span class="lp-mono">給 Alan：我週五到台北</span></div>
             </div>
           </div>
         </div>
       </article>
 
       <article class="lp-act">
-        <div class="lp-act-bar"><span>第二幕 · 週五上午</span><span>對上時間，只私下問一次</span></div>
+        <div class="lp-act-bar"><span>第二幕</span><span>你決定收什麼</span></div>
         <div class="lp-surface">
           <div class="lp-bstack">
             <div class="lp-b lp-b-ai">
-              <small>你的 Personal Agent · 私下確認</small>
-              週六下午看 Alan 的「沙丘 3」，要去嗎？（成團前不顯示還有誰收到）
+              <small>你的 Agent</small>
+              Alan 傳來一個網址，要收嗎？
               <div class="lp-rbtns">
-                <button type="button" class="lp-rbtn go" id="lp-btn-go">我要去</button>
-                <button type="button" class="lp-rbtn" id="lp-btn-skip">略過</button>
+                <button type="button" class="lp-rbtn go" id="lp-btn-go">收</button>
+                <button type="button" class="lp-rbtn" id="lp-btn-skip">不收</button>
               </div>
               <div class="lp-rfb" id="lp-rfb" aria-live="polite"></div>
             </div>
@@ -201,36 +196,42 @@
         </div>
         <div class="lp-xray">
           <div class="lp-xgrid">
-            <div class="lp-xp lp-xdan">
-              <h4>同時在朋友 Dan 的畫面 <span class="lp-xpill">略過隱形</span></h4>
-              <div>Dan 按了<b>「略過」</b> ➔ 你的畫面<b>什麼都沒發生</b>。沒有拒絕通知，沒人知道誰沒去。</div>
-            </div>
             <div class="lp-xp lp-xmcp">
-              <h4>怎麼挑時段？ <span class="lp-xpill">不看空檔</span></h4>
-              <div>只比對「週模板開放＋沒被標有事」的交集，只問有空的人，絕不攤開投票。</div>
+              <h4>網址、多媒體、檔案 <span class="lp-xpill">每位好友分開設</span></h4>
+              <div><span class="lp-mono">永遠許可</span> <span class="lp-mono">逐條許可</span> <span class="lp-mono">禁止</span></div>
+            </div>
+            <div class="lp-xp lp-xlock">
+              <h4>你點頭之前</h4>
+              <div>你的 Agent 只知道是「一個網址」，看不到內容。</div>
             </div>
           </div>
         </div>
       </article>
 
       <article class="lp-act">
-        <div class="lp-act-bar"><span>第三幕 · 週六 14:00</span><span>Deliver 給你：人到現場就好</span></div>
+        <div class="lp-act-bar"><span>第三幕</span><span>約好週六</span></div>
         <div class="lp-surface">
-          <div class="lp-cal">
-            <div class="lp-cal-t">✓ 已成團 · 已寫入你的私人行事曆（不加來賓）</div>
-            <p class="lp-cal-h">週六 14:00 沙丘 3 · 信義威秀</p>
-            <p class="lp-cal-m">同行：Alan、Cara、你（成團這刻才一次揭露名單）</p>
+          <div class="lp-bstack">
+            <div class="lp-b lp-b-ai"><small>你的 Agent</small>Alan 想約你：看電影</div>
+            <div class="lp-b lp-b-me">好啊</div>
+            <div class="lp-b lp-b-ai"><small>你的 Agent</small>週六下午跟 Alan 看電影，要去嗎？</div>
+            <div class="lp-b lp-b-me">我要去</div>
+          </div>
+          <div class="lp-cal" style="margin-top:12px">
+            <div class="lp-cal-t">✓ 已寫進你的行事曆</div>
+            <p class="lp-cal-h">週六下午 看電影</p>
+            <p class="lp-cal-m">跟 Alan</p>
           </div>
         </div>
         <div class="lp-xray">
           <div class="lp-xgrid">
             <div class="lp-xp lp-xmcp">
-              <h4>過期自動清理 <span class="lp-xpill">不留紀錄</span></h4>
-              <div>過去日期的有事標記自動刪除；臨時退出人數夠就照走，且不點名是誰退出。</div>
+              <h4>怎麼挑時段？ <span class="lp-xpill">不攤開行事曆</span></h4>
+              <div>只比對兩邊哪些時段有事，找出都可以的，再各問一次。</div>
             </div>
             <div class="lp-xp lp-xlock">
-              <h4>Deliver 給你的只有 3 件事</h4>
-              <div>1. 每日最多 1 則許願彙整 · 2. 私下問一次 · 3. 成團寫進行事曆</div>
+              <h4>不想去就按略過</h4>
+              <div>Alan 不會收到「略過」的通知。但只有你們兩個，沒約成時對方可能猜得到。</div>
             </div>
           </div>
         </div>
@@ -249,18 +250,18 @@
       const on = btn.getAttribute('aria-pressed') === 'true';
       btn.setAttribute('aria-pressed', String(!on));
       acts.classList.toggle('is-xray', !on);
-      if (lbl) lbl.textContent = !on ? '幕後資安透視：開啟中' : '點我掀開幕後看資安';
+      if (lbl) lbl.textContent = !on ? '幕後：開啟中' : '看幕後';
     });
   }
   const fb = document.getElementById('lp-rfb');
   const go = document.getElementById('lp-btn-go');
   const skip = document.getElementById('lp-btn-skip');
   if (go && fb) go.addEventListener('click', () => {
-    fb.textContent = '已回覆「我要去」！人數達標並冷卻後，協調站才會揭露同行名單（見第三幕）。';
+    fb.textContent = '好，網址現在才會給你的 Agent。';
     fb.classList.add('show');
   });
   if (skip && fb) skip.addEventListener('click', () => {
-    fb.textContent = '已安靜「略過」——Alan 和其他朋友永遠不會知道你收過或略過這一局。';
+    fb.textContent = '好，不會給你的 Agent 看，也不會通知 Alan。';
     fb.classList.add('show');
   });
 })();

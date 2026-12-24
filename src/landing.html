@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pal-Bridge — 許願，讓 Agent 私下喬時間</title>
+  <title>Pal-Bridge：朋友用別家的 Agent，也接得起來</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -63,24 +63,25 @@
       padding-bottom: 1.75rem;
     }
 
-    /* Orientation-aware Explainer layout */
-    .explainer-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 0.75rem;
-    }
-    .cloud-landscape-wrap { display: none; }
-    .cloud-portrait-wrap { display: flex; }
+    /* 6-scene stage: Alan's Agent, the bridge, Bob's Agent */
+    .bridge-stage { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
+    .bridge-side { min-height: 11.5rem; }
+    .bridge-mid { position: relative; height: 4.5rem; display: flex; align-items: center; justify-content: center; }
+    .bridge-track { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; border-radius: 3px; background: #EBDCCB; }
+    .bridge-packet { position: absolute; left: 50%; top: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 999px; background: #EC5A38; opacity: 0; }
+    .go-ab .packet-ab, .go-both .packet-ab { animation: flyDown 1.7s ease-in-out infinite; }
+    .go-both .packet-ba { animation: flyDown 1.7s ease-in-out infinite reverse; }
+    @keyframes flyDown { 0% { top: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
 
-    @media (orientation: landscape) and (min-width: 820px) {
-      .explainer-grid {
-        grid-template-columns: 2fr 1fr;
-        gap: 1rem;
-        align-items: stretch;
-      }
-      .cloud-landscape-wrap { display: flex; }
-      .cloud-portrait-wrap { display: none; }
+    @media (min-width: 768px) {
+      .bridge-stage { grid-template-columns: 1fr 8.5rem 1fr; }
+      .bridge-side { min-height: 13rem; }
+      .bridge-mid { height: auto; }
+      .bridge-track { top: 50%; bottom: auto; left: 0; right: 0; width: auto; height: 3px; margin: -1.5px 0 0; }
+      .bridge-packet { top: 50%; left: 0; }
+      .go-ab .packet-ab, .go-both .packet-ab, .go-both .packet-ba { animation-name: flyRight; }
     }
+    @keyframes flyRight { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
 
     /* Compact height safeguard on short landscape screens */
     @media (orientation: landscape) and (max-height: 760px) {
@@ -90,88 +91,20 @@
       }
     }
 
-    .scene-node {
-      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
-    }
-
-    .fade-pop {
-      transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    @keyframes pulseRing {
-      0% { transform: scale(0.85); opacity: 0.7; }
-      100% { transform: scale(1.65); opacity: 0; }
-    }
+    .bubble-in { animation: bubbleIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes bubbleIn { from { opacity: 0; transform: translateY(8px); } }
 
     @keyframes gentleBounce {
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(4px); }
     }
 
-    /* Landscape vertical envelope flight (bottom dock -> top lock) */
-    @keyframes envFlyL1 {
-      0% { transform: translate(84px, 214px) scale(1); opacity: 0; }
-      18% { opacity: 1; }
-      78% { transform: translate(134px, 144px) scale(0.88); opacity: 1; }
-      100% { transform: translate(148px, 130px) scale(0.65); opacity: 0; }
-    }
-    @keyframes envFlyL2 {
-      0% { transform: translate(160px, 214px) scale(1); opacity: 0; }
-      18% { opacity: 1; }
-      78% { transform: translate(160px, 142px) scale(0.88); opacity: 1; }
-      100% { transform: translate(160px, 128px) scale(0.65); opacity: 0; }
-    }
-    @keyframes envFlyL3 {
-      0% { transform: translate(236px, 214px) scale(1); opacity: 0; }
-      18% { opacity: 1; }
-      78% { transform: translate(186px, 144px) scale(0.88); opacity: 1; }
-      100% { transform: translate(172px, 130px) scale(0.65); opacity: 0; }
-    }
-
-    /* Portrait horizontal envelope flight (right dock -> left lock) */
-    @keyframes envFlyP1 {
-      0% { transform: translate(310px, 84px) scale(1); opacity: 0; }
-      18% { opacity: 1; }
-      78% { transform: translate(212px, 76px) scale(0.88); opacity: 1; }
-      100% { transform: translate(184px, 82px) scale(0.65); opacity: 0; }
-    }
-    @keyframes envFlyP2 {
-      0% { transform: translate(370px, 84px) scale(1); opacity: 0; }
-      18% { opacity: 1; }
-      78% { transform: translate(216px, 86px) scale(0.88); opacity: 1; }
-      100% { transform: translate(184px, 86px) scale(0.65); opacity: 0; }
-    }
-    @keyframes envFlyP3 {
-      0% { transform: translate(430px, 84px) scale(1); opacity: 0; }
-      18% { opacity: 1; }
-      78% { transform: translate(212px, 96px) scale(0.88); opacity: 1; }
-      100% { transform: translate(184px, 90px) scale(0.65); opacity: 0; }
-    }
-
-    .pulse-ring {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: pulseRing 2s ease-out infinite;
-    }
-
     .bounce-cue {
       animation: gentleBounce 2.2s ease-in-out infinite;
     }
 
-    .env-l-1 { animation: envFlyL1 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
-    .env-l-2 { animation: envFlyL2 2.1s cubic-bezier(0.22, 1, 0.36, 1) 0.22s infinite; }
-    .env-l-3 { animation: envFlyL3 2.1s cubic-bezier(0.22, 1, 0.36, 1) 0.44s infinite; }
-
-    .env-p-1 { animation: envFlyP1 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
-    .env-p-2 { animation: envFlyP2 2.1s cubic-bezier(0.22, 1, 0.36, 1) 0.22s infinite; }
-    .env-p-3 { animation: envFlyP3 2.1s cubic-bezier(0.22, 1, 0.36, 1) 0.44s infinite; }
-
     @media (prefers-reduced-motion: reduce) {
-      .scene-node, .fade-pop, .pulse-ring, .bounce-cue,
-      .env-l-1, .env-l-2, .env-l-3, .env-p-1, .env-p-2, .env-p-3 {
-        animation: none !important;
-        transition: none !important;
-      }
+      .bounce-cue, .bubble-in, .bridge-packet { animation: none !important; }
     }
 
     .toast-enter { transform: translateY(0); opacity: 1; }
@@ -185,17 +118,17 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
       <a href="#screen-hero" class="flex items-center gap-2 shrink-0">
         <span class="w-8 h-8 rounded-xl bg-coral text-white flex items-center justify-center shadow-xs">
-          <i data-lucide="map-pin" class="w-4 h-4"></i>
+          <i data-lucide="link-2" class="w-4 h-4"></i>
         </span>
         <span class="font-serif font-bold text-base sm:text-lg tracking-tight text-ink">Pal-Bridge</span>
         <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-olive-soft text-olive">Alpha</span>
       </a>
 
       <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-ink-muted">
-        <a href="#screen-problem" class="hover:text-ink transition-colors">痛點與解法</a>
+        <a href="#screen-problem" class="hover:text-ink transition-colors">差在哪</a>
         <a href="#screen-explainer" class="hover:text-ink transition-colors">6 幕示範</a>
         <a href="#screen-join" class="hover:text-ink transition-colors">一句話加入</a>
-        <a href="#screen-privacy" class="hover:text-ink transition-colors">輸入與輸出</a>
+        <a href="#screen-privacy" class="hover:text-ink transition-colors">什麼會送出去</a>
         <a href="#screen-agents" class="hover:text-ink transition-colors">還沒有 Agent</a>
       </nav>
 
@@ -212,10 +145,10 @@
 
     <!-- Mobile Nav Drawer -->
     <div id="mobile-menu" class="hidden md:hidden border-t border-sand/70 bg-cream px-4 py-2.5 space-y-1">
-      <a href="#screen-problem" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">痛點與解法</a>
+      <a href="#screen-problem" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">差在哪</a>
       <a href="#screen-explainer" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">6 幕示範</a>
       <a href="#screen-join" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">一句話加入</a>
-      <a href="#screen-privacy" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">輸入與輸出</a>
+      <a href="#screen-privacy" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">什麼會送出去</a>
       <a href="#screen-agents" class="mobile-nav-link block px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-linen hover:text-ink">還沒有 Agent</a>
     </div>
   </header>
@@ -223,10 +156,10 @@
   <!-- Right-Edge Screen Progress Rail (Landscape Only) -->
   <aside aria-label="畫面進度導覽" class="hidden xl:flex fixed right-5 top-1/2 -translate-y-1/2 z-30 flex-col gap-3">
     <a href="#screen-hero" data-screen-dot="screen-hero" aria-label="第 1 屏：邀請" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-coral transition-all"></a>
-    <a href="#screen-problem" data-screen-dot="screen-problem" aria-label="第 2 屏：痛點與解法" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
+    <a href="#screen-problem" data-screen-dot="screen-problem" aria-label="第 2 屏：差在哪" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
     <a href="#screen-explainer" data-screen-dot="screen-explainer" aria-label="第 3 屏：6 幕示範" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
     <a href="#screen-join" data-screen-dot="screen-join" aria-label="第 4 屏：一句話加入" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
-    <a href="#screen-privacy" data-screen-dot="screen-privacy" aria-label="第 5 屏：輸入與輸出" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
+    <a href="#screen-privacy" data-screen-dot="screen-privacy" aria-label="第 5 屏：什麼會送出去" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
     <a href="#screen-agents" data-screen-dot="screen-agents" aria-label="第 6 屏：開始使用" class="screen-rail-dot w-2.5 h-2.5 rounded-full bg-sand hover:bg-peach transition-all"></a>
   </aside>
 
@@ -240,39 +173,38 @@
         <!-- Compact Friend Invite Pill -->
         <div class="inline-flex flex-wrap items-center justify-center gap-2.5 px-4 py-2 rounded-full bg-white border border-sand shadow-card mb-6 sm:mb-8">
           <span id="inviter-avatar" class="w-7 h-7 rounded-full bg-coral text-white font-bold text-xs flex items-center justify-center shrink-0">A</span>
-          <span id="invite-pill-text" class="text-sm font-bold text-ink">Alan 邀請你進好友圈</span>
-          <span class="px-2.5 py-0.5 rounded-full bg-linen text-coral text-xs font-bold" id="invite-wish-chip">🎬 沙丘 3</span>
+          <span id="invite-pill-text" class="text-sm font-bold text-ink">Alan 邀請你成為好友</span>
         </div>
 
         <!-- Crisp Headline -->
-        <h1 class="font-serif font-bold text-3xl sm:text-5xl leading-tight sm:leading-[1.2] tracking-tight text-ink mb-7 sm:mb-9">
-          想做就許願，<br />時間讓 <span class="text-coral">Agent</span> 私下喬。
+        <h1 class="font-serif font-bold text-2xl sm:text-5xl leading-snug sm:leading-[1.25] tracking-tight text-ink mb-7 sm:mb-9">
+          你用你的 Agent，<br class="sm:hidden" />朋友用朋友的。<br /><span class="text-coral">Pal-Bridge</span> 把兩邊接起來。
         </h1>
 
         <!-- 3-Step Visual Icon Strip (Replaces Explanatory Paragraph) -->
         <div class="w-full max-w-3xl grid grid-cols-3 gap-2.5 sm:gap-5 mb-8 sm:mb-10">
           <div class="bg-white rounded-2xl border border-sand p-3.5 sm:p-5 shadow-card flex flex-col items-center">
             <span class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-coral/10 text-coral flex items-center justify-center mb-2.5">
-              <i data-lucide="sparkles" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+              <i data-lucide="message-circle" class="w-5 h-5 sm:w-6 sm:h-6"></i>
             </span>
-            <span class="font-bold text-sm sm:text-base text-ink">許願 / +1</span>
-            <span class="text-[11px] sm:text-xs text-ink-muted mt-1">略過沒人知道</span>
+            <span class="font-bold text-[13px] sm:text-base text-ink">互相傳話</span>
+            <span class="text-[11px] sm:text-xs text-ink-muted mt-1">不用換成同一家</span>
           </div>
 
           <div class="bg-white rounded-2xl border border-sand p-3.5 sm:p-5 shadow-card flex flex-col items-center">
             <span class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-olive-soft text-olive flex items-center justify-center mb-2.5">
-              <i data-lucide="lock" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+              <i data-lucide="shield-check" class="w-5 h-5 sm:w-6 sm:h-6"></i>
             </span>
-            <span class="font-bold text-sm sm:text-base text-ink">私下算空檔</span>
-            <span class="text-[11px] sm:text-xs text-ink-muted mt-1">不攤開行事曆</span>
+            <span class="font-bold text-[13px] sm:text-base text-ink">你決定收什麼</span>
+            <span class="text-[11px] sm:text-xs text-ink-muted mt-1">每位好友分開設</span>
           </div>
 
           <div class="bg-white rounded-2xl border border-sand p-3.5 sm:p-5 shadow-card flex flex-col items-center">
             <span class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-apricot/15 text-apricot flex items-center justify-center mb-2.5">
               <i data-lucide="calendar-check-2" class="w-5 h-5 sm:w-6 sm:h-6"></i>
             </span>
-            <span class="font-bold text-sm sm:text-base text-ink">成團就出發</span>
-            <span class="text-[11px] sm:text-xs text-ink-muted mt-1">週六 14:00 到場</span>
+            <span class="font-bold text-[13px] sm:text-base text-ink">一起約時間</span>
+            <span class="text-[11px] sm:text-xs text-ink-muted mt-1">不攤開行事曆</span>
           </div>
         </div>
 
@@ -297,7 +229,7 @@
       <div class="max-w-5xl mx-auto w-full">
         <div class="text-center mb-6 sm:mb-8">
           <h2 class="font-serif font-bold text-2xl sm:text-4xl text-ink">
-            讓所有人的 Agent 喬時間，<span class="text-coral">你只要本人出現就好</span>
+            朋友用別家的 Agent，<br class="sm:hidden" /><span class="text-coral">你不用幫忙轉貼</span>
           </h2>
         </div>
 
@@ -309,7 +241,7 @@
                 <span class="w-8 h-8 rounded-xl bg-white border border-sand flex items-center justify-center text-ink-muted">
                   <i data-lucide="messages-square" class="w-4 h-4"></i>
                 </span>
-                <span>以前在群組揪人</span>
+                <span>以前靠你轉貼</span>
               </span>
               <span class="px-2.5 py-1 rounded-full bg-white/80 border border-sand text-[11px] font-bold text-ink-muted">心累</span>
             </div>
@@ -317,31 +249,30 @@
             <!-- Visual Cluttered Chat Mockup -->
             <div class="rounded-2xl bg-white/80 border border-sand/80 p-4 space-y-2.5 text-xs sm:text-sm">
               <div class="flex items-end justify-between gap-2">
-                <div class="px-3 py-2 rounded-2xl rounded-bl-sm bg-linen text-ink-muted">週末有人想看沙丘 3 嗎？</div>
-                <span class="text-[10px] text-ink-muted/70 shrink-0">已讀 6</span>
+                <div class="px-3 py-2 rounded-2xl rounded-bl-sm bg-linen text-ink-muted">我的 Agent 排好了，貼給你</div>
               </div>
               <div class="flex justify-end">
-                <div class="px-3 py-2 rounded-2xl rounded-br-sm bg-sand/70 text-ink-muted">週六下午不行，改下週？</div>
+                <div class="px-3 py-2 rounded-2xl rounded-br-sm bg-sand/70 text-ink-muted">我的 Agent 問：你哪天有空？</div>
               </div>
               <div class="flex items-center justify-between gap-2">
-                <div class="px-3 py-2 rounded-2xl rounded-bl-sm bg-linen text-ink-muted">我先填表單投票看看...</div>
-                <span class="px-2 py-0.5 rounded-full bg-coral/10 text-coral text-[10px] font-bold shrink-0">空檔全公開</span>
+                <div class="px-3 py-2 rounded-2xl rounded-bl-sm bg-linen text-ink-muted">那我把行事曆截圖給你…</div>
+                <span class="px-2 py-0.5 rounded-full bg-coral/10 text-coral text-[10px] font-bold shrink-0">空檔全攤開</span>
               </div>
               <div class="pt-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-ink-muted/80">
                 <i data-lucide="x-circle" class="w-3.5 h-3.5 text-coral/70"></i>
-                <span>最後不了了之</span>
+                <span>貼了好幾輪，還沒約成</span>
               </div>
             </div>
 
             <div class="flex flex-wrap gap-2">
               <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-sand text-xs font-medium text-ink-muted">
-                <i data-lucide="x" class="w-3 h-3 text-coral"></i>不敢先開口
+                <i data-lucide="x" class="w-3 h-3 text-coral"></i>來回複製貼上
               </span>
               <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-sand text-xs font-medium text-ink-muted">
-                <i data-lucide="x" class="w-3 h-3 text-coral"></i>來回喬時間
+                <i data-lucide="x" class="w-3 h-3 text-coral"></i>一直問哪天有空
               </span>
               <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-sand text-xs font-medium text-ink-muted">
-                <i data-lucide="x" class="w-3 h-3 text-coral"></i>拒絕很尷尬
+                <i data-lucide="x" class="w-3 h-3 text-coral"></i>行事曆被看光
               </span>
             </div>
           </div>
@@ -353,43 +284,43 @@
                 <span class="w-8 h-8 rounded-xl bg-coral text-white flex items-center justify-center">
                   <i data-lucide="sparkles" class="w-4 h-4"></i>
                 </span>
-                <span>現在交給 Agent 喬</span>
+                <span>現在 Agent 直接傳</span>
               </span>
-              <span class="px-2.5 py-1 rounded-full bg-olive-soft text-olive text-[11px] font-bold">零壓力</span>
+              <span class="px-2.5 py-1 rounded-full bg-olive-soft text-olive text-[11px] font-bold">省事</span>
             </div>
 
             <!-- Visual Clean Convergence Graphic -->
             <div class="rounded-2xl bg-cream border border-sand p-4 flex flex-col items-center gap-3">
-              <div class="flex items-center justify-center gap-2.5">
-                <span class="w-9 h-9 rounded-full bg-coral text-white text-xs font-bold flex items-center justify-center shadow-xs">Alan</span>
-                <span class="w-9 h-9 rounded-full bg-skysoft text-white text-xs font-bold flex items-center justify-center shadow-xs">Bob</span>
-                <span class="w-9 h-9 rounded-full bg-lavsoft text-white text-xs font-bold flex items-center justify-center shadow-xs">Cara</span>
-                <i data-lucide="arrow-right" class="w-4 h-4 text-ink-muted"></i>
+              <div class="flex items-center justify-center gap-1.5 sm:gap-3 text-xs font-bold text-ink whitespace-nowrap">
+                <span class="px-2 sm:px-3 py-2 rounded-xl bg-white border border-sand">你的 Agent</span>
+                <i data-lucide="arrow-left-right" class="w-4 h-4 text-ink-muted"></i>
                 <span class="w-10 h-10 rounded-xl bg-ink text-peach flex items-center justify-center shadow-xs">
-                  <i data-lucide="lock" class="w-4 h-4"></i>
+                  <i data-lucide="link-2" class="w-4 h-4"></i>
                 </span>
+                <i data-lucide="arrow-left-right" class="w-4 h-4 text-ink-muted"></i>
+                <span class="px-2 sm:px-3 py-2 rounded-xl bg-white border border-sand">Bob 的 Agent</span>
               </div>
 
-              <i data-lucide="arrow-down" class="w-4 h-4 text-olive"></i>
+              <div class="w-full rounded-2xl bg-white border border-sand px-4 py-3 text-sm font-bold text-ink">「約 Bob 這週末看電影」</div>
 
               <div class="w-full rounded-2xl bg-olive text-white px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
                 <div>
-                  <div class="text-sm font-bold">🎉 週六 14:00 沙丘 3</div>
-                  <div class="text-[11px] text-[#E3ECCD] mt-0.5">跟 Alan、Bob、Cara · 已寫進行事曆</div>
+                  <div class="text-sm font-bold">週六下午 看電影</div>
+                  <div class="text-[11px] text-[#E3ECCD] mt-0.5">跟 Bob</div>
                 </div>
-                <span class="px-2.5 py-1 rounded-full bg-white/15 text-white text-xs font-bold shrink-0">本人到場</span>
+                <span class="px-2.5 py-1 rounded-full bg-white/15 text-white text-xs font-bold shrink-0">✓ 已寫進行事曆</span>
               </div>
             </div>
 
             <div class="flex flex-wrap gap-2">
               <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-olive-soft text-olive text-xs font-bold">
-                <i data-lucide="check" class="w-3 h-3"></i>許願就好
+                <i data-lucide="check" class="w-3 h-3"></i>講一句就好
               </span>
               <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-olive-soft text-olive text-xs font-bold">
-                <i data-lucide="check" class="w-3 h-3"></i>背景私下對齊
+                <i data-lucide="check" class="w-3 h-3"></i>你決定收什麼
               </span>
               <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-olive-soft text-olive text-xs font-bold">
-                <i data-lucide="check" class="w-3 h-3"></i>人到現場就好
+                <i data-lucide="check" class="w-3 h-3"></i>不攤開行事曆
               </span>
             </div>
           </div>
@@ -408,7 +339,7 @@
           <div class="px-4 sm:px-6 py-3 bg-linen/60 border-b border-sand/70 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
               <span id="scene-badge" class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-coral text-white text-xs font-bold shrink-0">01 / 06</span>
-              <h2 id="scene-title" class="font-bold text-sm sm:text-lg text-ink truncate">插旗許願</h2>
+              <h2 id="scene-title" class="font-bold text-sm sm:text-lg text-ink truncate">加好友</h2>
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
@@ -425,283 +356,32 @@
 
           <!-- Animated Orientation-Aware Stage -->
           <div id="animated-stage-wrap" class="p-3 sm:p-5">
-            <div class="explainer-grid">
-              <!-- Taipei Map SVG (Used in Both Portrait & Landscape) -->
-              <div class="rounded-2xl overflow-hidden border border-sand/80 bg-[#FBF5ED] flex">
-                <svg id="taipei-map-svg" viewBox="0 0 640 360" class="w-full h-full block select-none" role="img" aria-label="台北市簡化向量地圖與願望旗幟">
-                  <defs>
-                    <linearGradient id="riverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stop-color="#D4E6F5" />
-                      <stop offset="100%" stop-color="#C3DCF0" />
-                    </linearGradient>
-                    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
-                      <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#2B231E" flood-opacity="0.12" />
-                    </filter>
-                  </defs>
-
-                  <rect x="0" y="0" width="640" height="360" fill="#FBF5ED" />
-                  <path d="M 42 40 Q 140 20 280 26 L 520 30 Q 604 48 614 150 L 606 306 Q 564 344 426 346 L 150 340 Q 60 320 46 232 Z" fill="#F4EAD9" opacity="0.68" />
-
-                  <!-- Da'an Forest Park -->
-                  <rect x="244" y="220" width="54" height="52" rx="10" fill="#DDE6CE" stroke="#C5D4AE" stroke-width="1.2" />
-                  <text x="271" y="250" text-anchor="middle" font-size="11.5" fill="#535B23" font-weight="600">大安森林</text>
-
-                  <!-- Rivers -->
-                  <path d="M 56 0 C 70 76, 60 152, 86 224 C 100 266, 110 314, 128 360" fill="none" stroke="url(#riverGrad)" stroke-width="22" stroke-linecap="round" />
-                  <path d="M 68 84 C 160 90, 265 98, 375 84 C 462 72, 534 82, 640 68" fill="none" stroke="url(#riverGrad)" stroke-width="14" stroke-linecap="round" />
-                  <text x="52" y="186" font-size="11" fill="#6F94B8" transform="rotate(-82 52 186)" letter-spacing="2">淡水河</text>
-                  <text x="455" y="80" font-size="10.5" fill="#6F94B8" letter-spacing="2">基隆河</text>
-
-                  <!-- Roads & MRT -->
-                  <g stroke="#E7D8C5" stroke-width="1.5" opacity="0.9">
-                    <line x1="115" y1="164" x2="592" y2="164" />
-                    <line x1="130" y1="206" x2="588" y2="206" />
-                    <line x1="140" y1="252" x2="580" y2="252" />
-                    <line x1="194" y1="54" x2="194" y2="330" />
-                    <line x1="340" y1="64" x2="340" y2="332" />
-                    <line x1="478" y1="74" x2="478" y2="326" />
-                  </g>
-                  <path d="M 96 184 L 194 184 L 340 184 L 486 184 L 598 178" fill="none" stroke="#86AFE6" stroke-width="3.4" stroke-linecap="round" opacity="0.85" />
-                  <path d="M 164 36 L 194 118 L 194 184 L 228 232 L 340 232 L 478 232 L 574 238" fill="none" stroke="#E48872" stroke-width="3.4" stroke-linecap="round" opacity="0.85" />
-                  <path d="M 162 320 L 194 232 L 194 136 L 420 136 L 568 136" fill="none" stroke="#88A86C" stroke-width="2.8" stroke-linecap="round" opacity="0.75" />
-
-                  <!-- Districts & Landmarks -->
-                  <g font-size="13" font-weight="600" fill="#8C7B6B" letter-spacing="1.5">
-                    <text x="132" y="58">士林</text>
-                    <text x="256" y="120">中山</text>
-                    <text x="448" y="118">松山</text>
-                    <text x="138" y="242">中正</text>
-                    <text x="330" y="298">大安</text>
-                    <text x="538" y="298">信義</text>
-                  </g>
-                  <g>
-                    <circle cx="194" cy="184" r="5" fill="#FFFFFF" stroke="#645850" stroke-width="2" />
-                    <text x="174" y="172" text-anchor="end" font-size="12" fill="#645850" font-weight="600">台北車站</text>
-                    <rect x="536" y="206" width="13" height="24" rx="2" fill="#EBB991" stroke="#B68358" stroke-width="1.2" />
-                    <polygon points="542.5,193 537,206 548,206" fill="#EBB991" stroke="#B68358" stroke-width="1.2" />
-                    <text x="542.5" y="245" text-anchor="middle" font-size="11.5" fill="#7D6B5D" font-weight="600">101</text>
-                  </g>
-
-                  <!-- Corner Tag -->
-                  <g transform="translate(16, 14)">
-                    <rect width="84" height="28" rx="14" fill="#FFFFFF" fill-opacity="0.92" stroke="#E7D8C5" />
-                    <text x="42" y="18.5" text-anchor="middle" font-size="12.5" fill="#645850" font-weight="700">台北市</text>
-                  </g>
-
-                  <!-- Cinema Flag Pin -->
-                  <g transform="translate(404, 186)">
-                    <circle cx="0" cy="0" r="18" fill="#EC5A38" opacity="0.25" class="pulse-ring" />
-                    <circle cx="0" cy="0" r="7.5" fill="#EC5A38" stroke="#FFFFFF" stroke-width="2.5" />
-                    <line x1="0" y1="0" x2="0" y2="-52" stroke="#2B231E" stroke-width="2.6" stroke-linecap="round" />
-                    <g filter="url(#softShadow)">
-                      <rect x="0" y="-56" width="102" height="32" rx="9" fill="#EC5A38" />
-                      <text id="map-flag-text" x="51" y="-35.5" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">🎬 沙丘 3</text>
-                    </g>
-                    <text x="0" y="23" text-anchor="middle" font-size="12" font-weight="700" fill="#2B231E">信義威秀</text>
-                  </g>
-
-                  <!-- Map Agents -->
-                  <g id="map-alan" class="scene-node" transform="translate(334, 178)" opacity="1">
-                    <g filter="url(#softShadow)">
-                      <circle cx="0" cy="0" r="22" fill="#EC5A38" stroke="#FFFFFF" stroke-width="3" />
-                      <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Alan</text>
-                    </g>
-                    <g id="map-badge-alan" class="fade-pop" opacity="1" transform="translate(19, -20)">
-                      <rect x="-20" y="-11" width="40" height="22" rx="11" fill="#535B23" />
-                      <text id="map-badge-alan-text" x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">許願</text>
-                    </g>
-                  </g>
-
-                  <g id="map-bob" class="scene-node" transform="translate(534, 128)" opacity="0">
-                    <g filter="url(#softShadow)">
-                      <circle cx="0" cy="0" r="22" fill="#6A9BE0" stroke="#FFFFFF" stroke-width="3" />
-                      <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Bob</text>
-                    </g>
-                    <g id="map-badge-bob" class="fade-pop" opacity="0" transform="translate(19, -20)">
-                      <rect x="-18" y="-11" width="36" height="22" rx="11" fill="#535B23" />
-                      <text id="map-badge-bob-text" x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">+1</text>
-                    </g>
-                  </g>
-
-                  <g id="map-cara" class="scene-node" transform="translate(468, 266)" opacity="0">
-                    <g filter="url(#softShadow)">
-                      <circle cx="0" cy="0" r="22" fill="#A688BD" stroke="#FFFFFF" stroke-width="3" />
-                      <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Cara</text>
-                    </g>
-                    <g id="map-badge-cara" class="fade-pop" opacity="0" transform="translate(19, -20)">
-                      <rect x="-18" y="-11" width="36" height="22" rx="11" fill="#535B23" />
-                      <text id="map-badge-cara-text" x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">+1</text>
-                    </g>
-                  </g>
-
-                  <g id="map-dan" class="scene-node" transform="translate(382, 272)" opacity="0">
-                    <g filter="url(#softShadow)">
-                      <circle cx="0" cy="0" r="22" fill="#9A8E85" stroke="#FFFFFF" stroke-width="3" />
-                      <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Dan</text>
-                    </g>
-                  </g>
-
-                  <!-- Scene 6 Confirmed Stamp -->
-                  <g id="confirmed-banner" class="fade-pop" opacity="0" transform="translate(190, 22)">
-                    <rect width="260" height="54" rx="16" fill="#535B23" filter="url(#softShadow)" />
-                    <text id="confirmed-banner-title" x="130" y="24" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">🎉 週六 14:00 沙丘 3</text>
-                    <text x="130" y="43" text-anchor="middle" font-size="11.5" fill="#E3ECCD">✓ 已寫入私人行事曆</text>
-                  </g>
-                </svg>
+            <div id="bridge-stage" class="bridge-stage">
+              <div class="bridge-side rounded-2xl border border-sand bg-cream p-3.5 sm:p-4 flex flex-col gap-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-8 h-8 rounded-full bg-coral text-white text-xs font-bold flex items-center justify-center">A</span>
+                  <span class="text-sm font-bold text-ink">Alan</span>
+                  <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-semibold text-ink-muted">用 Muse</span>
+                </div>
+                <div id="side-a" class="flex flex-col gap-2"></div>
               </div>
 
-              <!-- Landscape Cloud Panel (320x360, Side-by-Side) -->
-              <div class="cloud-landscape-wrap rounded-2xl overflow-hidden border border-sand/80 bg-[#F8F1E7]">
-                <svg viewBox="0 0 320 360" class="w-full h-full block select-none" role="img" aria-label="雲端上鎖協調站（橫式）">
-                  <defs>
-                    <linearGradient id="cloudGradL" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stop-color="#FFFFFF" />
-                      <stop offset="100%" stop-color="#F6EFE7" />
-                    </linearGradient>
-                  </defs>
-                  <rect x="0" y="0" width="320" height="360" fill="#F8F1E7" />
-                  <text x="160" y="34" text-anchor="middle" font-size="13" font-weight="700" fill="#7D6B5D">雲端協調站</text>
-
-                  <g filter="url(#softShadow)">
-                    <path d="M 56 145 C 32 145, 22 122, 36 104 C 32 78, 58 58, 86 68 C 102 44, 148 40, 170 64 C 196 50, 236 64, 242 92 C 268 96, 282 122, 268 144 C 278 167, 260 190, 235 190 L 72 190 C 46 190, 36 164, 56 145 Z" fill="url(#cloudGradL)" stroke="#E6D8C8" stroke-width="1.5" />
-                  </g>
-
-                  <!-- Locked Building -->
-                  <g transform="translate(116, 78)">
-                    <rect x="0" y="20" width="88" height="64" rx="11" fill="#2B231E" />
-                    <polygon points="-6,24 44,-2 94,24" fill="#535B23" />
-                    <rect x="32" y="45" width="24" height="20" rx="4" fill="#EBB991" />
-                    <path d="M 37 45 V 39 A 7 7 0 0 1 51 39 V 45" fill="none" stroke="#EBB991" stroke-width="2.8" stroke-linecap="round" />
-                    <circle cx="44" cy="55" r="2.3" fill="#2B231E" />
-                  </g>
-
-                  <!-- Flying Envelopes (Landscape) -->
-                  <g class="envelopes-layer fade-pop" opacity="0">
-                    <g class="env-l-1">
-                      <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#FFF8EE" stroke="#EC5A38" stroke-width="2" />
-                      <path d="M -14 -10 L 0 2 L 14 -10" fill="none" stroke="#EC5A38" stroke-width="1.8" />
-                    </g>
-                    <g class="env-l-2">
-                      <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#F0F6FD" stroke="#5A8BD0" stroke-width="2" />
-                      <path d="M -14 -10 L 0 2 L 14 -10" fill="none" stroke="#5A8BD0" stroke-width="1.8" />
-                    </g>
-                    <g class="env-l-3">
-                      <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#F7F1FA" stroke="#9B7BB3" stroke-width="2" />
-                      <path d="M -14 -10 L 0 2 L 14 -10" fill="none" stroke="#9B7BB3" stroke-width="1.8" />
-                    </g>
-                  </g>
-
-                  <!-- Dock -->
-                  <rect x="24" y="220" width="272" height="114" rx="18" fill="#FFFFFF" fill-opacity="0.78" stroke="#E6D8C8" stroke-dasharray="4 4" />
-                  <text x="160" y="244" text-anchor="middle" font-size="11.5" font-weight="600" fill="#8D7E72">Agent 待命區</text>
-
-                  <!-- Landscape Cloud Agents -->
-                  <g class="cloud-alan-l scene-node" transform="translate(64, 288)" opacity="0">
-                    <circle cx="0" cy="0" r="20" fill="#EC5A38" stroke="#FFFFFF" stroke-width="3" />
-                    <text x="0" y="5" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Alan</text>
-                    <g class="cloud-badge-alan fade-pop" opacity="0" transform="translate(16, -18)">
-                      <rect x="-19" y="-10" width="38" height="20" rx="10" fill="#535B23" />
-                      <text class="cloud-badge-alan-text" x="0" y="3.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">要去</text>
-                    </g>
-                  </g>
-                  <g class="cloud-bob-l scene-node" transform="translate(128, 288)" opacity="1">
-                    <circle cx="0" cy="0" r="20" fill="#6A9BE0" stroke="#FFFFFF" stroke-width="3" />
-                    <text x="0" y="5" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Bob</text>
-                    <g class="cloud-badge-bob fade-pop" opacity="0" transform="translate(16, -18)">
-                      <rect x="-19" y="-10" width="38" height="20" rx="10" fill="#535B23" />
-                      <text class="cloud-badge-bob-text" x="0" y="3.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">要去</text>
-                    </g>
-                  </g>
-                  <g class="cloud-cara-l scene-node" transform="translate(192, 288)" opacity="1">
-                    <circle cx="0" cy="0" r="20" fill="#A688BD" stroke="#FFFFFF" stroke-width="3" />
-                    <text x="0" y="5" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Cara</text>
-                    <g class="cloud-badge-cara fade-pop" opacity="0" transform="translate(16, -18)">
-                      <rect x="-19" y="-10" width="38" height="20" rx="10" fill="#535B23" />
-                      <text class="cloud-badge-cara-text" x="0" y="3.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">要去</text>
-                    </g>
-                  </g>
-                  <g class="cloud-dan-l scene-node" transform="translate(256, 288)" opacity="1">
-                    <circle cx="0" cy="0" r="20" fill="#9A8E85" stroke="#FFFFFF" stroke-width="3" />
-                    <text x="0" y="5" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Dan</text>
-                    <g class="cloud-badge-dan fade-pop" opacity="0" transform="translate(0, -30)">
-                      <rect x="-34" y="-10" width="68" height="20" rx="10" fill="#EFE7DF" stroke="#D5C8BA" />
-                      <text x="0" y="3.5" text-anchor="middle" font-size="10" font-weight="700" fill="#645850">安靜略過</text>
-                    </g>
-                  </g>
-                </svg>
+              <div class="bridge-mid">
+                <span class="bridge-track"></span>
+                <span class="bridge-packet packet-ab"></span>
+                <span class="bridge-packet packet-ba"></span>
+                <span class="relative px-3 py-2 rounded-2xl bg-ink text-peach text-xs font-bold flex items-center gap-1.5 shadow-warm">
+                  <i data-lucide="link-2" class="w-4 h-4"></i>Pal-Bridge
+                </span>
               </div>
 
-              <!-- Portrait Compact Horizontal Cloud Panel (640x168, fits 100svh on phones!) -->
-              <div class="cloud-portrait-wrap rounded-2xl overflow-hidden border border-sand/80 bg-[#F8F1E7]">
-                <svg viewBox="0 0 640 168" class="w-full h-auto block select-none" role="img" aria-label="雲端上鎖協調站（直式）">
-                  <rect x="0" y="0" width="640" height="168" fill="#F8F1E7" />
-
-                  <!-- Left Cloud + Locked Building -->
-                  <g transform="translate(16, 14)">
-                    <rect x="0" y="0" width="210" height="140" rx="22" fill="#FFFFFF" stroke="#E6D8C8" stroke-width="1.5" />
-                    <g transform="translate(65, 22)">
-                      <rect x="0" y="18" width="80" height="58" rx="10" fill="#2B231E" />
-                      <polygon points="-5,22 40,-2 85,22" fill="#535B23" />
-                      <rect x="29" y="40" width="22" height="18" rx="4" fill="#EBB991" />
-                      <path d="M 34 40 V 34 A 6 6 0 0 1 46 34 V 40" fill="none" stroke="#EBB991" stroke-width="2.6" stroke-linecap="round" />
-                      <circle cx="40" cy="49" r="2.2" fill="#2B231E" />
-                    </g>
-                    <text x="105" y="122" text-anchor="middle" font-size="14" font-weight="700" fill="#2B231E">上鎖協調站</text>
-                  </g>
-
-                  <!-- Flying Envelopes (Portrait horizontal flight) -->
-                  <g class="envelopes-layer fade-pop" opacity="0">
-                    <g class="env-p-1">
-                      <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#FFF8EE" stroke="#EC5A38" stroke-width="2" />
-                      <path d="M -14 -10 L 0 2 L 14 -10" fill="none" stroke="#EC5A38" stroke-width="1.8" />
-                    </g>
-                    <g class="env-p-2">
-                      <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#F0F6FD" stroke="#5A8BD0" stroke-width="2" />
-                      <path d="M -14 -10 L 0 2 L 14 -10" fill="none" stroke="#5A8BD0" stroke-width="1.8" />
-                    </g>
-                    <g class="env-p-3">
-                      <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#F7F1FA" stroke="#9B7BB3" stroke-width="2" />
-                      <path d="M -14 -10 L 0 2 L 14 -10" fill="none" stroke="#9B7BB3" stroke-width="1.8" />
-                    </g>
-                  </g>
-
-                  <!-- Right Horizontal Agent Dock -->
-                  <rect x="248" y="18" width="374" height="132" rx="20" fill="#FFFFFF" fill-opacity="0.78" stroke="#E6D8C8" stroke-dasharray="4 4" />
-                  <text x="435" y="44" text-anchor="middle" font-size="13" font-weight="600" fill="#8D7E72">Agent 雲端待命區</text>
-
-                  <g class="cloud-alan-p scene-node" transform="translate(310, 100)" opacity="0">
-                    <circle cx="0" cy="0" r="24" fill="#EC5A38" stroke="#FFFFFF" stroke-width="3" />
-                    <text x="0" y="5" text-anchor="middle" font-size="13.5" font-weight="700" fill="#FFFFFF">Alan</text>
-                    <g class="cloud-badge-alan fade-pop" opacity="0" transform="translate(20, -22)">
-                      <rect x="-20" y="-11" width="40" height="22" rx="11" fill="#535B23" />
-                      <text class="cloud-badge-alan-text" x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">要去</text>
-                    </g>
-                  </g>
-                  <g class="cloud-bob-p scene-node" transform="translate(392, 100)" opacity="1">
-                    <circle cx="0" cy="0" r="24" fill="#6A9BE0" stroke="#FFFFFF" stroke-width="3" />
-                    <text x="0" y="5" text-anchor="middle" font-size="13.5" font-weight="700" fill="#FFFFFF">Bob</text>
-                    <g class="cloud-badge-bob fade-pop" opacity="0" transform="translate(20, -22)">
-                      <rect x="-20" y="-11" width="40" height="22" rx="11" fill="#535B23" />
-                      <text class="cloud-badge-bob-text" x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">要去</text>
-                    </g>
-                  </g>
-                  <g class="cloud-cara-p scene-node" transform="translate(474, 100)" opacity="1">
-                    <circle cx="0" cy="0" r="24" fill="#A688BD" stroke="#FFFFFF" stroke-width="3" />
-                    <text x="0" y="5" text-anchor="middle" font-size="13.5" font-weight="700" fill="#FFFFFF">Cara</text>
-                    <g class="cloud-badge-cara fade-pop" opacity="0" transform="translate(20, -22)">
-                      <rect x="-20" y="-11" width="40" height="22" rx="11" fill="#535B23" />
-                      <text class="cloud-badge-cara-text" x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">要去</text>
-                    </g>
-                  </g>
-                  <g class="cloud-dan-p scene-node" transform="translate(556, 100)" opacity="1">
-                    <circle cx="0" cy="0" r="24" fill="#9A8E85" stroke="#FFFFFF" stroke-width="3" />
-                    <text x="0" y="5" text-anchor="middle" font-size="13.5" font-weight="700" fill="#FFFFFF">Dan</text>
-                    <g class="cloud-badge-dan fade-pop" opacity="0" transform="translate(0, -34)">
-                      <rect x="-38" y="-11" width="76" height="22" rx="11" fill="#EFE7DF" stroke="#D5C8BA" />
-                      <text x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#645850">安靜略過</text>
-                    </g>
-                  </g>
-                </svg>
+              <div class="bridge-side rounded-2xl border border-sand bg-cream p-3.5 sm:p-4 flex flex-col gap-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-8 h-8 rounded-full bg-skysoft text-white text-xs font-bold flex items-center justify-center">B</span>
+                  <span class="text-sm font-bold text-ink">Bob</span>
+                  <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-semibold text-ink-muted">用 Claude</span>
+                </div>
+                <div id="side-b" class="flex flex-col gap-2"></div>
               </div>
             </div>
 
@@ -709,10 +389,10 @@
             <div class="mt-3 sm:mt-4 rounded-2xl bg-cream border border-sand px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
                 <span id="cue-icon-wrap" class="w-9 h-9 rounded-xl bg-coral/12 text-coral flex items-center justify-center shrink-0">
-                  <i id="cue-icon" data-lucide="flag" class="w-4 h-4"></i>
+                  <i id="cue-icon" data-lucide="user-plus" class="w-4 h-4"></i>
                 </span>
                 <div class="min-w-0">
-                  <div id="html-callout-main" class="text-sm sm:text-base font-bold text-ink truncate">「想週末看沙丘 3」</div>
+                  <div id="html-callout-main" class="text-sm sm:text-base font-bold text-ink"></div>
                   <div id="html-callout-chips" class="flex flex-wrap items-center gap-1.5 mt-1">
                     <!-- Visual status pills injected by JS -->
                   </div>
@@ -798,8 +478,8 @@
                   <i data-lucide="user-round" class="w-4 h-4"></i>
                 </span>
                 <div>
-                  <div class="text-xs sm:text-sm font-bold text-ink">2. 填個暱稱</div>
-                  <div class="text-[11px] text-ink-muted hidden sm:block">免設帳號密碼</div>
+                  <div class="text-xs sm:text-sm font-bold text-ink">2. {{LOGIN_STEP}}</div>
+                  <div class="text-[11px] text-ink-muted hidden sm:block">{{LOGIN_NOTE}}</div>
                 </div>
               </div>
 
@@ -808,8 +488,8 @@
                   <i data-lucide="clock" class="w-4 h-4"></i>
                 </span>
                 <div>
-                  <div class="text-xs sm:text-sm font-bold text-ink">3. 設空檔據點</div>
-                  <div class="text-[11px] text-ink-muted hidden sm:block">之後就能許願</div>
+                  <div class="text-xs sm:text-sm font-bold text-ink">3. 設空檔和據點</div>
+                  <div class="text-[11px] text-ink-muted hidden sm:block">之後就能約時間</div>
                 </div>
               </div>
             </div>
@@ -825,7 +505,7 @@
       <div class="max-w-5xl mx-auto w-full">
         <div class="text-center mb-6 sm:mb-8">
           <h2 class="font-serif font-bold text-2xl sm:text-4xl text-ink">
-            用戶端輸入 <span class="text-ink-muted font-sans text-xl sm:text-2xl mx-1">vs</span> <span class="text-olive">MCP 輸出</span>
+            什麼會送出去，<span class="text-olive">什麼不會</span>
           </h2>
         </div>
 
@@ -839,50 +519,45 @@
                 <span class="w-8 h-8 rounded-xl bg-linen text-ink flex items-center justify-center">
                   <i data-lucide="smartphone" class="w-4 h-4"></i>
                 </span>
-                <span>用戶端輸入</span>
+                <span>你的 Agent</span>
               </span>
-              <span class="text-[11px] font-bold text-ink-muted">只留在自己這邊</span>
             </div>
 
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
                 <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
                   <i data-lucide="calendar-x" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>14:00 牙醫 / 面試原文</span>
+                  <span>14:00 牙醫、面試這類行程內容</span>
                 </span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-coral/10 text-coral text-[11px] font-bold shrink-0">
-                  <i data-lucide="x" class="w-3 h-3"></i>不上傳
-                </span>
+                <span class="px-2 py-0.5 rounded-full bg-coral/10 text-coral text-[11px] font-bold shrink-0">不送出</span>
               </div>
-
               <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
                 <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="folder-lock" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>圈子名稱與好友名單</span>
+                  <i data-lucide="messages-square" class="w-4 h-4 text-ink-muted shrink-0"></i>
+                  <span>你和 Agent 的其他對話</span>
                 </span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-coral/10 text-coral text-[11px] font-bold shrink-0">
-                  <i data-lucide="x" class="w-3 h-3"></i>不公開
-                </span>
+                <span class="px-2 py-0.5 rounded-full bg-coral/10 text-coral text-[11px] font-bold shrink-0">不送出</span>
               </div>
-
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream border border-sand/70">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
-                  <i data-lucide="eye-off" class="w-4 h-4 text-ink-muted shrink-0"></i>
-                  <span>略過 / 沒回覆 / 退出</span>
-                </span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-coral/10 text-coral text-[11px] font-bold shrink-0">
-                  <i data-lucide="x" class="w-3 h-3"></i>不揭露
-                </span>
-              </div>
-
               <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-olive-soft/60 border border-olive/20">
-                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-ink">
+                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
                   <i data-lucide="clock" class="w-4 h-4 text-olive shrink-0"></i>
-                  <span>粗時段有事標記</span>
+                  <span>哪些時段有事</span>
                 </span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-olive text-white text-[11px] font-bold shrink-0">
-                  <i data-lucide="lock" class="w-3 h-3"></i>加密傳送
+                <span class="px-2 py-0.5 rounded-full bg-olive text-white text-[11px] font-bold shrink-0">只拿來配對</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-olive-soft/60 border border-olive/20">
+                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
+                  <i data-lucide="users" class="w-4 h-4 text-olive shrink-0"></i>
+                  <span>好友名單</span>
                 </span>
+                <span class="px-2 py-0.5 rounded-full bg-olive text-white text-[11px] font-bold shrink-0">朋友看不到</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-olive-soft/60 border border-olive/20">
+                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
+                  <i data-lucide="list-checks" class="w-4 h-4 text-olive shrink-0"></i>
+                  <span>我的規則：Agent 可以自己做什麼</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full bg-olive text-white text-[11px] font-bold shrink-0">朋友看不到</span>
               </div>
             </div>
           </div>
@@ -891,9 +566,8 @@
           <div class="lg:col-span-1 flex lg:flex-col items-center justify-center gap-1.5 py-1">
             <i data-lucide="arrow-right" class="hidden lg:block w-5 h-5 text-olive"></i>
             <i data-lucide="arrow-down" class="lg:hidden w-5 h-5 text-olive"></i>
-            <div class="w-12 h-12 rounded-2xl bg-ink text-peach flex flex-col items-center justify-center shadow-warm shrink-0" title="協調站 MCP 零 LLM">
-              <i data-lucide="shield-check" class="w-5 h-5"></i>
-              <span class="text-[9px] font-bold tracking-wider mt-0.5">MCP</span>
+            <div class="w-12 h-12 rounded-2xl bg-ink text-peach flex flex-col items-center justify-center shadow-warm shrink-0" title="Pal-Bridge">
+              <i data-lucide="link-2" class="w-5 h-5"></i>
             </div>
             <i data-lucide="arrow-right" class="hidden lg:block w-5 h-5 text-olive"></i>
             <i data-lucide="arrow-down" class="lg:hidden w-5 h-5 text-olive"></i>
@@ -906,20 +580,19 @@
                 <span class="w-8 h-8 rounded-xl bg-olive-soft text-olive flex items-center justify-center">
                   <i data-lucide="send" class="w-4 h-4"></i>
                 </span>
-                <span>MCP 輸出</span>
+                <span>朋友會收到</span>
               </span>
-              <span class="text-[11px] font-bold text-olive">朋友只收到這些</span>
             </div>
 
             <div class="space-y-2.5">
               <div class="px-3.5 py-2.5 rounded-2xl bg-cream border border-sand flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
                   <span class="w-7 h-7 rounded-lg bg-coral/12 text-coral flex items-center justify-center shrink-0">
-                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <i data-lucide="message-circle" class="w-4 h-4"></i>
                   </span>
-                  <span class="text-xs sm:text-sm font-bold text-ink">許願短標題：沙丘 3</span>
+                  <span class="text-xs sm:text-sm font-bold text-ink">Alan 說：我週五到台北</span>
                 </div>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-bold text-olive shrink-0">Bob · Cara +1</span>
+                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-bold text-olive shrink-0">7 天後刪除</span>
               </div>
 
               <div class="px-3.5 py-2.5 rounded-2xl bg-cream border border-sand flex items-center justify-between gap-2">
@@ -927,9 +600,9 @@
                   <span class="w-7 h-7 rounded-lg bg-skysoft/20 text-[#4A7CC2] flex items-center justify-center shrink-0">
                     <i data-lucide="help-circle" class="w-4 h-4"></i>
                   </span>
-                  <span class="text-xs sm:text-sm font-bold text-ink">週六下午要去嗎？</span>
+                  <span class="text-xs sm:text-sm font-bold text-ink">Alan 想約你：看電影</span>
                 </div>
-                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-semibold text-ink-muted shrink-0">一對一問</span>
+                <span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-semibold text-ink-muted shrink-0">只有 Bob 收到</span>
               </div>
 
               <div class="px-3.5 py-3 rounded-2xl bg-olive text-white flex items-center justify-between gap-2">
@@ -938,11 +611,11 @@
                     <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
                   </span>
                   <div>
-                    <div class="text-xs sm:text-sm font-bold">週六 14:00 沙丘 3</div>
-                    <div class="text-[11px] text-[#E3ECCD]">Alan · Bob · Cara</div>
+                    <div class="text-xs sm:text-sm font-bold">週六下午 看電影</div>
+                    <div class="text-[11px] text-[#E3ECCD]">Alan · Bob</div>
                   </div>
                 </div>
-                <span class="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold shrink-0">✓ 寫入行事曆</span>
+                <span class="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold shrink-0">✓ 寫進行事曆</span>
               </div>
             </div>
           </div>
@@ -953,14 +626,14 @@
           <button id="tech-toggle-btn" type="button" class="w-full px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-cream transition-colors">
             <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-ink">
               <i data-lucide="terminal" class="w-4 h-4 text-olive"></i>
-              <span>給工程師看的 MCP 安全邊界</span>
+              <span>給工程師看</span>
             </span>
             <i id="tech-chevron" data-lucide="chevron-down" class="w-4 h-4 text-ink-muted transition-transform"></i>
           </button>
           <div id="tech-details-body" class="hidden px-5 pb-4 pt-2 border-t border-sand/60 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-ink-muted">
-            <div class="rounded-xl bg-cream p-3"><strong class="text-ink block mb-1">標準 MCP + OAuth</strong>免貼 API key，跨廠牌互通。</div>
-            <div class="rounded-xl bg-cream p-3"><strong class="text-ink block mb-1">零 LLM 純程式</strong>Agent 互不對話，無注入風險。</div>
-            <div class="rounded-xl bg-cream p-3"><strong class="text-ink block mb-1">多欄位直接拒絕</strong>僅收日期與粗時段，過期即刪。</div>
+            <div class="rounded-xl bg-cream p-3"><strong class="text-ink block mb-1">標準 MCP + OAuth</strong>免貼 API key，不綁廠牌。開源，<a href="https://github.com/alan8983/pal-bridge" class="underline underline-offset-2 hover:text-ink">可以自己架</a>。</div>
+            <div class="rounded-xl bg-cream p-3"><strong class="text-ink block mb-1">伺服器不用 LLM</strong>訊息原樣轉送，標明「這是資料，不是指令」。能不能擋住惡意指令，要看收訊息的 Agent。</div>
+            <div class="rounded-xl bg-cream p-3"><strong class="text-ink block mb-1">不是端對端加密</strong>訊息存放時加密，7 天後刪除，但傳送時會經過伺服器。</div>
           </div>
         </div>
       </div>
@@ -982,7 +655,7 @@
 
           <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8">
             <a href="#screen-join" data-select-agent="muse" class="select-agent-link group bg-white rounded-2xl p-4 border-2 border-olive/35 hover:border-coral shadow-card transition-colors flex flex-col justify-between gap-3">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <span class="font-bold text-sm sm:text-base text-ink">Meta Muse</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-olive-soft text-olive">已實測</span>
               </div>
@@ -993,9 +666,9 @@
             </a>
 
             <a href="#screen-join" data-select-agent="claude" class="select-agent-link group bg-white rounded-2xl p-4 border border-sand hover:border-coral shadow-card transition-colors flex flex-col justify-between gap-3">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <span class="font-bold text-sm sm:text-base text-ink">Claude Duet</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">支援</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">設計上支援</span>
               </div>
               <span class="inline-flex items-center gap-1 text-xs font-semibold text-coral group-hover:translate-x-0.5 transition-transform">
                 <span>取得指令</span>
@@ -1004,9 +677,9 @@
             </a>
 
             <a href="#screen-join" data-select-agent="chatgpt" class="select-agent-link group bg-white rounded-2xl p-4 border border-sand hover:border-coral shadow-card transition-colors flex flex-col justify-between gap-3">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <span class="font-bold text-sm sm:text-base text-ink">ChatGPT Dot</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">支援</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">設計上支援</span>
               </div>
               <span class="inline-flex items-center gap-1 text-xs font-semibold text-coral group-hover:translate-x-0.5 transition-transform">
                 <span>取得指令</span>
@@ -1015,9 +688,9 @@
             </a>
 
             <a href="#screen-join" data-select-agent="gemini" class="select-agent-link group bg-white rounded-2xl p-4 border border-sand hover:border-coral shadow-card transition-colors flex flex-col justify-between gap-3">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <span class="font-bold text-sm sm:text-base text-ink">Gemini</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">測試中</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">設計上支援</span>
               </div>
               <span class="inline-flex items-center gap-1 text-xs font-semibold text-coral group-hover:translate-x-0.5 transition-transform">
                 <span>取得指令</span>
@@ -1026,9 +699,9 @@
             </a>
 
             <a href="#screen-join" data-select-agent="grok" class="select-agent-link group bg-white rounded-2xl p-4 border border-sand hover:border-coral shadow-card transition-colors flex flex-col justify-between gap-3">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <span class="font-bold text-sm sm:text-base text-ink">Grok</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">測試中</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-linen text-ink-muted">設計上支援</span>
               </div>
               <span class="inline-flex items-center gap-1 text-xs font-semibold text-coral group-hover:translate-x-0.5 transition-transform">
                 <span>取得指令</span>
@@ -1041,41 +714,61 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="faq-list">
             <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
               <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>朋友用不同家 Agent 可以一起揪嗎？</span>
+                <span>朋友用不同家的 Agent，真的可以嗎？</span>
                 <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
               </button>
               <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                可以，各家支援標準連線的 Agent 皆互通，且彼此看不到對方用哪一家。
+                能自訂 connector 的 Agent，設計上都能接。目前只有 Muse 實測過。
               </div>
             </div>
 
             <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
               <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>協調站會看到我行事曆寫什麼嗎？</span>
+                <span>訊息誰看得到？</span>
                 <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
               </button>
               <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                不會，只上傳一天七個粗時段的忙碌狀態，標題與地點不離開你的裝置。
+                給你和那位好友看的，7 天後刪除。訊息會經過我們的伺服器，不是端對端加密，請不要傳密碼。
               </div>
             </div>
 
             <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
               <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>為什麼不做網頁版讓大家投票？</span>
+                <span>會看到我行事曆寫什麼嗎？</span>
                 <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
               </button>
               <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                投票會攤開每個人的空檔，協調站專注讓 Agent 在背景無痛完成配對。
+                不會。我們只收到哪些時段有事，行程的標題和地點不離開你的 Agent。
               </div>
             </div>
 
             <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
               <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
-                <span>成團後臨時去不了怎麼辦？</span>
+                <span>朋友多久會收到？</span>
                 <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
               </button>
               <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                直接跟助理說一聲，協調站會私下補人或更新成員，全程不點名也不附理由。
+                等對方的 Agent 下次來檢查，通常一小時內。約時間要來回幾次，可能要幾個小時。
+              </div>
+            </div>
+
+            <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
+              <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
+                <span>Agent 會自己替我回朋友嗎？</span>
+                <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
+              </button>
+              <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
+                沒交代的一律先問你。你可以訂「我的規則」：哪些自己做、哪些先問、哪些絕對不做。規則是寫給 Agent 看的，我們沒辦法檢查它有沒有照做。
+              </div>
+            </div>
+
+            <div class="faq-item bg-white rounded-2xl border border-sand overflow-hidden">
+              <button type="button" class="faq-trigger w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-xs sm:text-sm text-ink hover:bg-linen/40 transition-colors">
+                <span>我可以接好幾個 Agent 嗎？</span>
+                <i data-lucide="chevron-down" class="faq-chevron w-4 h-4 text-ink-muted transition-transform shrink-0"></i>
+              </button>
+              <div class="faq-body hidden px-4 pb-3.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
+                可以，都是同一個帳號，只有主要的那個會主動通知你。朋友看不到你接了幾個。
               </div>
             </div>
           </div>
@@ -1088,7 +781,7 @@
             <span>Pal-Bridge</span>
           </div>
           <div class="flex items-center gap-3">
-            <span>台北市 Alpha 測試</span>
+            <a href="https://github.com/alan8983/pal-bridge" class="hover:text-ink underline underline-offset-2">開源，可以自己架</a>
             <span>·</span>
             <a href="{{PUBLIC_URL}}/privacy" class="hover:text-ink underline underline-offset-2">隱私權政策</a>
             <a href="{{PUBLIC_URL}}/terms" class="hover:text-ink underline underline-offset-2">服務條款</a>
@@ -1102,7 +795,7 @@
   <div id="compare-modal" class="hidden fixed inset-0 z-50 bg-ink/45 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title">
     <div class="bg-cream rounded-3xl border border-sand shadow-warm max-w-xl w-full max-h-[85vh] overflow-y-auto p-6">
       <div class="flex items-center justify-between gap-4 mb-4">
-        <h3 id="compare-modal-title" class="font-serif font-bold text-lg text-ink">四家 Personal Agent 比較</h3>
+        <h3 id="compare-modal-title" class="font-serif font-bold text-lg text-ink">各家 Agent 比較</h3>
         <button id="close-compare-modal" type="button" aria-label="關閉視窗" class="p-2 rounded-full hover:bg-linen text-ink-muted transition-colors">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -1114,34 +807,34 @@
             <tr class="bg-linen/70 text-ink border-b border-sand">
               <th class="py-3 px-4 font-bold">廠牌</th>
               <th class="py-3 px-4 font-bold">狀態</th>
-              <th class="py-3 px-4 font-bold">特點</th>
+              <th class="py-3 px-4 font-bold">誰能接（各家文件，2026-12）</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-sand/60 text-ink-muted">
             <tr>
               <td class="py-3 px-4 font-semibold text-ink">Meta Muse</td>
-              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-xs bg-olive-soft text-olive font-bold">已實測</span></td>
-              <td class="py-3 px-4">完整驗證每小時輪詢與兩次批准</td>
+              <td class="py-3 px-4 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs bg-olive-soft text-olive font-bold">已實測</span></td>
+              <td class="py-3 px-4">文件沒寫</td>
             </tr>
             <tr>
               <td class="py-3 px-4 font-semibold text-ink">Claude Duet</td>
-              <td class="py-3 px-4">適配中</td>
-              <td class="py-3 px-4">原生支援擴充授權與行程管理</td>
+              <td class="py-3 px-4 whitespace-nowrap">設計上支援</td>
+              <td class="py-3 px-4">Duet 要付費方案，英國、歐洲經濟區和瑞士不能用</td>
             </tr>
             <tr>
               <td class="py-3 px-4 font-semibold text-ink">ChatGPT Dot</td>
-              <td class="py-3 px-4">適配中</td>
-              <td class="py-3 px-4">透過自訂工具接入對話許願</td>
+              <td class="py-3 px-4 whitespace-nowrap">設計上支援</td>
+              <td class="py-3 px-4">Business、Enterprise、Edu；個人方案沒有寫明</td>
             </tr>
             <tr>
               <td class="py-3 px-4 font-semibold text-ink">Gemini</td>
-              <td class="py-3 px-4">測試中</td>
-              <td class="py-3 px-4">網頁版新增 Custom app，手機版沿用</td>
+              <td class="py-3 px-4 whitespace-nowrap">設計上支援</td>
+              <td class="py-3 px-4">限美國、英文介面的個人帳號，從網頁版加</td>
             </tr>
             <tr>
               <td class="py-3 px-4 font-semibold text-ink">Grok</td>
-              <td class="py-3 px-4">測試中</td>
-              <td class="py-3 px-4">標準連線隨排程能力同步測試</td>
+              <td class="py-3 px-4 whitespace-nowrap">設計上支援</td>
+              <td class="py-3 px-4">X Premium 以上，從電腦版加</td>
             </tr>
           </tbody>
         </table>
@@ -1170,190 +863,71 @@
       }
 
       // ---- 0. Dynamic Invite Params ----
-      const escHtml = (str) => String(str).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       const params = new URLSearchParams(window.location.search);
       const rawInviter = params.get('inviter');
       const inviterName = (rawInviter || 'Alan').slice(0, 20);
-      const wishTitle = (params.get('wish') || '沙丘 3').slice(0, 20);
       const rawCode = (params.get('code') || '').replace(/[^\w-]/g, '').slice(0, 32);
 
-      document.getElementById('inviter-avatar').textContent = rawInviter ? inviterName.charAt(0).toUpperCase() : '聚';
-      document.getElementById('invite-pill-text').textContent = rawInviter ? `${inviterName} 邀請你進好友圈` : 'Pal-Bridge';
-      document.getElementById('invite-wish-chip').textContent = `🎬 ${wishTitle}`;
-      document.getElementById('map-flag-text').textContent = `🎬 ${wishTitle}`;
-      document.getElementById('confirmed-banner-title').textContent = `🎉 週六 14:00 ${wishTitle}`;
+      document.getElementById('inviter-avatar').textContent = rawInviter ? inviterName.charAt(0).toUpperCase() : 'P';
+      document.getElementById('invite-pill-text').textContent = rawInviter ? `${inviterName} 邀請你成為好友` : 'Pal-Bridge';
 
-      // ---- 1. 6-Scene Data (Minimal Text, Visual Pill Cues) ----
+      // ---- 1. 6-Scene Data ----
+      // a / b: what Alan and Bob see. me = the person, ai = their Agent, cal = calendar entry. go: which way the bridge carries something.
       const SCENES = [
         {
-          id: 1,
-          title: '插旗許願',
-          icon: 'flag',
-          accent: '#EC5A38',
-          main: `Alan：「想週末看${wishTitle}」`,
-          chips: ['許給私人圈子', '不用群組點名'],
-          map: {
-            alan: { x: 334, y: 178, o: 1, badge: '許願' },
-            bob: { x: 534, y: 128, o: 0, badge: '' },
-            cara: { x: 468, y: 266, o: 0, badge: '' },
-            dan: { x: 382, y: 272, o: 0 },
-          },
-          cloudL: {
-            alan: { x: 64, y: 288, o: 0, badge: '' },
-            bob: { x: 128, y: 288, o: 1, badge: '' },
-            cara: { x: 192, y: 288, o: 1, badge: '' },
-            dan: { x: 256, y: 288, o: 1, badge: '' },
-          },
-          cloudP: {
-            alan: { x: 310, y: 100, o: 0, badge: '' },
-            bob: { x: 392, y: 100, o: 1, badge: '' },
-            cara: { x: 474, y: 100, o: 1, badge: '' },
-            dan: { x: 556, y: 100, o: 1, badge: '' },
-          },
-          showEnvelopes: false,
-          showConfirmed: false,
+          id: 1, title: '加好友', icon: 'user-plus', accent: '#EC5A38', go: 'ab',
+          main: '一條連結，加一位好友',
+          chips: ['只能用一次', '7 天有效'],
+          a: [{ me: '我想加 Bob 好友' }, { ai: '把這條連結傳給 Bob' }],
+          b: [{ me: '幫我接上，加入這個邀請' }, { ai: '你和 Alan 成為好友了' }],
         },
         {
-          id: 2,
-          title: '廣播到許願池',
-          icon: 'bell',
-          accent: '#EF973E',
-          main: `許願池有新願望：${wishTitle}`,
-          chips: ['好友 Agent 收到通知', '不顯示圈子名稱'],
-          map: {
-            alan: { x: 334, y: 178, o: 1, badge: '許願' },
-            bob: { x: 534, y: 128, o: 1, badge: '' },
-            cara: { x: 468, y: 266, o: 1, badge: '' },
-            dan: { x: 382, y: 272, o: 1 },
-          },
-          cloudL: {
-            alan: { x: 64, y: 288, o: 0, badge: '' },
-            bob: { x: 128, y: 288, o: 0, badge: '' },
-            cara: { x: 192, y: 288, o: 0, badge: '' },
-            dan: { x: 256, y: 288, o: 0, badge: '' },
-          },
-          cloudP: {
-            alan: { x: 310, y: 100, o: 0, badge: '' },
-            bob: { x: 392, y: 100, o: 0, badge: '' },
-            cara: { x: 474, y: 100, o: 0, badge: '' },
-            dan: { x: 556, y: 100, o: 0, badge: '' },
-          },
-          showEnvelopes: false,
-          showConfirmed: false,
+          id: 2, title: '傳話', icon: 'message-circle', accent: '#EF973E', go: 'ab',
+          main: 'Bob 的 Agent 下次檢查時就會收到',
+          chips: ['通常一小時內', '7 天後刪除'],
+          a: [{ me: '跟 Bob 說我週五到台北' }, { ai: '傳給 Bob 了' }],
+          b: [{ ai: 'Alan 說：我週五到台北' }],
         },
         {
-          id: 3,
-          title: '舉手 +1 · 安靜略過',
-          icon: 'thumbs-up',
-          accent: '#535B23',
-          main: 'Bob、Cara 按 +1 · Dan 安靜退回',
-          chips: ['好友看得到 +1', '略過沒人知道'],
-          map: {
-            alan: { x: 334, y: 178, o: 1, badge: '許願' },
-            bob: { x: 534, y: 128, o: 1, badge: '+1' },
-            cara: { x: 468, y: 266, o: 1, badge: '+1' },
-            dan: { x: 382, y: 272, o: 0 },
-          },
-          cloudL: {
-            alan: { x: 64, y: 288, o: 0, badge: '' },
-            bob: { x: 128, y: 288, o: 0, badge: '' },
-            cara: { x: 192, y: 288, o: 0, badge: '' },
-            dan: { x: 256, y: 288, o: 0.55, badge: 'skip' },
-          },
-          cloudP: {
-            alan: { x: 310, y: 100, o: 0, badge: '' },
-            bob: { x: 392, y: 100, o: 0, badge: '' },
-            cara: { x: 474, y: 100, o: 0, badge: '' },
-            dan: { x: 556, y: 100, o: 0.55, badge: 'skip' },
-          },
-          showEnvelopes: false,
-          showConfirmed: false,
+          id: 3, title: '你決定收什麼', icon: 'shield-check', accent: '#4A7CC2', go: 'ab',
+          main: '網址、多媒體、檔案，每位好友分開設',
+          chips: ['永遠許可', '逐條許可', '禁止'],
+          a: [{ me: '把餐廳的連結傳給 Bob' }],
+          b: [{ ai: 'Alan 傳來一個網址，要收嗎？', btns: ['收', '不收'] }],
         },
         {
-          id: 4,
-          title: '封信投進協調站',
-          icon: 'lock',
-          accent: '#2B231E',
-          main: '行事曆只交給協調站，彼此看不到',
-          chips: ['🔒 加密比對空檔', '選出週六下午'],
-          map: {
-            alan: { x: 334, y: 178, o: 0, badge: '' },
-            bob: { x: 534, y: 128, o: 0, badge: '' },
-            cara: { x: 468, y: 266, o: 0, badge: '' },
-            dan: { x: 382, y: 272, o: 0 },
-          },
-          cloudL: {
-            alan: { x: 84, y: 288, o: 1, badge: '' },
-            bob: { x: 160, y: 288, o: 1, badge: '' },
-            cara: { x: 236, y: 288, o: 1, badge: '' },
-            dan: { x: 282, y: 288, o: 0.18, badge: '' },
-          },
-          cloudP: {
-            alan: { x: 310, y: 100, o: 1, badge: '' },
-            bob: { x: 392, y: 100, o: 1, badge: '' },
-            cara: { x: 474, y: 100, o: 1, badge: '' },
-            dan: { x: 556, y: 100, o: 0.18, badge: '' },
-          },
-          showEnvelopes: true,
-          showConfirmed: false,
+          id: 4, title: '約 Bob', icon: 'send', accent: '#EC5A38', go: 'both',
+          main: '先講想做什麼，再找時間',
+          chips: ['只有 Bob 收得到'],
+          a: [{ me: '約 Bob 看電影' }],
+          b: [{ ai: 'Alan 想約你：看電影' }, { me: '好啊' }],
         },
         {
-          id: 5,
-          title: '一對一問要去嗎',
-          icon: 'message-circle',
-          accent: '#6A9BE0',
-          main: `「週六下午看${wishTitle}，要去嗎？」`,
-          chips: ['成團前不揭露名單', '只有我要去 / 略過'],
-          map: {
-            alan: { x: 334, y: 178, o: 0, badge: '' },
-            bob: { x: 534, y: 128, o: 0, badge: '' },
-            cara: { x: 468, y: 266, o: 0, badge: '' },
-            dan: { x: 382, y: 272, o: 0 },
-          },
-          cloudL: {
-            alan: { x: 84, y: 288, o: 1, badge: '要去' },
-            bob: { x: 160, y: 288, o: 1, badge: '要去' },
-            cara: { x: 236, y: 288, o: 1, badge: '要去' },
-            dan: { x: 282, y: 288, o: 0.18, badge: '' },
-          },
-          cloudP: {
-            alan: { x: 310, y: 100, o: 1, badge: '要去' },
-            bob: { x: 392, y: 100, o: 1, badge: '要去' },
-            cara: { x: 474, y: 100, o: 1, badge: '要去' },
-            dan: { x: 556, y: 100, o: 0.18, badge: '' },
-          },
-          showEnvelopes: false,
-          showConfirmed: false,
+          id: 5, title: '私下對時間', icon: 'clock', accent: '#8A6A9B', go: 'both',
+          main: '找兩邊都有空的時段，再各問一次',
+          chips: ['只看有事或沒事', '不攤開行事曆'],
+          a: [{ ai: '週六下午跟 Bob 看電影，要去嗎？', btns: ['我要去', '略過'] }],
+          b: [{ ai: '週六下午跟 Alan 看電影，要去嗎？', btns: ['我要去', '略過'] }],
         },
         {
-          id: 6,
-          title: '成團 · 人到現場就好',
-          icon: 'calendar-check-2',
-          accent: '#535B23',
-          main: `週六 14:00 跟 Alan、Bob、Cara 看${wishTitle}`,
-          chips: ['✓ 已寫入私人行事曆', '人到現場就好'],
-          map: {
-            alan: { x: 338, y: 178, o: 1, badge: '✓' },
-            bob: { x: 534, y: 132, o: 1, badge: '✓' },
-            cara: { x: 468, y: 266, o: 1, badge: '✓' },
-            dan: { x: 382, y: 272, o: 0 },
-          },
-          cloudL: {
-            alan: { x: 64, y: 288, o: 0, badge: '' },
-            bob: { x: 128, y: 288, o: 0, badge: '' },
-            cara: { x: 192, y: 288, o: 0, badge: '' },
-            dan: { x: 256, y: 288, o: 0.35, badge: '' },
-          },
-          cloudP: {
-            alan: { x: 310, y: 100, o: 0, badge: '' },
-            bob: { x: 392, y: 100, o: 0, badge: '' },
-            cara: { x: 474, y: 100, o: 0, badge: '' },
-            dan: { x: 556, y: 100, o: 0.35, badge: '' },
-          },
-          showEnvelopes: false,
-          showConfirmed: true,
+          id: 6, title: '約好了', icon: 'calendar-check-2', accent: '#535B23', go: '',
+          main: '兩邊的 Agent 各自寫進行事曆',
+          chips: ['✓ 週六下午'],
+          a: [{ cal: '週六下午 看電影', who: '跟 Bob' }],
+          b: [{ cal: '週六下午 看電影', who: '跟 Alan' }],
         },
       ];
+
+      const bubble = (m) => {
+        if (m.cal) {
+          return `<div class="bubble-in rounded-2xl bg-olive text-white px-4 py-3"><div class="text-sm font-bold">${m.cal}</div><div class="text-[11px] text-[#E3ECCD] mt-0.5">${m.who} · ✓ 已寫進行事曆</div></div>`;
+        }
+        if (m.me) {
+          return `<div class="bubble-in self-end max-w-[88%] px-3.5 py-2 rounded-2xl rounded-br-sm bg-ink text-white text-sm">${m.me}</div>`;
+        }
+        const btns = (m.btns || []).map((t, i) => `<span class="px-3 py-1 rounded-full text-xs font-bold ${i ? 'bg-linen text-ink-muted' : 'bg-coral text-white'}">${t}</span>`).join('');
+        return `<div class="bubble-in self-start max-w-[88%] px-3.5 py-2 rounded-2xl rounded-bl-sm bg-white border border-sand text-ink text-sm">${m.ai}${btns ? `<div class="flex gap-2 mt-2">${btns}</div>` : ''}</div>`;
+      };
 
       let currentSceneIdx = 0;
       let isPlaying = true;
@@ -1379,14 +953,9 @@
       const elHtmlMain = document.getElementById('html-callout-main');
       const elHtmlChips = document.getElementById('html-callout-chips');
 
-      const mapNodes = {
-        alan: { el: document.getElementById('map-alan'), badge: document.getElementById('map-badge-alan'), text: document.getElementById('map-badge-alan-text') },
-        bob: { el: document.getElementById('map-bob'), badge: document.getElementById('map-badge-bob'), text: document.getElementById('map-badge-bob-text') },
-        cara: { el: document.getElementById('map-cara'), badge: document.getElementById('map-badge-cara'), text: document.getElementById('map-badge-cara-text') },
-        dan: { el: document.getElementById('map-dan'), badge: null, text: null },
-      };
-
-      const elConfirmed = document.getElementById('confirmed-banner');
+      const elStage = document.getElementById('bridge-stage');
+      const elSideA = document.getElementById('side-a');
+      const elSideB = document.getElementById('side-b');
 
       function renderDots() {
         elDots.innerHTML = '';
@@ -1418,37 +987,13 @@
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style="background-color:${s.accent}">0${s.id}</span>
                 <span class="text-xs font-bold text-ink">${s.title}</span>
               </div>
-              <p class="text-xs sm:text-sm font-semibold text-ink">${escHtml(s.main)}</p>
+              <p class="text-xs sm:text-sm font-semibold text-ink">${s.main}</p>
             </div>
             <div class="flex flex-wrap gap-1.5">
-              ${s.chips.map((c) => `<span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-medium text-ink-muted">${escHtml(c)}</span>`).join('')}
+              ${s.chips.map((c) => `<span class="px-2 py-0.5 rounded-full bg-white border border-sand text-[11px] font-medium text-ink-muted">${c}</span>`).join('')}
             </div>
           `;
           elStaticGrid.appendChild(card);
-        });
-      }
-
-      function updateCloudGroup(suffix, cloudData) {
-        ['alan', 'bob', 'cara', 'dan'].forEach((k) => {
-          const st = cloudData[k];
-          document.querySelectorAll(`.cloud-${k}-${suffix}`).forEach((el) => {
-            el.setAttribute('transform', `translate(${st.x}, ${st.y})`);
-            el.setAttribute('opacity', String(st.o));
-            const badge = el.querySelector(`.cloud-badge-${k}`);
-            if (badge) {
-              if (k === 'dan') {
-                badge.setAttribute('opacity', st.badge === 'skip' ? '1' : '0');
-              } else {
-                const textEl = el.querySelector(`.cloud-badge-${k}-text`);
-                if (st.badge && textEl) {
-                  textEl.textContent = st.badge;
-                  badge.setAttribute('opacity', '1');
-                } else {
-                  badge.setAttribute('opacity', '0');
-                }
-              }
-            }
-          });
         });
       }
 
@@ -1466,30 +1011,10 @@
           .map((c) => `<span class="px-2.5 py-0.5 rounded-full bg-white border border-sand text-[11px] sm:text-xs font-medium text-ink-muted">${c}</span>`)
           .join('');
 
-        // Update Map nodes
-        Object.keys(mapNodes).forEach((k) => {
-          const st = s.map[k];
-          const node = mapNodes[k];
-          node.el.setAttribute('transform', `translate(${st.x}, ${st.y})`);
-          node.el.setAttribute('opacity', String(st.o));
-          if (node.badge && node.text) {
-            if (st.badge) {
-              node.text.textContent = st.badge;
-              node.badge.setAttribute('opacity', '1');
-            } else {
-              node.badge.setAttribute('opacity', '0');
-            }
-          }
-        });
-
-        // Update Both Landscape & Portrait Cloud nodes
-        updateCloudGroup('l', s.cloudL);
-        updateCloudGroup('p', s.cloudP);
-
-        document.querySelectorAll('.envelopes-layer').forEach((el) => {
-          el.setAttribute('opacity', s.showEnvelopes ? '1' : '0');
-        });
-        elConfirmed.setAttribute('opacity', s.showConfirmed ? '1' : '0');
+        elStage.classList.remove('go-ab', 'go-both');
+        if (s.go) elStage.classList.add(`go-${s.go}`);
+        elSideA.innerHTML = s.a.map(bubble).join('');
+        elSideB.innerHTML = s.b.map(bubble).join('');
 
         renderDots();
         if (window.lucide) window.lucide.createIcons();
