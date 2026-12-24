@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
+import { createServer as createHttp } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,9 +22,10 @@ async function startServer(port: number, env: Record<string, string>) {
 }
 
 // A port the OS says is free (Windows reserves ranges that move around).
-const PORT = await new Promise<number>((done) => {
+const freePort = () => new Promise<number>((done) => {
   const s = createServer().listen(0, () => { const { port } = s.address() as { port: number }; s.close(() => done(port)); });
 });
+const PORT = await freePort();
 const BASE = `http://localhost:${PORT}`;
 const server = await startServer(PORT, {});
 const seen: string[] = []; // every tool output, for the privacy sweep
@@ -63,6 +65,94 @@ async function mcp(key: string) {
     seen.push(text);
     return { error: r.isError ? text : null, data: r.structuredContent as any };
   };
+}
+
+/** Google login on a server of its own, against a fake Google whose code is the account number it answers with. */
+async function googleLogin() {
+  const fake = createHttp(async (req, res) => {
+    let raw = ''; for await (const c of req) raw += c;
+    const code = new URLSearchParams(raw).get('code')!;
+    const claims = { iss: 'https://accounts.google.com', aud: code === 'other-app' ? 'someone-else' : 'gid', sub: code, exp: Date.now() / 1000 + 60 };
+    res.end(JSON.stringify({ id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` }));
+  });
+  await new Promise<void>((ok) => fake.listen(0, ok));
+  const port = await freePort(), base = `http://localhost:${port}`;
+  const env = { DB_PATH: join(mkdtempSync(join(tmpdir(), 'hc-')), 'g.db') };
+  const google = { ...env, GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 's', GOOGLE_TOKEN_URL: `http://localhost:${(fake.address() as { port: number }).port}/token` };
+  let child = await startServer(port, env);
+  const redirect_uri = 'https://client.example/cb', verifier = 'v'.repeat(43);
+  let params: Record<string, string>;
+  const post = (path: string, body: Record<string, string>, cookie = '') =>
+    fetch(base + path, { method: 'POST', redirect: 'manual', headers: { origin: base, cookie }, body: new URLSearchParams({ ...params, ...body }) });
+  const cookieOf = (r: Response) => r.headers.get('set-cookie')!.split(';')[0];
+  const tokenOf = async (r: Response) => {
+    assert.equal(r.status, 302);
+    const code = new URL(r.headers.get('location')!).searchParams.get('code')!;
+    return (await (await fetch(`${base}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: params.client_id, code_verifier: verifier }) })).json()).access_token as string;
+  };
+  /** Through Google as `sub`, up to where Google sends the browser back. `also`: cookies the browser already had. */
+  const viaGoogle = async (sub: string, also = '') => {
+    const start = await post('/oauth/google', {});
+    const to = new URL(start.headers.get('location')!);
+    assert.equal(to.host, 'accounts.google.com');
+    assert.equal(to.searchParams.get('scope'), 'openid', 'no name, no email');
+    const jar = [cookieOf(start), also].filter(Boolean).join('; ');
+    const back = `${base}/oauth/google/callback?${new URLSearchParams({ state: to.searchParams.get('state')!, code: sub })}`;
+    return { jar, back, res: await fetch(back, { redirect: 'manual', headers: { cookie: jar } }) };
+  };
+  const as = async (token: string) => {
+    const c = new Client({ name: 'g', version: '0' });
+    await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+    return async (name: string, args: Record<string, unknown> = {}) => (await c.callTool({ name, arguments: args })).structuredContent as any;
+  };
+  const agents = async (token: string) => (await (await as(token))('list_my_agents')).agents as { agent_id: string; this_agent: boolean }[];
+  try {
+    const { client_id } = await (await fetch(`${base}/oauth/register`, { method: 'POST', body: JSON.stringify({ redirect_uris: [redirect_uri] }) })).json();
+    params = { client_id, redirect_uri, response_type: 'code', state: 's', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' };
+    // An account from before Google login, and the cookie its browser kept.
+    const oldGrant = await post('/oauth/authorize', { name: 'Old' }), oldCookie = cookieOf(oldGrant), old = await tokenOf(oldGrant);
+    const kept = await post('/oauth/authorize', { name: 'Kept' }), keptCookie = cookieOf(kept), keptToken = await tokenOf(kept);
+    assert.equal((await post('/oauth/google', {})).status, 404, 'off without a client id');
+    child.kill(); await new Promise((ok) => child.once('exit', ok));
+    child = await startServer(port, google);
+
+    const ask = await (await fetch(`${base}/oauth/authorize?${new URLSearchParams(params)}`, { headers: { cookie: oldCookie } })).text();
+    assert.ok(ask.includes('Google') && !ask.includes('name="name"') && !ask.includes('Old'), 'Google first');
+    for (const body of [{ name: 'Eve' }, { reuse: '1' }] as Record<string, string>[]) assert.equal((await post('/oauth/authorize', body, oldCookie)).status, 200, 'no account and no reuse without Google');
+    assert.equal((await fetch(`${base}/oauth/google`, { method: 'POST', headers: { origin: 'https://evil.example' }, body: new URLSearchParams(params) })).status, 403);
+    assert.equal((await viaGoogle('other-app')).res.status, 400, 'an id_token for another app is refused');
+
+    // New here: nickname once, then the same Google login in any browser is the same account.
+    const first = await viaGoogle('g-1');
+    assert.match(await first.res.text(), /第一次使用/);
+    assert.equal((await fetch(first.back, { redirect: 'manual' })).status, 400, 'another browser cannot finish this login');
+    const one = await tokenOf(await post('/oauth/authorize', { name: 'Gina' }, first.jar));
+    assert.equal((await post('/oauth/authorize', { name: 'Gina' }, first.jar)).status, 200, 'a login is used once');
+    const two = await tokenOf((await viaGoogle('g-1')).res);
+    assert.equal((await agents(two)).length, 2, 'another browser, same account');
+    // Cutting an Agent off keeps the login the account was made with.
+    await (await as(two))('disconnect_agent', { agent_id: (await agents(two)).find((a) => !a.this_agent)!.agent_id });
+    assert.equal((await viaGoogle('g-1')).res.status, 302);
+
+    // The old account: a link code adds the Google login, disconnecting an Agent takes it off again, and the cookie works too.
+    const { link_code } = await (await as(old))('connect_another_agent');
+    const linked = await tokenOf(await post('/oauth/authorize', { link_code }, (await viaGoogle('g-2')).jar));
+    await tokenOf((await viaGoogle('g-2')).res);
+    assert.equal((await agents(old)).length, 3);
+    // g-1 already has an account: a link code cannot move it.
+    assert.equal((await viaGoogle('g-1')).res.status, 302);
+    const byCookie = await viaGoogle('g-4', keptCookie);
+    assert.match(await byCookie.res.text(), /用「Kept」連接過/);
+    await tokenOf(await post('/oauth/authorize', { reuse: '1' }, byCookie.jar));
+    await tokenOf((await viaGoogle('g-4')).res);
+    assert.equal((await agents(keptToken)).length, 3, 'the browser cookie lets an old account add its Google login');
+    const offered = await viaGoogle('g-3', oldCookie);
+    assert.ok(!(await offered.res.text()).includes('Old'), 'an account with a Google login is not offered to another one');
+    assert.equal((await post('/oauth/authorize', { reuse: '1' }, offered.jar)).status, 200);
+    const oldTools = await as(old);
+    await oldTools('disconnect_agent', { agent_id: createHash('sha256').update(linked).digest('hex').slice(0, 16) });
+    assert.equal((await viaGoogle('g-2')).res.status, 200, 'a login added later goes when an Agent is cut off');
+  } finally { child.kill(); fake.close(); }
 }
 
 try {
@@ -381,6 +471,12 @@ try {
   assert.equal((await fetch(`${BASE}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${laptop}` } })).status, 401, 'a disconnected Agent is out');
   const back = (await callP('get_updates')).data;
   assert.ok(back.primary_agent && /now the user's primary Agent/.test(back.about_this_agent));
+
+  // The authorize page asks first whether the user is new, and the invite page says it too.
+  assert.match(consent, /<summary>第一次使用<[\s\S]*<summary>已經接過別的 Agent</);
+  assert.match(joinPage, /已經有 Agent 接上 Pal-Bridge[\s\S]*連接碼/);
+
+  await googleLogin();
 
   // At most 60 calls a minute per account (121 calls: at least 61 land in one minute).
   const rita = await login('Rita');

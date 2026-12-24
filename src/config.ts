@@ -13,6 +13,10 @@ export const config = {
   publicUrl: (process.env.PUBLIC_URL ?? 'http://localhost:3000').replace(/\/$/, ''),
   // Shown on /privacy and /terms. Kept out of the repo; set it in the VM env file.
   contactEmail: process.env.CONTACT_EMAIL ?? '',
+  // Google login (oauth.ts). Off while either is empty: the authorize page then asks for a nickname only.
+  googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
+  googleTokenUrl: process.env.GOOGLE_TOKEN_URL ?? 'https://oauth2.googleapis.com/token', // tests point this at a fake
 
   leadMinHours: num('LEAD_MIN_HOURS', 24),
   leadMaxDays: num('LEAD_MAX_DAYS', 14),

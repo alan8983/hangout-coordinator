@@ -87,6 +87,8 @@ textarea{width:100%;box-sizing:border-box;height:340px;background:var(--soft);co
 }
 
 
+const googleOn = !!(config.googleClientId && config.googleClientSecret);
+
 /** The one sentence a friend pastes into their own Agent. */
 const inviteSentence = (inviteUrl?: string) =>
   inviteUrl
@@ -110,6 +112,10 @@ function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string
 <p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>
 ${how.map(([key, label, text]) => `<details name="agent"${key === open ? ' open' : ''}><summary>${label}</summary><p>${text}</p>${
     key === inv.agent && inv.agent_code ? `<p>朋友的 ${label} 邀請碼：<b>${esc(inv.agent_code)}</b></p>` : ''}</details>`).join('\n')}
+<h2>已經有 Agent 接上 Pal-Bridge？</h2>
+<p>貼給它就好，不用再接一次。想改用另一個 Agent，${googleOn
+    ? '授權時用同一個 Google 帳號登入。'
+    : '先跟原本的說「我要接另一個 Agent」拿連接碼，授權時填上，不然你會變成兩個帳號。'}</p>
 <h2>還沒有 Personal Agent？</h2>
 <p>Muse、Claude、ChatGPT、Gemini、Grok 都可以用。Alpha 期間實測過的是 Muse，其他家邊做邊改。</p>
 <p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
@@ -143,7 +149,7 @@ const PRIVACY = `<h1>隱私權政策</h1>
 <h2>我們收集什麼</h2>
 <ul>
 <li><b>暱稱</b>：你授權時填的稱呼。你的好友看得到。我們不需要你的真名、Email 或電話。</li>
-<li><b>好友和圈子</b>：誰透過邀請連結（每條只能用一次，7 天後失效）和你成為好友，以及你自己替好友分的組（圈子）。<b>不收通訊軟體的聯絡人</b>：如果你讓 AI 助理盤點常互動的朋友，那份名單只留在你的助理那邊。</li>
+${googleOn ? '<li><b>Google 帳號代號</b>：你用 Google 登入時，我們只拿一組代號，用來認出是同一個人。不拿你的姓名、Email 或 Google 裡的任何資料。</li>\n' : ''}<li><b>好友和圈子</b>：誰透過邀請連結（每條只能用一次，7 天後失效）和你成為好友，以及你自己替好友分的組（圈子）。<b>不收通訊軟體的聯絡人</b>：如果你讓 AI 助理盤點常互動的朋友，那份名單只留在你的助理那邊。</li>
 <li><b>時間</b>：你每週固定可以約的時段（週模板），以及你的 AI 助理讀行事曆後告訴我們「哪些時段有事」。<b>不收行事曆內容</b>：事件標題、地點、參與者都不會離開你的助理，系統也沒有欄位可以存。你哪些時段有空，任何其他人都看不到。</li>
 <li><b>據點</b>：你提供的 2～3 個區域或捷運站，用來挑見面地點。不需要詳細地址。</li>
 <li><b>願望和 +1</b>：你想做的事的短標題、類別、地點和人數範圍，以及你對好友的願望按過的 +1。</li>

@@ -9,7 +9,7 @@
 | 1 | 兩個人、兩家 Agent 實測 | Phase 1 | `docs/ALPHA.md` 第一輪全部走完 |
 | 2 | 新手引導只問 Phase 1 需要的事：`nextSteps`（`src/tools.ts`）不再對每個人引導建圈子、盤點 30 個帳號 | Phase 1 | `npm test`；新使用者接上後最多被問好友權限 |
 | 3 | 註冊次數限制、暱稱相同時提醒、登入 token 到期 | Phase 1，開放給陌生人之前 | `npm test` |
-| 4 | 真正的登入 | Phase 1，開放給陌生人之前 | 換瀏覽器也能登回同一個帳號 |
+| 4 | 真正的登入：Google 登入程式已完成（2026-12-24），剩建金鑰和實測，步驟見 `docs/ALPHA.md`「開啟 Google 登入」 | Phase 1，開放給陌生人之前 | 換瀏覽器也能登回同一個帳號 |
 | 5 | 主要 Agent 超過 3 小時沒動靜，自動由別的 Agent 接手 | Phase 1，開放給陌生人之前 | `npm test` |
 | 6 | 一圈 3～5 人實測；交通時間過濾；合併多個 Agent 的行事曆 | Phase 2 | SCOPE.md 的 Phase 2 過關條件 |
 

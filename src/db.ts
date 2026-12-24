@@ -195,6 +195,7 @@ for (const [table, col, def] of [
   ['users', 'checked_through', 'TEXT'], ['users', 'last_polled_at', 'TEXT'], ['users', 'browser_hash', 'TEXT'],
   // What user_id accepts from friend_id: always, ask or never. NULL = not chosen yet, treated as ask.
   ['friends', 'allow_link', 'TEXT'], ['friends', 'allow_media', 'TEXT'], ['friends', 'allow_file', 'TEXT'],
+  ['users', 'google_late', 'INTEGER NOT NULL DEFAULT 0'], // google_sub was added to an account that already existed (auth.ts addGoogle)
   ['users', 'agent', 'TEXT'], ['users', 'agent_code', 'TEXT'], // the user's Agent product and their invite code for it, put on their invite pages
   // wake webhook (wake.ts). The token has to be stored readable to be sent; it is protected by the database encryption.
   ['users', 'wake_url', 'TEXT'], ['users', 'wake_token', 'TEXT'], ['users', 'wake_headers', 'TEXT'], ['users', 'wake_secret', 'TEXT'],

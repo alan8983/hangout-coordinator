@@ -2,15 +2,16 @@
 // The client (Muse) adds only the /mcp URL, gets a 401 pointing here, registers itself, sends the user to
 // /oauth/authorize, then trades the code (PKCE S256) for an access token. The token is the user's API key,
 // so /mcp auth is unchanged.
-// Alpha: the authorize page asks only for a nickname, no account login. Official launch: real login here.
-// A cookie (random token, only its hash stored) lets the same browser reuse its account when authorizing again.
+// Who the user is: with GOOGLE_CLIENT_ID set, a Google login (authorize page -> Google -> /oauth/google/callback); the first
+// time it then asks for a nickname, or a link code when the user already has an account. Without it (Alpha), only a nickname,
+// and a cookie (random token, only its hash stored) lets the same browser reuse its account when authorizing again.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import dns from 'node:dns';
 import { config } from './config.ts';
 import { db } from './db.ts';
-import { createUser, issueToken, keysOf, redeemLinkCode, shortText } from './auth.ts';
+import { addGoogle, createUser, issueToken, keysOf, redeemLinkCode, shortText, userOfGoogle } from './auth.ts';
 import { agentAdded } from './engine.ts';
 import { isPublic } from './wake.ts';
 import { page } from './web.ts';
@@ -19,27 +20,73 @@ db.exec(`
 CREATE TABLE IF NOT EXISTS oauth_clients (client_id TEXT PRIMARY KEY, redirect_uris TEXT NOT NULL, name TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS oauth_codes (code TEXT PRIMARY KEY, client_id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id),
   redirect_uri TEXT NOT NULL, challenge TEXT NOT NULL, expires_at INTEGER NOT NULL);
+-- A Google login under way. id = hash of the browser's login cookie, and the state sent to Google. sub is set once Google confirmed it.
+CREATE TABLE IF NOT EXISTS oauth_logins (id TEXT PRIMARY KEY, params TEXT NOT NULL, sub TEXT, expires_at INTEGER NOT NULL);
 `);
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const COOKIE = 'hc_browser';
+const COOKIE = 'hc_browser', LOGIN_COOKIE = 'hc_login';
+const googleOn = () => !!(config.googleClientId && config.googleClientSecret);
 const INPUT = 'style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"';
 
-function browserUser(req: IncomingMessage): { id: string; display_name: string } | undefined {
-  const token = (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
-  if (!token) return;
-  return db.prepare('SELECT id, display_name FROM users WHERE browser_hash = ?').get(sha(token)) as { id: string; display_name: string } | undefined;
+const cookie = (req: IncomingMessage, name: string) =>
+  (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(name + '='))?.slice(name.length + 1);
+/** Scoped to our OAuth path so other apps on the host never see it. */
+function setCookie(res: ServerResponse, name: string, value: string, maxAge: number) {
+  const base = new URL(config.publicUrl);
+  const secure = base.protocol === 'https:' ? '; Secure' : '';
+  res.setHeader('set-cookie', `${name}=${value}; Path=${base.pathname.replace(/[/]$/, '')}/oauth; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`);
 }
 
-/** Remembers this browser's account. Scoped to our OAuth path so other apps on the host never see it. */
+type Known = { id: string; display_name: string; google_sub: string | null };
+function browserUser(req: IncomingMessage): Known | undefined {
+  const token = cookie(req, COOKIE);
+  if (!token) return;
+  return db.prepare('SELECT id, display_name, google_sub FROM users WHERE browser_hash = ?').get(sha(token)) as Known | undefined;
+}
+
+/** Remembers this browser's account. */
 function rememberBrowser(res: ServerResponse, userId: string) {
   const token = randomBytes(24).toString('base64url');
   db.prepare('UPDATE users SET browser_hash = ? WHERE id = ?').run(sha(token), userId);
-  const base = new URL(config.publicUrl);
-  const secure = base.protocol === 'https:' ? '; Secure' : '';
-  res.setHeader('set-cookie', `${COOKIE}=${token}; Path=${base.pathname.replace(/[/]$/, '')}/oauth; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`);
+  setCookie(res, COOKIE, token, 31536000);
 }
+
+// --- Google login ---------------------------------------------------------------
+// Scope openid only: Google tells us an opaque account number (sub), no name and no email.
+
+type Login = { id: string; params: string; sub: string | null };
+function loginOf(req: IncomingMessage): Login | undefined {
+  const token = cookie(req, LOGIN_COOKIE);
+  return token ? db.prepare('SELECT id, params, sub FROM oauth_logins WHERE id = ? AND expires_at > ?').get(sha(token), Date.now()) as Login | undefined : undefined;
+}
+
+function startGoogle(res: ServerResponse, params: URLSearchParams) {
+  const token = randomBytes(24).toString('base64url');
+  db.prepare('DELETE FROM oauth_logins WHERE expires_at <= ?').run(Date.now());
+  db.prepare('INSERT INTO oauth_logins (id, params, expires_at) VALUES (?, ?, ?)').run(sha(token), params.toString(), Date.now() + 10 * 60e3);
+  setCookie(res, LOGIN_COOKIE, token, 600);
+  const to = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  to.search = new URLSearchParams({ client_id: config.googleClientId, redirect_uri: `${config.publicUrl}/oauth/google/callback`,
+    response_type: 'code', scope: 'openid', state: sha(token), prompt: 'select_account' }).toString();
+  res.writeHead(302, { location: to.toString() });
+  res.end();
+}
+
+async function googleSub(code: string): Promise<string | null> {
+  try {
+    const r = await fetch(config.googleTokenUrl, { method: 'POST', signal: AbortSignal.timeout(10_000), body: new URLSearchParams({
+      code, client_id: config.googleClientId, client_secret: config.googleClientSecret,
+      redirect_uri: `${config.publicUrl}/oauth/google/callback`, grant_type: 'authorization_code' }) });
+    if (!r.ok) { console.error(`google login: token exchange ${r.status}`); return null; }
+    // Straight from Google over TLS, so the signature needs no check (Google's OpenID Connect docs). Who it is for does.
+    const c = JSON.parse(Buffer.from(((await r.json()) as { id_token: string }).id_token.split('.')[1], 'base64url').toString());
+    const ok = c.aud === config.googleClientId && ['https://accounts.google.com', 'accounts.google.com'].includes(c.iss) && c.exp * 1000 > Date.now();
+    return ok && typeof c.sub === 'string' && c.sub ? c.sub : null;
+  } catch (e) { console.error('google login failed:', (e as Error).name); return null; }
+}
+
 export const resourceMetadataUrl = () => `${config.publicUrl}/.well-known/oauth-protected-resource`;
 
 function json(res: ServerResponse, status: number, body: unknown) {
@@ -99,6 +146,80 @@ function agentName(clientId: string, redirectUri: string): string {
   return shortText([...String(row?.name ?? '')].slice(0, 20).join('')) ?? new URL(redirectUri).hostname.slice(0, 60);
 }
 
+/** A checked authorization request, or null when it was already answered with an error. */
+async function checkRequest(res: ServerResponse, p: URLSearchParams) {
+  const clientId = p.get('client_id') ?? '';
+  const redirectUri = p.get('redirect_uri') ?? '';
+  const challenge = p.get('code_challenge') ?? '';
+  const uris = await redirectUris(clientId);
+  // Never redirect to an unregistered URI: show the error here instead.
+  if (!uris || !uris.includes(redirectUri)) { page(res, 400, '授權失敗', '<h1>這個連接請求無效</h1><p>請回到你的 Agent 重新新增 connector。</p>'); return null; }
+  const back = (params: Record<string, string>) => {
+    const to = new URL(redirectUri);
+    for (const [k, v] of Object.entries({ ...params, ...(p.get('state') ? { state: p.get('state')! } : {}) })) to.searchParams.set(k, v);
+    res.writeHead(302, { location: to.toString() });
+    res.end();
+  };
+  if (p.get('response_type') !== 'code' || !challenge || p.get('code_challenge_method') !== 'S256') {
+    back({ error: 'invalid_request', error_description: 'response_type=code and PKCE S256 are required' });
+    return null;
+  }
+  return {
+    agent: `<strong>${esc(agentName(clientId, redirectUri))}</strong>(${esc(new URL(redirectUri).host)})`,
+    /** Sends the user back to their Agent with a code for this account. */
+    grant(userId: string) {
+      const code = randomBytes(24).toString('base64url');
+      db.prepare('INSERT INTO oauth_codes (code, client_id, user_id, redirect_uri, challenge, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(code, clientId, userId, redirectUri, challenge, Date.now() + 10 * 60e3);
+      back({ code });
+    },
+  };
+}
+
+// Our own form fields; the rest of the request is carried along in hidden inputs.
+const OURS = ['name', 'reuse', 'link_code'];
+const theirs = (p: URLSearchParams) => new URLSearchParams([...p].filter(([k]) => !OURS.includes(k)));
+/** Same request, whether or not the user chose 不是我 (new=1) in between. */
+const sameRequest = (a: URLSearchParams, b: URLSearchParams) => {
+  const [x, y] = [a, b].map((p) => { const t = theirs(p); t.delete('new'); return t.toString(); });
+  return x === y;
+};
+
+/** The consent page. login: Google still has to say who this is. Otherwise: nickname, link code, or the account this browser used. */
+function askPage(res: ServerResponse, p: URLSearchParams, agent: string, o: { login: boolean; known?: Known; bad?: 'name' | 'code' }) {
+  const url = `${esc(config.publicUrl)}/oauth/authorize`;
+  const form = (inner: string, action = url) => `<form method="post" action="${action}">${
+    [...theirs(p)].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')}${inner}</form>`;
+  const codeBox = (title: string) => `<details name="who" class="pick"${o.bad === 'code' ? ' open' : ''}><summary>${title}</summary>
+${o.bad === 'code' ? '<p><strong>連接碼不對，或已經過期。請再拿一組新的。</strong></p>' : '<p>跟原本的 Agent 說「我要接另一個 Agent」，把它給你的連接碼填在這裡，兩個 Agent 就會共用同一個帳號。</p>'}
+${form(`<p><input name="link_code" required maxlength="12" placeholder="ABCD-2345" aria-label="連接碼" autocomplete="off" autocapitalize="characters" ${INPUT}></p>
+<p><button class="btn">用連接碼連接</button></p>`)}</details>`;
+  const again = theirs(p);
+  again.set('new', '1');
+  const body = o.login
+    ? `${form('<p><button class="btn">同意，用 Google 帳號繼續</button></p>', `${esc(config.publicUrl)}/oauth/google`)}
+${codeBox('改用連接碼')}`
+    : o.known
+      ? `${form(`<p>你之前在這個瀏覽器用「${esc(o.known.display_name)}」連接過，這次沿用同一個身分。</p><input type="hidden" name="reuse" value="1">
+<p><button class="btn">同意並連接</button></p>`)}
+${codeBox('我已經用別的 Agent 連過')}
+<p><a href="${url}?${esc(again.toString())}">不是我，用新的暱稱</a></p>`
+      : `<h2>你接過 Pal-Bridge 嗎？</h2>
+<div class="picks"><details name="who" class="pick"${o.bad === 'name' ? ' open' : ''}><summary>第一次使用</summary>
+${o.bad === 'name' ? '<p><strong>暱稱要 1～20 個字、一行、不能有網址。</strong></p>' : ''}
+${form(`<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" aria-label="暱稱" autocomplete="nickname" ${INPUT}></p>
+<p><button class="btn">同意並連接</button></p>`)}</details>
+${codeBox('已經接過別的 Agent')}</div>`;
+  page(res, 200, '連接 Pal-Bridge', `<style>.picks{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:start;margin-bottom:16px}
+.pick{border:1.5px solid var(--line);border-radius:12px;background:var(--box);padding:0 14px}.pick[open]{border-color:var(--accent)}
+.pick summary{cursor:pointer;font-weight:700;padding:14px 0}.pick input{width:100%}</style>
+<h1>連接 Pal-Bridge</h1>
+<p>你的 AI 助理想連接 Pal-Bridge，跟朋友的 AI 助理傳訊息、約時間。行事曆只會交出你哪些時段有事，不會交出內容。</p>
+<p>正在要求授權:${agent}。不認得就別同意——同意後它就能用你的身分連上你的帳號。</p>
+${body}
+<p style="margin-top:16px"><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
+}
+
 /** Returns true if it handled the request. */
 export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const path = url.pathname;
@@ -135,7 +256,7 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
     return true;
   }
 
-  if (path === '/oauth/authorize') {
+  if (path === '/oauth/authorize' || (path === '/oauth/google' && req.method === 'POST' && googleOn())) {
     // A form posted from another site (CSRF) never creates an account or a code. Fail closed on a missing Origin too:
     // our own form always sends it (referrer-policy same-origin, see web.ts), so no Origin means not our form.
     const origin = req.headers.origin;
@@ -144,59 +265,66 @@ export async function handleOAuth(req: IncomingMessage, res: ServerResponse, url
       return true;
     }
     const p = req.method === 'POST' ? new URLSearchParams(await body(req)) : url.searchParams;
-    const clientId = p.get('client_id') ?? '';
-    const redirectUri = p.get('redirect_uri') ?? '';
-    const challenge = p.get('code_challenge') ?? '';
-    const uris = await redirectUris(clientId);
-    // Never redirect to an unregistered URI: show the error here instead.
-    if (!uris || !uris.includes(redirectUri)) { page(res, 400, '授權失敗', '<h1>這個連接請求無效</h1><p>請回到你的 Agent 重新新增 connector。</p>'); return true; }
-    const back = (params: Record<string, string>) => {
-      const to = new URL(redirectUri);
-      for (const [k, v] of Object.entries({ ...params, ...(p.get('state') ? { state: p.get('state')! } : {}) })) to.searchParams.set(k, v);
-      res.writeHead(302, { location: to.toString() });
-      res.end();
-    };
-    if (p.get('response_type') !== 'code' || !challenge || p.get('code_challenge_method') !== 'S256') {
-      back({ error: 'invalid_request', error_description: 'response_type=code and PKCE S256 are required' });
-      return true;
-    }
+    const ask = await checkRequest(res, p);
+    if (!ask) return true;
+    if (path === '/oauth/google') { startGoogle(res, theirs(p)); return true; }
 
-    const known = p.get('new') ? undefined : browserUser(req);
+    const post = req.method === 'POST';
+    // Only a login for this very request counts, not one left over from connecting another Agent.
+    const login = googleOn() ? loginOf(req) : undefined;
+    const sub = login && sameRequest(new URLSearchParams(login.params), p) ? login.sub : null;
+    const linkCode = post ? p.get('link_code') : null;
+    // With Google on, the cookie only lets an account from before it add its Google login.
+    const cookieUser = p.get('new') ? undefined : browserUser(req);
+    const known = googleOn() && (!sub || cookieUser?.google_sub) ? undefined : cookieUser;
     const name = shortText(p.get('name') ?? '');
-    // A code from an Agent already connected: this one joins the same account.
-    const linkCode = req.method === 'POST' ? p.get('link_code') : null;
-    const linked = linkCode ? redeemLinkCode(linkCode, Date.now()) : undefined;
-    if (req.method !== 'POST' || (linkCode ? !linked : !name && !(known && p.get('reuse')))) {
-      const ours = ['name', 'reuse', 'link_code'];
-      const hidden = [...p].filter(([k]) => !ours.includes(k)).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
-      const again = new URLSearchParams([...p].filter(([k]) => !ours.includes(k)));
-      again.set('new', '1');
-      const who = known
-        ? `<p>你之前在這個瀏覽器用「${esc(known.display_name)}」連接過，這次沿用同一個身分。</p><input type="hidden" name="reuse" value="1">`
-        : `<p><input name="name" required maxlength="20" placeholder="朋友怎麼叫你" autocomplete="nickname" ${INPUT}></p>`;
-      const bad = req.method === 'POST' && !known && !linkCode ? '<p><strong>暱稱要 1～20 個字、一行、不能有網址。</strong></p>' : '';
-      page(res, 200, '連接 Pal-Bridge', `<h1>連接 Pal-Bridge</h1>
-<p>你的 AI 助理想連接 Pal-Bridge，跟朋友的 AI 助理傳訊息、約時間。行事曆只會交出你哪些時段有事，不會交出內容。</p>
-<p>正在要求授權:<strong>${esc(agentName(clientId, redirectUri))}</strong>(${esc(new URL(redirectUri).host)})。不認得就別同意——同意後它就能用你的身分連上你的帳號。</p>
-<form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}${bad}${who}
-<p><button class="btn">同意並連接</button></p></form>
-<details${linkCode ? ' open' : ''}><summary>我已經用別的 Agent 連過</summary>
-<form method="post" action="${esc(config.publicUrl)}/oauth/authorize">${hidden}
-${linkCode ? '<p><strong>連接碼不對，或已經過期。請再拿一組新的。</strong></p>' : '<p>跟原本的 Agent 說「我要接另一個 Agent」，把它給你的連接碼填在這裡，兩個 Agent 就會共用同一個帳號。</p>'}
-<p><input name="link_code" required maxlength="12" placeholder="ABCD-2345" aria-label="連接碼" autocomplete="off" autocapitalize="characters" ${INPUT}></p>
-<p><button class="btn">用連接碼連接</button></p></form></details>
-${known ? `<p><a href="${esc(config.publicUrl)}/oauth/authorize?${esc(again.toString())}">不是我，用新的暱稱</a></p>` : ''}
-<p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
+
+    let userId: string | undefined;
+    if (linkCode) {
+      userId = redeemLinkCode(linkCode, Date.now())?.id; // from an Agent already connected: this one joins the same account
+      if (userId && sub) addGoogle(userId, sub);
+    } else if (post && known && p.get('reuse')) {
+      userId = known.id;
+      if (sub) addGoogle(userId, sub);
+    } else if (post && name && (sub || !googleOn())) {
+      userId = (sub && userOfGoogle(sub)?.id) || createUser(name, sub).id;
+    }
+    if (!userId) {
+      askPage(res, p, ask.agent, { login: googleOn() && !sub, known, bad: linkCode ? 'code' : post && !known && p.has('name') ? 'name' : undefined });
       return true;
     }
-    // ponytail: no login; a new browser is a new account. A real login replaces this before Open Beta.
-    const user = linked ?? (known && p.get('reuse') ? known : createUser(name!));
+    if (sub) db.prepare('DELETE FROM oauth_logins WHERE id = ?').run(login!.id);
     // Not for a link code: the cookie would let this browser back in after the user disconnected that Agent.
-    if (!linked) rememberBrowser(res, user.id);
-    const code = randomBytes(24).toString('base64url');
-    db.prepare('INSERT INTO oauth_codes (code, client_id, user_id, redirect_uri, challenge, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(code, clientId, user.id, redirectUri, challenge, Date.now() + 10 * 60e3);
-    back({ code });
+    if (!linkCode && !googleOn()) rememberBrowser(res, userId);
+    ask.grant(userId);
+    return true;
+  }
+
+  if (path === '/oauth/google/callback' && req.method === 'GET' && googleOn()) {
+    // state must be this browser's own login: otherwise someone could finish their login in another person's browser.
+    const login = loginOf(req);
+    if (!login || login.sub || url.searchParams.get('state') !== login.id) {
+      page(res, 400, '登入失敗', '<h1>登入沒有完成</h1><p>請回到你的 Agent 再連接一次。</p>');
+      return true;
+    }
+    const p = new URLSearchParams(login.params);
+    const code = url.searchParams.get('code');
+    const sub = code ? await googleSub(code) : null;
+    if (!sub) {
+      page(res, 400, '登入失敗', `<h1>登入沒有完成</h1><p><a class="btn" href="${esc(config.publicUrl)}/oauth/authorize?${esc(login.params)}">再試一次</a></p>`);
+      return true;
+    }
+    const ask = await checkRequest(res, p);
+    if (!ask) return true;
+    const user = userOfGoogle(sub);
+    if (user) {
+      db.prepare('DELETE FROM oauth_logins WHERE id = ?').run(login.id);
+      ask.grant(user.id); // consent was given on the page before Google
+      return true;
+    }
+    db.prepare('UPDATE oauth_logins SET sub = ? WHERE id = ?').run(sub, login.id);
+    const known = p.get('new') ? undefined : browserUser(req);
+    askPage(res, p, ask.agent, { login: false, known: known?.google_sub ? undefined : known });
     return true;
   }
 

@@ -52,6 +52,7 @@ function rekeyInTx(userId: string): string {
   db.prepare('DELETE FROM link_codes WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM invites WHERE owner_id = ?').run(userId);
   if (cols('oauth_codes').length) db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').run(userId);
+  dropLateGoogle(userId);
   db.prepare('UPDATE users SET primary_hash = NULL, browser_hash = NULL, rules = NULL, wake_url = NULL, wake_token = NULL, wake_headers = NULL, wake_secret = NULL WHERE id = ?').run(userId);
   return issueToken(userId, 'API key');
 }
@@ -112,6 +113,7 @@ export function disconnectAgent(user: User, id: string): string | null {
   // Also drop the remembered-browser cookie: a device that once consented in a browser could otherwise one-click a new
   // token right back after this Agent is disconnected.
   db.prepare('UPDATE users SET browser_hash = NULL WHERE id = ?').run(user.id);
+  dropLateGoogle(user.id);
   return null;
 }
 
@@ -153,6 +155,16 @@ export function shortText(s: string): string | null {
   if (hasLink(t)) return null;
   return t;
 }
+
+export const userOfGoogle = (sub: string) => db.prepare('SELECT id FROM users WHERE google_sub = ?').get(sub) as { id: string } | undefined;
+/** Adds a Google login to an account made without one. Never replaces a login, and one login never opens two accounts. */
+export const addGoogle = (userId: string, sub: string) =>
+  db.prepare('UPDATE users SET google_sub = ?, google_late = 1 WHERE id = ? AND google_sub IS NULL AND NOT EXISTS (SELECT 1 FROM users WHERE google_sub = ?)').run(sub, userId, sub);
+/**
+ * Whoever held a link code or the browser cookie could have added their own Google login, so it goes whenever an Agent is
+ * cut off: otherwise they would log straight back in. A login the account was created with is the owner's and stays.
+ */
+const dropLateGoogle = (userId: string) => db.prepare('UPDATE users SET google_sub = NULL, google_late = 0 WHERE id = ? AND google_late = 1').run(userId);
 
 export function createUser(displayName: string, googleSub: string | null = null, email: string | null = null): { id: string; display_name: string } {
   if (shortText(displayName) === null) throw new Error('nickname: 1-20 chars, one line, no links');
