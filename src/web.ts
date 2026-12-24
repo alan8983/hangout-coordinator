@@ -43,7 +43,7 @@ html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Noto Sans TC",sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:660px;margin:0 auto;padding:28px 16px 64px}
 h1{font-size:1.95rem;line-height:1.2;letter-spacing:-.03em;font-weight:900;margin:0 0 10px}
-h1 em{font-style:normal;color:var(--coral)}
+h1 em{font-style:normal;white-space:nowrap;color:var(--coral)}
 h2{font-size:1.35rem;line-height:1.3;margin:28px 0 10px}
 p{color:var(--muted);margin:0 0 12px}
 a{color:var(--accent);text-underline-offset:3px}
@@ -54,32 +54,6 @@ a{color:var(--accent);text-underline-offset:3px}
 @media (prefers-color-scheme:dark){.btn{color:#1a0c08}.btn-ghost{color:var(--fg)}}
 textarea{width:100%;box-sizing:border-box;height:340px;background:var(--soft);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:11px;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
 
-/* Manifesto Hero & Launch Bar CTA */
-.lp-hero{padding-bottom:26px;border-bottom:1px solid var(--line)}
-.lp-kicker{display:block;font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--coral);margin-bottom:8px}
-.lp-hero-sub{font-size:.98rem;color:var(--muted);margin:0 0 18px}
-.lp-cta{background:var(--box);border:1.5px solid var(--fg);border-radius:14px;padding:16px}
-.lp-cta-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.lp-cta-title{font-size:.92rem;font-weight:800;margin:0;color:var(--fg)}
-.lp-tabs{display:flex;flex-wrap:wrap;gap:5px}
-.lp-tab{appearance:none;border:1px solid var(--line);background:var(--soft);color:var(--muted);border-radius:999px;padding:4px 10px;font:700 12px/1.2 inherit;cursor:pointer}
-.lp-tab[aria-selected="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.lp-step-tip{font-size:.84rem;color:var(--muted);margin:0 0 9px;line-height:1.5}
-.lp-step-tip code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8rem;color:var(--fg);word-break:break-all}
-.lp-prompt{height:122px;resize:none;margin-bottom:9px;font-size:13px}
-@media (min-width:520px){.lp-prompt{height:92px}}
-.lp-actions{display:flex;flex-wrap:wrap;gap:8px}
-.lp-actions .btn{flex:1 1 160px}
-.lp-actions .btn-ghost{flex:0 1 auto}
-.lp-jump{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:.88rem;font-weight:700;text-decoration:none}
-
-/* Bottom Close */
-.lp-close{padding-top:28px}
-.lp-close h2{margin:0 0 8px;font-size:1.45rem;font-weight:900;letter-spacing:-.02em}
-.lp-no-agent{background:var(--box);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:16px}
-.lp-no-agent h2{margin:0 0 5px;font-size:1rem;font-weight:800}
-.lp-no-agent p{margin:0;font-size:.88rem}
-.lp-foot{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-size:.84rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body><main>${body}</main></body></html>`);
 }
@@ -93,29 +67,33 @@ const inviteSentence = (inviteUrl?: string) =>
     ? `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp（如果你是 Muse，OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`
     : `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp（如果你是 Muse，OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。`;
 
+const MCP = `<code style="word-break:break-all;user-select:all">${esc(`${config.publicUrl}/mcp`)}</code>`;
+/** How to connect each Agent: [key, name, steps as HTML]. Shown on the invite page and on the landing page. */
+const HOW: [string, string, string][] = [
+  ['muse', 'Muse', '直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。如果要你填「用戶端編號」，填 muse。'],
+  ['claude', 'Claude', `先到「設定 → Connectors」新增自訂 connector，網址填 ${MCP}，再把這句話貼到對話裡。`],
+  ['chatgpt', 'ChatGPT', `先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${MCP}，再把這句話貼到對話裡。`],
+  ['gemini', 'Gemini', `要用電腦開 gemini.google.com：設定 → Connected Apps（沒看到就先點 Personal Intelligence）→ Custom apps → Add a custom app，網址填 ${MCP}，Client ID 留空，登入後按 Connect。之後手機版也能用。再把這句話貼到對話裡（不要用臨時對話）。`],
+  ['grok', 'Grok', `先在電腦版新增自訂 connector，網址填 ${MCP}，再把這句話貼到對話裡。`],
+];
+
 function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string | null; agent_code: string | null }) {
-  const mcp = esc(`${config.publicUrl}/mcp`);
-  const how: [string, string, string][] = [
-    ['muse', 'Muse', '直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。如果要你填「用戶端編號」，填 muse。'],
-    ['claude', 'Claude', `先到「設定 → Connectors」新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。`],
-    ['chatgpt', 'ChatGPT', `先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${mcp}，再把這句話貼到對話裡。`],
-    ['gemini', 'Gemini', `要用電腦開 gemini.google.com：設定 → Connected Apps（沒看到就先點 Personal Intelligence）→ Custom apps → Add a custom app，網址填 ${mcp}，Client ID 留空，登入後按 Connect。之後手機版也能用。再把這句話貼到對話裡（不要用臨時對話）。`],
-    ['grok', 'Grok', `新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。`],
-  ];
   const open = inv.agent ?? 'muse';
-  page(res, 200, 'Pal-Bridge', `${EXPLAINER}
-<h1>Pal-Bridge</h1>
-<p>把這句話貼給你的 Personal Agent：</p>
+  page(res, 200, 'Pal-Bridge', `<h1>朋友邀你一起用 <em>Pal-Bridge</em></h1>
+<p>不管你用哪一家的 AI Agent，接上就能和朋友互相傳訊息、約時間。</p>
+<p><a class="btn" href="#join">接上我的 Agent</a></p>
+${EXPLAINER}
+<h2 id="join">把這句話貼給你的 Agent</h2>
 <textarea id="t" readonly style="height:150px">${esc(inviteSentence(inviteUrl))}</textarea>
 <p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>
-${how.map(([key, label, text]) => `<details name="agent"${key === open ? ' open' : ''}><summary>${label}</summary><p>${text}</p>${
+${HOW.map(([key, label, text]) => `<details name="agent"${key === open ? ' open' : ''}><summary>${label}</summary><p>${text}</p>${
     key === inv.agent && inv.agent_code ? `<p>朋友的 ${label} 邀請碼：<b>${esc(inv.agent_code)}</b></p>` : ''}</details>`).join('\n')}
 <h2>已經有 Agent 接上 Pal-Bridge？</h2>
 <p>貼給它就好，不用再接一次。想改用另一個 Agent，${googleOn
     ? '授權時用同一個 Google 帳號登入。'
     : '先跟原本的說「我要接另一個 Agent」拿連接碼，授權時填上，不然你會變成兩個帳號。'}</p>
 <h2>還沒有 Personal Agent？</h2>
-<p>目前實測過的是 Muse。Claude、ChatGPT、Gemini、Grok 設計上支援，還沒實測，有些限方案或地區。</p>
+<p>目前實測過的是 Muse。Claude、ChatGPT、Gemini、Grok 設計上支援，還沒實測。<a href="${esc(config.publicUrl)}/#screen-agents">看各家的條件</a></p>
 <p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
 }
 
@@ -129,7 +107,9 @@ export async function handleWeb(req: IncomingMessage, res: ServerResponse, url: 
   if (req.method !== 'GET') return false;
   if (inv) invitePage(res, `${config.publicUrl}/join/${join![1]}`, inv);
   else if (path === '/') rawHtml(res, LANDING_HTML.replaceAll('{{MCP_URL}}', `${config.publicUrl}/mcp`).replaceAll('{{PUBLIC_URL}}', config.publicUrl)
-    .replace('{{LOGIN_STEP}}', googleOn ? '用 Google 登入' : '填個暱稱').replace('{{LOGIN_NOTE}}', googleOn ? '第一次再填暱稱' : '免設帳號密碼'));
+    .replace('{{LOGIN_STEP}}', googleOn ? '用 Google 登入' : '填個暱稱').replace('{{LOGIN_NOTE}}', googleOn ? '第一次填暱稱' : '免設帳號密碼')
+    .replace('{{SAME_ACCOUNT}}', googleOn ? '用同一個 Google 帳號登入就好。' : '先跟原本的 Agent 要連接碼，授權時填上。')
+    .replace('{{AGENT_TIPS}}', () => JSON.stringify(Object.fromEntries(HOW.map(([key, , text]) => [key, text])))));
   else if (path === '/privacy') page(res, 200, '隱私權政策', PRIVACY);
   else if (path === '/terms') page(res, 200, '服務條款', TERMS);
   else return false;
@@ -151,10 +131,10 @@ ${googleOn ? '<li><b>Google 帳號代號</b>：你用 Google 登入時，我們�
 <li><b>據點</b>：你提供的 2～3 個區域或捷運站，用來挑見面地點。不需要詳細地址。</li>
 <li><b>邀約和願望</b>：你想做的事的短標題、類別、標籤、地點和人數範圍，以及你對好友的邀約或願望按過的 +1。</li>
 <li><b>提案紀錄</b>：你收到哪些提案、要去或略過。</li>
-<li><b>訊息</b>：你的 AI 助理替你傳給好友的文字和附件網址，以及好友傳給你的。附件只存網址，不存檔案本身。每則訊息含哪些類型（網址、多媒體、檔案）和你收不收，另外記錄。協調站只負責轉送，不會用任何 AI 模型讀或分析內容。訊息 7 天後自動刪除；你或對方可以隨時要助理刪掉整段對話，刪除好友時也會一併刪除。存放的訊息用你和好友的登入 token 才打得開，協調站不保存 token 原文，所以營運者拿著資料庫也讀不到。但這不是端對端加密：訊息在傳送和讀取的當下會經過伺服器，營運者如果修改程式，技術上仍能看到。請不要用它傳密碼或其他機密。</li>
+<li><b>訊息</b>：你的 AI 助理替你傳給好友的文字和附件網址，以及好友傳給你的。附件只存網址，不存檔案本身。每則訊息含哪些類型（網址、多媒體、檔案）和你收不收，另外記錄。協調站只負責轉送，不會用任何 AI 模型讀或分析內容。訊息 7 天後自動刪除；你或對方可以隨時要助理刪掉你們之間的所有訊息，刪除好友時也會一併刪除。存放的訊息用你和好友的登入 token 才打得開，協調站不保存 token 原文，所以營運者拿著資料庫也讀不到。但這不是端對端加密：訊息在傳送和讀取的當下會經過伺服器，營運者如果修改程式，技術上仍能看到。請不要用它傳密碼或其他機密。</li>
 <li><b>你的規則</b>（選填）：你寫給自己助理的「可以自己做、先問我、絕對不做」。只會回傳給你自己的助理，好友看不到。</li>
 <li><b>你用哪一家 AI 助理和邀請碼</b>（選填）：你的助理產生邀請連結時可以附上，會顯示在你發出的邀請頁上。</li>
-<li><b>你接上的 AI 助理</b>：每個助理的應用程式名稱、接上的時間、最後一次來拿消息的時間，以及哪一個是主要的。只有你自己看得到，你可以隨時中斷其中一個。</li>
+<li><b>你接上的 AI 助理</b>：每個助理的應用程式名稱、接上的時間、最後一次來拿消息的時間，以及哪一個是主要的。只有你自己看得到，你可以中斷其中一個。</li>
 <li><b>喚醒網址</b>（選填）：你的助理可以登記一個網址和它的 token，有新消息時我們會呼叫它，內容不含任何訊息或姓名。token 需要原樣送出，所以存在加密的資料庫裡，不是雜湊值。</li>
 <li><b>API key 和登入 token</b>：只存雜湊值，我們看不到原文。</li>
 <li><b>Cookie</b>：只在授權頁使用，${googleOn ? '用來記住你剛用 Google 登入，10 分鐘後失效' : '用來認出同一個瀏覽器，保存一年'}。不用來追蹤你。</li>
@@ -171,7 +151,7 @@ ${googleOn ? '<li><b>Google 帳號代號</b>：你用 Google 登入時，我們�
 <h2>資料存在哪裡、存多久</h2>
 <p>資料存在營運者管理的伺服器上，整個資料庫加密。每天另外備份加密的副本到兩個地方：營運者的電腦，和一台租用的主機（Altare，位於荷蘭阿姆斯特丹），各留最近 7 份。金鑰不放在備份的地方，主機商打不開。刪掉的資料最多會在備份裡多留 7 份的時間。過去日期的時間資料會刪除。Alpha 結束後，或你要求時，我們會刪除你的全部資料。</p>
 <h2>你的權利</h2>
-<p>你可以隨時要求查看、更正或刪除你的資料，也可以隨時要助理中斷你接上的任何一個 Agent。聯絡：${contact}。</p>`;
+<p>你可以隨時要求查看、更正或刪除你的資料，也可以隨時中斷你接上的 AI 助理：從另一個接上的助理要求中斷，或在那個 App 裡移除 connector。聯絡：${contact}。</p>`;
 
 const TERMS = `<h1>服務條款</h1>
 <p>最後更新：2026-12-25。</p>

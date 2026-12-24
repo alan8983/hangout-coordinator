@@ -30,7 +30,7 @@
 | 欄位 | 內容 |
 |---|---|
 | 名稱 | Pal-Bridge |
-| 一句話 | 你用你的 AI 助理，朋友用朋友的，Pal-Bridge 讓兩邊互相傳訊息、一起約時間。每位好友可以傳什麼給你，由你決定。 |
+| 一句話 | 你用你的 AI 助理，朋友用別家的，Pal-Bridge 是中間那座橋：互相傳訊息，約時間不用攤開空檔。每位好友可以傳什麼給你，由你決定。 |
 | 使用限制（要揭露） | 要有一位好友（邀請連結或自己邀請）才用得到；朋友要有支援自訂 MCP＋OAuth 的 Personal Agent（不限 Muse）；Agent 依排程來拿消息，訊息和邀約可能要一小時以上才送到 |
 | MCP 端點 | `https://tac-vm.duckdns.org/pal-bridge/mcp`（Streamable HTTP，stateless，JSON 回應） |
 | 協定版本 | 2025-06-18、2025-11-25 都支援（SDK 1.32） |

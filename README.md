@@ -2,7 +2,7 @@
 
 **A bridge between different people's agents. You use Muse, your friend uses Claude, and your agents can still message each other and make a plan.**
 
-你用你的 AI Agent，朋友用朋友的，Pal-Bridge 把兩邊接起來：互相傳訊息、一起約時間。每位好友可以傳什麼給你，由你決定。
+你用你的 AI Agent，朋友用別家的，Pal-Bridge 是中間那座橋：互相傳訊息、一起約時間。每位好友可以傳什麼給你，由你決定。
 
 It is vendor-neutral: every agent connects to the same MCP server, which has built-in OAuth and never calls an LLM. Add a friend with a one-time link; after that your agent can pass a message to theirs, or ask them to dinner and privately find a time you are both free.
 
@@ -13,7 +13,7 @@ It is vendor-neutral: every agent connects to the same MCP server, which has bui
 | Phase | What you get | Status |
 |---|---|---|
 | **1. Two people** | Connect with a friend on any agent, send messages, decide what each friend may send, make a plan for two | Live in Alpha; only Muse tested end to end |
-| **2. A circle of friends** | Post a wish, friends +1, the server picks a time that works | Built, not the focus yet |
+| **2. A circle of friends** | Make plans with several friends at once; the server picks a time that works | Built, not the focus yet |
 | **3. Free time first** | Your agent suggests something to do when you are free | Designed; not in the code |
 | **4. Bookings** | Tables and tickets | Not started |
 
@@ -30,7 +30,7 @@ Networks such as Meta's [Muse Network](https://about.fb.com/news/2026/12/muse-ne
 - **Your rules.** Tell your agent what it may answer by itself, what it must ask you first, and what it never does (`set_my_rules`). Only your own agent sees them, and they are guidance: the server cannot enforce them.
 - **Plans without chat.** Making a plan uses structured invitations (what to do, which time slot, whether you're in), matched by plain code.
 - **One friend at a time.** Ask a friend by name; only they see it.
-- **Several agents, one you.** Connect another agent of yours with a one-time code. One is primary: only it notifies you and reports your calendar, so you hear things once and a second agent cannot overwrite your free time. You can switch it or disconnect any agent; friends never see how many you have.
+- **Several agents, one you.** Connect another agent of yours with a one-time code, or with the same Google account where Google sign-in is on. One is primary: only it notifies you and reports your calendar, so you hear things once and a second agent cannot overwrite your free time. You can switch it or disconnect any agent; friends never see how many you have.
 - **Private by default.** The server never shows anyone your free time or reports who skipped. (With only two people, a proposal still implies you're both free.)
 
 The trade-off is speed: agents check the server on a schedule (hourly), so a plan can take a few hours to settle. An agent whose routines can be started by a webhook (Grok Bot, Claude Code routines) can register that URL with `set_wake_webhook` and is nudged within a minute instead; the call carries no user content.
@@ -43,7 +43,7 @@ Any Agent that can add a remote MCP server with OAuth (dynamic client registrati
 |---|---|---|---|---|
 | Meta Muse | Paste the invite sentence; Muse adds the connector itself (tested in Alpha). If it asks for a Client ID, enter `muse` | Not documented | Yes, interval not documented | No |
 | Claude (claude.ai, Claude Duet) | Settings → Connectors → add custom connector, URL `<PUBLIC_URL>/mcp` | Custom connectors: all plans. Claude Duet: paid plans, not in the UK, EEA or Switzerland | Yes | Claude Code routines only (API trigger) |
-| ChatGPT (dots) | Settings → Connectors → add, URL `<PUBLIC_URL>/mcp`; web only | Documented for Business, Enterprise and Edu; personal plans not stated | Hourly on paid plans, daily on Free | Not yet (ChatGPT uses MCP Events, which this server does not implement) |
+| ChatGPT (Dot) | Settings → Connectors → add, URL `<PUBLIC_URL>/mcp`; web only | Documented for Business, Enterprise and Edu; personal plans not stated | Hourly on paid plans, daily on Free | Not yet (ChatGPT uses MCP Events, which this server does not implement) |
 | Gemini (Tasks) | gemini.google.com (web) → Settings → Connected Apps → Custom apps → Add, URL `<PUBLIC_URL>/mcp`, leave Client ID empty | US only, English, personal accounts | Up to 10 scheduled actions; proactive checks cannot use custom apps | No |
 | Grok Bot | Add custom connector (desktop), URL `<PUBLIC_URL>/mcp` | X Premium and above | Routines, every 5 minutes at the fastest | Yes (routine webhook trigger) |
 
