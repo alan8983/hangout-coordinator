@@ -92,7 +92,7 @@ export PATH=~/opt/node-v22.22.1-linux-arm64/bin:$PATH
 1. 到 Google Cloud Console → Google Auth Platform，建一個專案，填應用程式名稱和聯絡信箱，對象選 External，**發布狀態改成 In production**（留在 Testing 會有使用者限制）。不用加任何 scope。
 2. Clients → Create client → Web application，Authorized redirect URI 填 `https://tac-vm.duckdns.org/pal-bridge/oauth/google/callback`。
 3. 把 Client ID 和 Client secret 填進 VM 的 `~/pal-bridge-data/env`（`GOOGLE_CLIENT_ID=`、`GOOGLE_CLIENT_SECRET=`），再 `systemctl --user restart pal-bridge`。
-4. **用手機上的 Muse 接一次**。Google 不接受 App 內嵌的瀏覽器（會顯示 `disallowed_useragent`），如果 Muse 是這種，就把兩個值清空再重啟，回到填暱稱。
+4. **用手機上的 Muse 接一次**。Google 不接受 App 內嵌的瀏覽器（會顯示 `disallowed_useragent`），如果 Muse 是這種，就把兩個值清空再重啟，回到填暱稱。**2026-12-25 在手機上實測過，可以登入。**
 5. 登入前就有的帳號：第一次用 Google 登入時選「已經接過別的 Agent」，填連接碼，就會綁上。之後中斷任何一個 Agent 會解除這種補綁，再綁一次就好。
 
 ## 看流程進度（SQL）

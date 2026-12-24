@@ -425,6 +425,10 @@ try {
     const r = await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams({ ...authParams, client_id: id })}`);
     assert.equal(r.status, 400, `client metadata is never fetched from ${id}`);
   }
+  const asMuse = async (redirect_uri: string) =>
+    (await fetch(`${asMeta.authorization_endpoint}?${new URLSearchParams({ ...authParams, client_id: 'muse', redirect_uri })}`)).status;
+  assert.equal(await asMuse('https://agent.meta.ai/api/hatch/oauth/callback'), 200, 'the fixed Client ID for Muse works without registering');
+  assert.equal(await asMuse('https://client.example/cb'), 400, 'and only sends codes to Muse');
 
   assert.equal((await callB('join_circle', { invite: `${await newLink()}?utm_source=line` })).data.friend, 'Alan', 'invite link with extra parameters');
   assert.ok((await callA('join_circle', { invite: await newLink() })).error, 'not your own link');

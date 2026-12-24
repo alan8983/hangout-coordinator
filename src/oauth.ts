@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS oauth_codes (code TEXT PRIMARY KEY, client_id TEXT NO
   redirect_uri TEXT NOT NULL, challenge TEXT NOT NULL, expires_at INTEGER NOT NULL);
 -- A Google login under way. id = hash of the browser's login cookie, and the state sent to Google. sub is set once Google confirmed it.
 CREATE TABLE IF NOT EXISTS oauth_logins (id TEXT PRIMARY KEY, params TEXT NOT NULL, sub TEXT, expires_at INTEGER NOT NULL);
+-- Muse sometimes asks the user for a Client ID instead of registering itself, so it gets a fixed one, which the sentence it is
+-- given contains. Not a secret: codes only ever go to Muse's own callback, and PKCE is required.
+INSERT OR REPLACE INTO oauth_clients (client_id, redirect_uris, name) VALUES ('muse', '["https://agent.meta.ai/api/hatch/oauth/callback"]', 'Muse');
 `);
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

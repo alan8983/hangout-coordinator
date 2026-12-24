@@ -89,16 +89,16 @@ textarea{width:100%;box-sizing:border-box;height:340px;background:var(--soft);co
 
 const googleOn = !!(config.googleClientId && config.googleClientSecret);
 
-/** The one sentence a friend pastes into their own Agent. */
+/** The one sentence a friend pastes into their own Agent. Without the Client ID (oauth.ts), Muse may ask the user for one. */
 const inviteSentence = (inviteUrl?: string) =>
   inviteUrl
-    ? `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`
-    : `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。`;
+    ? `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp（如果你是 Muse，OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`
+    : `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp（如果你是 Muse，OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。`;
 
 function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string | null; agent_code: string | null }) {
   const mcp = esc(`${config.publicUrl}/mcp`);
   const how: [string, string, string][] = [
-    ['muse', 'Muse', '直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。'],
+    ['muse', 'Muse', '直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。如果要你填「用戶端編號」，填 muse。'],
     ['claude', 'Claude', `先到「設定 → Connectors」新增自訂 connector，網址填 ${mcp}，再把這句話貼到對話裡。`],
     ['chatgpt', 'ChatGPT', `先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${mcp}，再把這句話貼到對話裡。`],
     ['gemini', 'Gemini', `要用電腦開 gemini.google.com：設定 → Connected Apps（沒看到就先點 Personal Intelligence）→ Custom apps → Add a custom app，網址填 ${mcp}，Client ID 留空，登入後按 Connect。之後手機版也能用。再把這句話貼到對話裡（不要用臨時對話）。`],
@@ -108,7 +108,7 @@ function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string
   page(res, 200, 'Pal-Bridge', `${EXPLAINER}
 <h1>Pal-Bridge</h1>
 <p>把這句話貼給你的 Personal Agent：</p>
-<textarea id="t" readonly style="height:120px">${esc(inviteSentence(inviteUrl))}</textarea>
+<textarea id="t" readonly style="height:150px">${esc(inviteSentence(inviteUrl))}</textarea>
 <p><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>this.textContent='已複製')">複製</button></p>
 ${how.map(([key, label, text]) => `<details name="agent"${key === open ? ' open' : ''}><summary>${label}</summary><p>${text}</p>${
     key === inv.agent && inv.agent_code ? `<p>朋友的 ${label} 邀請碼：<b>${esc(inv.agent_code)}</b></p>` : ''}</details>`).join('\n')}

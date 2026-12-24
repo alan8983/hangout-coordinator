@@ -773,7 +773,7 @@
             <!-- Prompt Box -->
             <div class="rounded-2xl bg-cream border border-sand p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div class="text-sm sm:text-base font-medium text-ink leading-relaxed select-all" id="agent-prompt-text">
-                請幫我接上「Pal-Bridge」：新增自訂 connector，網址 {{MCP_URL}}。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。
+                請幫我接上「Pal-Bridge」：新增自訂 connector，網址 {{MCP_URL}}（OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。
               </div>
               <button id="copy-prompt-btn" type="button" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-coral hover:bg-coral-dark text-white text-sm font-bold transition-colors shadow-sm">
                 <i data-lucide="copy" class="w-4 h-4"></i>
@@ -1618,7 +1618,7 @@
         ? `用 join_circle 加入這個邀請：${publicUrl}/join/${rawCode}，再照它回傳的 next_steps 一步一步問我。`
         : '呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。';
       const AGENT_CONFIG = {
-        muse: `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${mcpEndpoint}。接好後${inviteJoinPart}`,
+        muse: `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${mcpEndpoint}（OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後${inviteJoinPart}`,
         claude: `請幫我接上「Pal-Bridge」（先在設定 → Connectors 新增自訂 connector，網址 ${mcpEndpoint}）。接好後${inviteJoinPart}`,
         chatgpt: `請幫我接上「Pal-Bridge」（先在設定 → Connectors 新增自訂 connector，網址 ${mcpEndpoint}）。接好後${inviteJoinPart}`,
         gemini: `請幫我接上「Pal-Bridge」（先在 gemini.google.com 設定 → Connected Apps → Custom apps 新增，網址 ${mcpEndpoint}）。接好後${inviteJoinPart}`,

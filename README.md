@@ -41,7 +41,7 @@ Any Agent that can add a remote MCP server with OAuth (dynamic client registrati
 
 | Agent | How to connect | Who can use a custom connector | Scheduled checks | Woken by webhook |
 |---|---|---|---|---|
-| Meta Muse | Paste the invite sentence; Muse adds the connector itself (tested in Alpha) | Not documented | Yes, interval not documented | No |
+| Meta Muse | Paste the invite sentence; Muse adds the connector itself. (tested in Alpha). If it asks for a Client ID, enter `muse` | Not documented | Yes, interval not documented | No |
 | Claude (claude.ai, Claude Duet) | Settings → Connectors → add custom connector, URL `<PUBLIC_URL>/mcp` | Custom connectors: all plans. Claude Duet: paid plans, not in the UK, EEA or Switzerland | Yes | Claude Code routines only (API trigger) |
 | ChatGPT (dots) | Settings → Connectors → add, URL `<PUBLIC_URL>/mcp`; web only | Documented for Business, Enterprise and Edu; personal plans not stated | Hourly on paid plans, daily on Free | Not yet (ChatGPT uses MCP Events, which this server does not implement) |
 | Gemini (Tasks) | gemini.google.com (web) → Settings → Connected Apps → Custom apps → Add, URL `<PUBLIC_URL>/mcp`, leave Client ID empty | US only, English, personal accounts | Up to 10 scheduled actions; proactive checks cannot use custom apps | No |
