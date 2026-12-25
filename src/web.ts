@@ -94,7 +94,7 @@ h1{font-size:clamp(2.3rem,5vw,3.8rem);line-height:1.12}
 @media (prefers-reduced-motion:reduce){.invite{display:block}.invite>:first-child{position:static}.invite h2:first-child{margin-top:48px}}
 </style>
 <h1><span>朋友邀你接上</span> <span>Pal-Bridge</span></h1>
-<p>各用各的 Agent，也能傳訊息、約時間。</p>
+<p>各用各的 Agent，也能互傳訊息。</p>
 <div class="invite"><div>${EXPLAINER}</div>
 <div><h2 id="join">選你用的 Agent</h2>
 <div class="agents">

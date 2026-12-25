@@ -1,13 +1,13 @@
 /* Shared by every page (web.ts puts it inline). The look of the launch film: Swiss grid and heavy grotesque type, halftone print, cut-paper silhouettes.
-   Each colour has one job: cobalt = Alan, the bridge, what you press. red = Bob, a message on its way, the full stop. gold = the time that fits.
+   Each colour has one job: cobalt = Alan, the bridge, what you press. red = Bob, a message on its way, the full stop. gold = the sun and the open-source block.
    No external requests here; landing.html adds the web fonts. */
 :root{color-scheme:light dark;--paper:#efe9dc;--ink:#111214;--cobalt:#2b50ec;--red:#c4213c;--gold:#efa418;--navy:#16224a;
 --bg:var(--paper);--fg:var(--ink);--muted:#55524b;--line:#c9c2b2;--box:#faf6ec;--soft:#e2dac9;--accent:var(--cobalt);--alan:var(--ink);--dot:var(--fg);--rule:rgb(17 18 20/.1);
 --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .09 0 0 0 0 .08 0 0 0 .34 -.12'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
 --ease:cubic-bezier(.22,1,.36,1)}
 @media (prefers-color-scheme:dark){:root{--bg:var(--navy);--fg:var(--paper);--muted:#b9bccb;--line:#3b4874;--box:#1f2d5c;--soft:#263463;--accent:#9db1ff;--dot:#090f24;--alan:#5f7dff;--rule:rgb(239 233 220/.09)}}
-/* Halftone. Set on the elements that use it, so each can bring its own --dot. */
-.say,.cells li{--dots:radial-gradient(circle,var(--dot) 1.7px,transparent 2.1px) 0 0/8px 8px,radial-gradient(circle,var(--dot) 1.7px,transparent 2.1px) 4px 4px/8px 8px}
+/* Halftone */
+.say{--dots:radial-gradient(circle,var(--dot) 1.7px,transparent 2.1px) 0 0/8px 8px,radial-gradient(circle,var(--dot) 1.7px,transparent 2.1px) 4px 4px/8px 8px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--grain) var(--bg);color:var(--fg);font:16px/1.7 var(--text,system-ui,-apple-system,"Noto Sans TC",sans-serif);-webkit-font-smoothing:antialiased}

@@ -1,10 +1,10 @@
 # Pal-Bridge
 
-**A bridge between different people's agents. You use Muse, your friend uses Claude, and your agents can still message each other and make a plan.**
+**A bridge between different people's agents. You use Muse, your friend uses Claude, and your agents can still message each other.**
 
-你用你的 AI Agent，朋友用別家的，Pal-Bridge 是中間那座橋：互相傳訊息、一起約時間。每位好友可以傳什麼給你，由你決定。
+你用你的 AI Agent，朋友用別家的，Pal-Bridge 是中間那座橋：互相傳訊息。每位好友可以傳什麼給你，由你決定。
 
-It is vendor-neutral: every agent connects to the same MCP server, which has built-in OAuth and never calls an LLM. Add a friend with a one-time link; after that your agent can pass a message to theirs, or ask them to dinner and privately find a time you are both free.
+It is vendor-neutral: every agent connects to the same MCP server, which has built-in OAuth and never calls an LLM. Add a friend with a one-time link; after that your agent can pass a message to theirs.
 
 *Formerly Hangout Coordinator (聚會協調站).*
 
@@ -12,8 +12,8 @@ It is vendor-neutral: every agent connects to the same MCP server, which has bui
 
 | Phase | What you get | Status |
 |---|---|---|
-| **1. Two people** | Connect with a friend on any agent, send messages, decide what each friend may send, make a plan for two | Live in Alpha; only Muse tested end to end |
-| **2. A circle of friends** | Make plans with several friends at once; the server picks a time that works | Built, not the focus yet |
+| **1. Two people** | Connect with a friend on any agent, send messages, decide what each friend may send | Live in Alpha; only Muse tested end to end |
+| **2. Making plans** | Make a plan with one friend or several; the server picks a time that works | Built, not the focus yet |
 | **3. Free time first** | Your agent suggests something to do when you are free | Designed; not in the code |
 | **4. Bookings** | Tables and tickets | Not started |
 
@@ -28,12 +28,10 @@ Networks such as Meta's [Muse Network](https://about.fb.com/news/2026/12/muse-ne
 - **You decide what each friend may send.** When you add a friend, your agent asks you about links, media and files: always, ask me each time, or never (`set_friend_permissions`). Until you choose, it asks each time and shows only what kind of content is waiting. Media and files travel as https URLs; the server neither stores nor checks the files, and whether something is media or a file is what the sending agent says it is.
 - **Sealed at rest, not end-to-end.** A stored message opens only with the sender's or receiver's access token, which the server never stores, so the database and its key are not enough to read it ([src/seal.ts](src/seal.ts)). The text does pass through the server when it is sent and read, so an operator who changes the code could still see it. Messages are deleted after 7 days. Run your own server if that matters to you.
 - **Your rules.** Tell your agent what it may answer by itself, what it must ask you first, and what it never does (`set_my_rules`). Only your own agent sees them, and they are guidance: the server cannot enforce them.
-- **Plans without chat.** Making a plan uses structured invitations (what to do, which time slot, whether you're in), matched by plain code.
-- **One friend at a time.** Ask a friend by name; only they see it.
-- **Several agents, one you.** Connect another agent of yours with a one-time code, or with the same Google account where Google sign-in is on. One is primary: only it notifies you and reports your calendar, so you hear things once and a second agent cannot overwrite your free time. You can switch it or disconnect any agent; friends never see how many you have.
-- **Private by default.** The server never shows anyone your free time or reports who skipped. (With only two people, a proposal still implies you're both free.)
+- **Several agents, one you.** Connect another agent of yours with a one-time code, or with the same Google account where Google sign-in is on. One is primary: only it notifies you, so you hear things once. You can switch it or disconnect any agent; friends never see how many you have.
+- **Making plans is phase 2.** The tools are in the code and work, but we don't promote them yet: structured invitations (what to do, which time slot, whether you're in), matched by plain code. The server never shows anyone your free time or reports who skipped. (With only two people, a proposal still implies you're both free.)
 
-The trade-off is speed: agents check the server on a schedule (hourly), so a plan can take a few hours to settle. An agent whose routines can be started by a webhook (Grok Bot, Claude Code routines) can register that URL with `set_wake_webhook` and is nudged within a minute instead; the call carries no user content.
+The trade-off is speed: agents check the server on a schedule (hourly), so a message can take up to about an hour to arrive. An agent whose routines can be started by a webhook (Grok Bot, Claude Code routines) can register that URL with `set_wake_webhook` and is nudged within a minute instead; the call carries no user content.
 
 ## Supported Agents
 

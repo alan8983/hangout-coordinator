@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pal-Bridge：你用你的 Agent，朋友用朋友的</title>
-<meta name="description" content="Pal-Bridge 把不同人的 AI Agent 接起來。互相傳訊息、約時間，每位好友能傳什麼由你決定。">
+<meta name="description" content="Pal-Bridge 把不同人的 AI Agent 接起來。互相傳訊息，每位好友能傳什麼由你決定。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
@@ -59,21 +59,7 @@ p{max-width:34em}
 .rules li{padding:10px 0;border-top:1px solid var(--line);color:var(--muted)}
 .rules b{display:inline-block;width:6.2em;color:var(--fg);font-weight:700}
 
-/* Navy, like the crossing in the film */
-.day{--bg:var(--navy);--fg:var(--paper);--muted:#b9bccb;--soft:#2a3769;--accent:#9db1ff;--stop:var(--gold);--rule:rgb(239 233 220/.09);background-color:var(--bg);color:var(--fg)}
-.day .pick{max-width:460px;margin:0 0 32px}
-.strip+.strip{margin-top:22px}
-.strip>span{font-weight:900;font-size:1.15rem}
-.cells{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 0;padding:0;list-style:none}
-.cells li{height:clamp(56px,7vw,112px);display:grid;place-items:center;font-size:clamp(13px,1.5vw,19px);font-weight:700;color:var(--ink);background:var(--paper)}
-.cells .busy{--dot:rgb(17 18 20/.55);background:var(--dots),var(--paper)}
-.cells .busy span{background:var(--paper);padding:2px 7px}
-.cells .hidden{--dot:#6c78a6;background:var(--dots),transparent}
-.cells .hit{background:var(--gold);font-weight:900}
-.slots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0 28px;padding:0;list-style:none;text-align:center;font-size:clamp(13px,1.4vw,17px);color:var(--muted)}
-#seen{font-size:clamp(1.15rem,1.9vw,1.7rem);line-height:1.45;font-weight:700;color:var(--fg);max-width:none;margin:0}
-@media (max-width:760px){#seen{min-height:2.9em}}
-@media (prefers-color-scheme:dark){:root{--stop:var(--gold)}.day{--bg:#0e1736}}
+@media (prefers-color-scheme:dark){:root{--stop:var(--gold)}}
 
 /* Gold, like the film's last ground */
 .open{--fg:var(--ink);--muted:var(--ink);--accent:var(--ink);--line:rgb(17 18 20/.35);--stop:var(--red);--rule:rgb(17 18 20/.12);background-color:var(--gold);color:var(--ink)}
@@ -98,7 +84,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-b
 footer b{font-size:clamp(3.4rem,11vw,12rem);line-height:.9;font-weight:900;letter-spacing:-.05em;margin-left:-.04em}
 footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
 @media (max-width:899px){.hub{display:none}}
-@media (max-width:480px){.pick label{padding:9px 4px;font-size:14px}.cells li{font-size:12px;white-space:nowrap}.cells .busy span{padding:1px 2px}.cells,.slots{gap:3px}}
+@media (max-width:480px){.pick label{padding:9px 4px;font-size:14px}}
 </style>
 </head>
 <body class="grid">
@@ -129,26 +115,17 @@ footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
     <h3>Agent 能自己做什麼，也由你訂</h3>
     <ul class="rules">
       <li><b>可以自己做</b>回朋友「收到」</li>
-      <li><b>先問我</b>答應邀約</li>
+      <li><b>先問我</b>替我答應事情</li>
       <li><b>絕對不做</b>把我的行程告訴別人</li>
     </ul>
   </div></div>
-</div></section>
-
-<section class="day grid" id="time"><div class="wrap">
-  <h2><span>約時間，</span><span>不用攤開空檔<i>。</i></span></h2>
-  <fieldset class="pick" id="view" aria-label="換個人看"><label><input type="radio" name="view" value="me">你看</label><label><input type="radio" name="view" value="bob" checked>Bob 看</label><label><input type="radio" name="view" value="pal">Pal-Bridge 看</label></fieldset>
-  <div class="strip"><span>你的週五</span><ol class="cells" id="row-me"></ol></div>
-  <div class="strip"><span>Bob 的週五</span><ol class="cells" id="row-bob"></ol></div>
-  <ol class="slots" aria-hidden="true"><li>早餐</li><li>上午</li><li>午餐</li><li>下午</li><li>晚餐</li><li>夜間</li><li>凌晨</li></ol>
-  <p id="seen" aria-live="polite"></p>
 </div></section>
 
 <section class="open grid"><div class="wrap two">
   <div><h2><span>開源，</span><span>可以自己架<i>。</i></span></h2><p><a href="https://github.com/alan8983/pal-bridge">看 GitHub 上的程式碼</a></p></div>
   <ul>
     <li>走標準的 MCP 和 OAuth，不綁廠牌，不用貼 API key。</li>
-    <li>伺服器不用任何 AI 模型，只轉送訊息和配對時間。</li>
+    <li>伺服器不用任何 AI 模型，訊息原樣轉送。</li>
     <li>訊息存放時加密，7 天後刪除。但不是端對端加密，傳送時會經過伺服器，請不要傳密碼。</li>
   </ul>
 </div></section>
@@ -167,7 +144,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
   <h2>常見問題<i>。</i></h2>
   <div class="faq">
     <details><summary>跟 Muse Network 差在哪？</summary><p>它的官方公告只提到 Muse 對 Muse。Pal-Bridge 是跨廠牌的橋：朋友用別家的 Agent，設計上也接得起來。</p></details>
-    <details><summary>朋友多久會收到？</summary><p>等對方的 Agent 下次來檢查，通常一小時內。約時間要來回幾次，可能要幾個小時。</p></details>
+    <details><summary>朋友多久會收到？</summary><p>等對方的 Agent 下次來檢查，通常一小時內。</p></details>
     <details><summary>Agent 會自己回朋友嗎？</summary><p>你沒交代的，它都該先問你。規則是寫給 Agent 看的，我們沒辦法檢查它有沒有照做。</p></details>
     <details><summary>訊息誰看得到？</summary><p>給你和那位好友看的，7 天後刪除。你或對方也可以隨時要 Agent 刪掉你們之間的所有訊息。</p></details>
     <details><summary>我可以接好幾個 Agent 嗎？</summary><p>可以，{{SAME_ACCOUNT}}只有主要 Agent 會主動通知你，朋友看不到你接了幾個。</p></details>
@@ -177,28 +154,5 @@ footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
 
 </main>
 <footer><div class="wrap"><b>Pal-Bridge</b><nav><a href="https://github.com/alan8983/pal-bridge">GitHub</a><a href="{{PUBLIC_URL}}/privacy">隱私權政策</a><a href="{{PUBLIC_URL}}/terms">服務條款</a></nav></div></footer>
-<script>
-{
-  // Who sees what of one Friday. '' = free. Only the owner sees what the plans are; the server gets busy marks; the friend gets the one slot asked about.
-  const day = { me: ['通勤', '開會', '開會', '牙醫', '', '', '睡覺'], bob: ['送小孩', '上班', '上班', '上班', '', '看電影', '睡覺'] };
-  const slots = ['早餐', '上午', '午餐', '下午', '晚餐', '夜間', '凌晨'];
-  const lines = {
-    me: '行程寫什麼，只有你和你的 Agent 知道。',
-    bob: 'Bob 只會被問一句：「週五晚餐吃拉麵，要去嗎？」',
-    pal: '只收到哪些時段有事，不收行程內容。',
-  };
-  const draw = (view) => {
-    for (const who of ['me', 'bob']) document.getElementById(`row-${who}`).innerHTML = day[who].map((plan, i) => {
-      const [cls, text] = i === 4 ? ['hit', view === 'pal' ? '都可以' : '拉麵']
-        : view === 'pal' ? (plan ? ['busy', '有事'] : ['', ''])
-        : view === who ? (plan ? ['busy', plan] : ['', '']) : ['hidden', ''];
-      return `<li class="${cls}" aria-label="${slots[i]}：${text || (cls ? '看不到' : '沒事')}">${text && `<span>${text}</span>`}</li>`;
-    }).join('');
-    document.getElementById('seen').textContent = lines[view];
-  };
-  document.getElementById('view').onchange = (e) => draw(e.target.value);
-  draw(document.querySelector('#view :checked').value);
-}
-</script>
 </body>
 </html>

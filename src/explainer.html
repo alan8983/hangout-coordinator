@@ -1,6 +1,6 @@
 <!-- The picture of how it works, on the landing page and the invite page. Storyboard: SCOPE.md 視覺化說明. No external requests.
-     The last shot of the launch film: two cut-paper people, a sun, a bridge. The deck of the bridge is one day: its seven spans are the seven slots.
-     Without JS or with reduced motion all six scenes show at once. -->
+     The last shot of the launch film: two cut-paper people, a sun, a bridge.
+     Without JS or with reduced motion all scenes show at once. -->
 <style>
 .pb{container-type:inline-size;overflow-x:clip}
 .pb-stage{--h:48cqi;position:relative;height:var(--h);overflow:hidden}
@@ -14,12 +14,7 @@
 .pb-hang{fill:none;stroke:var(--cobalt);stroke-width:9}
 .pb-tail{fill:none;stroke:var(--red);stroke-width:10;stroke-dasharray:.1 3;stroke-dashoffset:.1;opacity:0}
 .pb-mail{offset-path:path("M20 200Q540 -160 1060 200");offset-rotate:0deg;opacity:0}
-.pb-deck{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:0;padding:3px;list-style:none;background:var(--cobalt)}
-.pb-deck li{height:30px;display:grid;place-items:center;color:transparent;font-size:14px;font-weight:700;line-height:1;white-space:nowrap;transition:background-color .5s,color .5s}
-.pb:is([data-scene="5"],[data-scene="6"],.all) .pb-deck li{color:#fff}
-.pb[data-scene="5"] .pb-deck li:not(.dinner){background-color:#1c2b5e;color:#93a0cc}
-.pb[data-scene="5"] .pb-deck .dinner{background-color:#faf6ec;color:var(--ink)}
-.pb:is([data-scene="6"],.all) .pb-deck .dinner{background-color:var(--gold);color:var(--ink)}
+.pb-deck{height:18px;background:var(--cobalt)}
 .pb-ground{--fg:var(--paper);--muted:#b5b1a7;background:var(--grain) var(--ink);color:var(--paper);padding:18px 16px 12px;position:relative;margin-top:-1px}
 .pb-ends{display:flex;justify-content:space-between;margin-bottom:14px;font-weight:900;font-size:1.15rem;line-height:1.3}
 .pb-ends span span{font-weight:400;font-size:15px;color:var(--muted)}
@@ -36,8 +31,6 @@
 .pb-side .ask{display:flex;flex-wrap:wrap;gap:6px}
 .pb-side .ask span{padding:3px 14px;border:2px solid var(--paper)}
 .pb-side .ask span:first-child{background:var(--paper);color:var(--ink);font-weight:700}
-.pb-side .cal{background:var(--gold);color:var(--ink);font-weight:900;padding:8px 14px}
-.pb-side .cal small{display:block;font-size:14px;font-weight:400}
 .pb-line{grid-column:1/-1;margin:0;color:var(--muted);font-size:15px;line-height:1.55;min-height:4.8em}
 .pb-line b{display:block;color:var(--paper);font-weight:900;font-size:1.3rem}
 .pb-nav{display:flex;align-items:center;gap:2px;margin:6px 0 0 -8px}
@@ -51,7 +44,7 @@
 @container (min-width:760px){
   .pb-stage{--h:clamp(250px,25cqi,540px)}
   .pb-bridge{left:calc(var(--h)*.62);right:calc(var(--h)*.62)}
-  .pb-deck{gap:4px;padding:4px}.pb-deck li{height:36px;font-size:16px}
+  .pb-deck{height:36px}
   .pb-ground{padding:14px calc(100%/12) 18px}
   .pb:not(.all) .pb-scene{grid-template-columns:3fr 4fr 3fr;grid-template-rows:auto;gap:0}
   .pb:not(.all) .pb-line{grid-area:1/2;text-align:center;text-wrap:balance;padding:0 6%;min-height:0;margin-top:-6px}
@@ -59,7 +52,7 @@
   .pb:not(.all) .pb-line b{font-size:1.9rem;line-height:1.3;margin-bottom:4px}
   .pb-side p{font-size:16px}
   .pb-nav{justify-content:center;margin:10px 0 0}
-  .pb.all .pb-scenes{grid-template-columns:repeat(3,1fr)}
+  .pb.all .pb-scenes{grid-template-columns:repeat(2,1fr)}
 }
 .pb:not(.all) .pb-scenes{gap:0}
 .pb:not(.all) .pb-scene{grid-area:1/1;visibility:hidden}
@@ -68,14 +61,18 @@
   .pb.play .on .pb-side>*{animation:pb-in .45s var(--ease) both}
   .pb.play .on .pb-side>:nth-child(2){animation-delay:.5s}
   .pb.play .on .pb-side>:nth-child(3){animation-delay:.8s}
-  .pb.play[data-go=ab] .on .pb-side+.pb-side>*{animation-delay:2s}
-  .pb.play[data-go=ab] .on .pb-side+.pb-side>:nth-child(n+2){animation-delay:2.7s}
+  .pb.play .on .pb-side.to>*{animation-delay:2s}
+  .pb.play .on .pb-side.to>:nth-child(n+2){animation-delay:2.7s}
   .pb.play[data-go=ab] .pb-mail{animation:pb-mail 1.3s .8s cubic-bezier(.5,0,.3,1) both}
   .pb.play[data-go=ab] .pb-tail{animation:pb-tail 1.3s .8s cubic-bezier(.5,0,.3,1) both}
+  .pb.play[data-go=ba] .pb-mail{animation:pb-mail-back 1.3s .8s cubic-bezier(.5,0,.3,1) both}
+  .pb.play[data-go=ba] .pb-tail{animation:pb-tail-back 1.3s .8s cubic-bezier(.5,0,.3,1) both}
 }
 @keyframes pb-in{from{opacity:0;transform:translateY(8px)}}
 @keyframes pb-mail{0%{offset-distance:0%;opacity:0}6%,94%{opacity:1}100%{offset-distance:100%;opacity:0}}
 @keyframes pb-tail{0%{stroke-dashoffset:.1;opacity:0}6%,94%{opacity:1}100%{stroke-dashoffset:-.9;opacity:0}}
+@keyframes pb-mail-back{0%{offset-distance:100%;opacity:0}6%,94%{opacity:1}100%{offset-distance:0%;opacity:0}}
+@keyframes pb-tail-back{0%{stroke-dashoffset:-1;opacity:0}6%,94%{opacity:1}100%{stroke-dashoffset:0;opacity:0}}
 @media (prefers-color-scheme:dark){.pb{--pb-a-dot:#111214}}
 </style>
 <div class="pb all" id="how">
@@ -88,7 +85,7 @@
     <div class="pb-bridge">
       <svg viewBox="0 0 1080 200"><path class="pb-hang" d="M155 200V122M309 200V56M463 200V24M617 200V24M771 200V56M925 200V122"/><path class="pb-arch" d="M20 200Q540 -160 1060 200"/><path class="pb-end" d="M20 172L48 200L20 228L-8 200Z"/><path class="pb-end" d="M1060 172L1088 200L1060 228L1032 200Z"/><path class="pb-tail" pathLength="1" d="M20 200Q540 -160 1060 200"/>
         <g class="pb-mail"><rect x="-34" y="-23" width="68" height="46" fill="#faf6ec" stroke="#111214" stroke-width="6"/><path d="M-34 -23L0 6L34 -23" fill="none" stroke="#111214" stroke-width="6"/><circle cy="10" r="7" fill="#c4213c"/></g></svg>
-      <ol class="pb-deck"><li>早餐</li><li>上午</li><li>午餐</li><li>下午</li><li class="dinner">晚餐</li><li>夜間</li><li>凌晨</li></ol>
+      <div class="pb-deck"></div>
     </div>
   </div>
   <div class="pb-ground">
@@ -96,33 +93,23 @@
   <div class="pb-scenes">
     <div class="pb-scene" data-go="ab">
       <div class="pb-side"><p class="me">我想加 Bob 好友</p><p>把這條連結傳給 Bob</p></div>
-      <div class="pb-side"><p class="me">加入這個邀請</p><p>你和 Alan 成為好友了</p></div>
+      <div class="pb-side to"><p class="me">加入這個邀請</p><p>你和 Alan 成為好友了</p></div>
       <p class="pb-line"><b>加好友</b>一條連結加一位好友，7 天內有效。</p>
     </div>
     <div class="pb-scene" data-go="ab">
       <div class="pb-side"><p class="me">跟 Bob 說我週五到台北</p><p>傳給 Bob 了</p></div>
-      <div class="pb-side"><p>Alan 說：「我週五到台北」</p></div>
+      <div class="pb-side to"><p>Alan 說：「我週五到台北」</p></div>
       <p class="pb-line"><b>傳訊息</b>Bob 的 Agent 下次檢查時收到，通常一小時內。</p>
+    </div>
+    <div class="pb-scene" data-go="ba">
+      <div class="pb-side to"><p>Bob 說：「我去車站接你」</p></div>
+      <div class="pb-side"><p class="me">回 Alan：我去車站接你</p><p>傳給 Alan 了</p></div>
+      <p class="pb-line"><b>回訊息</b>Bob 交代了，Agent 才回。</p>
     </div>
     <div class="pb-scene" data-go="ab">
       <div class="pb-side"><p class="me">把那間拉麵店的網址傳給 Bob</p><p>傳了，等 Bob 同意</p></div>
-      <div class="pb-side"><p>Alan 傳來一個網址，要收嗎？</p><p class="ask"><span>收</span><span>不收</span></p></div>
+      <div class="pb-side to"><p>Alan 傳來一個網址，要收嗎？</p><p class="ask"><span>收</span><span>不收</span></p></div>
       <p class="pb-line"><b>決定收什麼</b>網址、多媒體、檔案，每位好友分開設。</p>
-    </div>
-    <div class="pb-scene" data-go="ab">
-      <div class="pb-side"><p class="me">約 Bob 吃那間拉麵</p><p>幫你問 Bob 了</p></div>
-      <div class="pb-side"><p>Alan 想約你吃拉麵</p><p class="me">好啊</p></div>
-      <p class="pb-line"><b>約 Bob</b>先說想做什麼，再找時間。只有 Bob 收得到。</p>
-    </div>
-    <div class="pb-scene">
-      <div class="pb-side"><p>週五晚餐跟 Bob 吃拉麵，要去嗎？</p><p class="ask"><span>我要去</span><span>略過</span></p></div>
-      <div class="pb-side"><p>週五晚餐跟 Alan 吃拉麵，要去嗎？</p><p class="ask"><span>我要去</span><span>略過</span></p></div>
-      <p class="pb-line"><b>對時間</b>Pal-Bridge 私下找兩邊都可以的時段，再各問一次。</p>
-    </div>
-    <div class="pb-scene">
-      <div class="pb-side"><p class="cal">週五晚餐 吃拉麵<small>跟 Bob</small></p></div>
-      <div class="pb-side"><p class="cal">週五晚餐 吃拉麵<small>跟 Alan</small></p></div>
-      <p class="pb-line"><b>約好了</b>兩邊的 Agent 各自寫進行事曆。</p>
     </div>
   </div>
   <div class="pb-nav"></div>
@@ -130,7 +117,7 @@
 </div>
 <script>
 (() => {
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; // all six scenes stay on screen
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; // all scenes stay on screen
   const el = document.getElementById('how'), scenes = [...el.querySelectorAll('.pb-scene')], nav = el.querySelector('.pb-nav');
   let now = 0, timer = 0;
   const show = (i) => {

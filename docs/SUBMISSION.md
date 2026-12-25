@@ -1,6 +1,6 @@
 # Pal-Bridge：Muse Connector Platform 送審資料（草稿）
 
-> 2026-12-23 改名並照 SCOPE v4 更新：主打 Phase 1（兩個人的橋）。平台規則那張表還是 2026-12-12 讀到的內容，送審前要重讀。
+> 2026-12-23 改名並照 SCOPE v4 更新：主打 Phase 1（兩個人的橋）；2026-12-26 約時間移到 Phase 2。平台規則那張表還是 2026-12-12 讀到的內容，送審前要重讀。
 
 依據：2026-12-12 讀過的 [Connector Guidelines](https://platform.muse.ai/docs)、[Policies](https://platform.muse.ai/policies)、[Terms](https://platform.muse.ai/terms)，三頁都不用登入。送審表單本身（platform.muse.ai 首頁）要登入才看得到，還沒看過。表單要英文的話，再照這份翻。
 
@@ -30,7 +30,7 @@
 | 欄位 | 內容 |
 |---|---|
 | 名稱 | Pal-Bridge |
-| 一句話 | 你用你的 AI 助理，朋友用別家的，Pal-Bridge 是中間那座橋：互相傳訊息，約時間不用攤開空檔。每位好友可以傳什麼給你，由你決定。 |
+| 一句話 | 你用你的 AI 助理，朋友用別家的，Pal-Bridge 是中間那座橋：互相傳訊息。每位好友可以傳什麼給你，由你決定。 |
 | 使用限制（要揭露） | 要有一位好友（邀請連結或自己邀請）才用得到；朋友要有支援自訂 MCP＋OAuth 的 Personal Agent（不限 Muse）；Agent 依排程來拿消息，訊息和邀約可能要一小時以上才送到 |
 | MCP 端點 | `https://tac-vm.duckdns.org/pal-bridge/mcp`（Streamable HTTP，stateless，JSON 回應） |
 | 協定版本 | 2025-06-18、2025-11-25 都支援（SDK 1.32） |

@@ -217,7 +217,7 @@ ${codeBox('已經接過別的 Agent')}</div>`;
 .pick{border:2px solid var(--line);background:var(--box);padding:0 14px}.pick[open]{border-color:var(--accent)}
 .pick input{width:100%}</style>
 <h1>連接 Pal-Bridge</h1>
-<p style="color:var(--fg)">${agent}想用你的身分連上 Pal-Bridge，跟朋友傳訊息、約時間。不認得就別同意。</p>
+<p style="color:var(--fg)">${agent}想用你的身分連上 Pal-Bridge，跟朋友互傳訊息。不認得就別同意。</p>
 <p>行事曆只傳哪些時段有事，不傳內容。</p>
 ${body}
 <p style="margin-top:16px"><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
