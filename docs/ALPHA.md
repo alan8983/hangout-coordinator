@@ -143,7 +143,7 @@ Muse 每小時才拉一次，所以回覆期限低於 2 小時的話，朋友可
 
 ## 備份
 
-筆電的 Windows 工作排程器每天 12:30 跑 `deploy/backup.sh`（工作名稱 `pal-bridge-backup`，當時沒開機就等開機後補跑），從 VM 抓一份加密的資料庫快照到 `D:\Backups\pal-bridge`，只留最新 7 份。結果記在同資料夾的 `backup.log`。
+筆電的 Windows 工作排程器每天 12:30 跑 `deploy/backup.sh`（工作名稱 `pal-bridge-backup`，當時沒開機就等開機後補跑），從 VM 抓一份加密的資料庫快照到 `D:\Backups\pal-bridge`，只留最新 7 份。結果記在同資料夾的 `backup.log`。失敗時筆電會跳出 Windows 通知；同一次也會查 Altare 那份，超過一天沒成功也會通知。
 
 第二份在 Altare 的 VM（`nl-ams05.altare.global:27383`，阿姆斯特丹，免費 Sandbox）：Oracle VM 的 crontab 每天台北 03:30 跑 `deploy/offsite.sh`，不靠筆電，送到 `/root/backup/pal-bridge`，一天一個檔，留 7 份。結果記在 Oracle VM 的 `~/pal-bridge-data/offsite.log`。金鑰 `pal-bridge-offsite` 登記在 Altare 控制台，不是 VM 裡的 `~/.ssh/authorized_keys`（Altare 的 SSH 入口不讀那個檔），所以沒辦法限制它只能寫入。要拿回備份，從 Oracle VM 用這把金鑰登入，或從 Altare 控制台進去。
 
