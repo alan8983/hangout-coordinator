@@ -14,7 +14,7 @@
    nano ~/pal-bridge-data/env     # 填 CONTACT_EMAIL=
    systemctl --user restart pal-bridge
    ```
-2. Alan 自己先走一次：接上 Muse → 傳一則訊息。Agent 現在還會問週模板、行事曆、要不要建圈子和盤點常互動的朋友，第一輪都可以先說不用。
+2. Alan 自己先走一次：接上 Muse → 傳一則訊息。Agent 不該問到每週時段、行事曆或圈子；問了就記下來。
 3. 請 Agent 替那位朋友產一條邀請連結（一條只能用一次，7 天內有效），自己傳給對方。用連結加入的人會變成你的好友。
 4. 先跟朋友講兩件事：設定文字只出現一次，貼完就好；要接第二個自己的 Agent 時，用同一個 Google 帳號登入。換一個 Google 帳號會變成兩個帳號。
 

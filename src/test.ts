@@ -163,15 +163,17 @@ try {
   const callA = await mcp(await login('Alan'));
   const start = (await callA('get_my_circles')).data;
   assert.deepEqual([start.circles, start.friends], [[], []]);
-  assert.match(start.next_steps[0], /Only for making plans.*set_weekly_pattern/, 'the weekly template is asked link1');
-  assert.match(start.next_steps.at(-1), /30 accounts[\s\S]*never send contacts[\s\S]*create_circle/, 'contact scan stays on the Agent side');
+  assert.match(start.next_steps[0], /new_invite_link/, 'someone new is asked whom to invite');
+  const asksForPlans = /calendar|set_weekly_pattern|set_anchors|messaging apps/;
+  assert.doesNotMatch(start.next_steps.join(' '), asksForPlans, 'connecting asks for nothing that only plans need');
   const created = await callA('create_circle', { name: '大學同學' });
   const newLink = async (args: object = {}) => (await callA('new_invite_link', { circle_id: created.data.circle_id, ...args })).data.invite_url as string;
   assert.ok((await callA('new_invite_link', { agent_invite_code: 'AB-12' })).error, 'a code needs its agent');
   assert.ok((await callA('new_invite_link', { agent: 'claude', agent_invite_code: 'https://x.example/a' })).error, 'a code, not a link');
   const link1 = await newLink({ agent: 'claude', agent_invite_code: 'AB-12' });
   const invite = (await newLink()).split('/join/')[1];
-  assert.match(created.data.next_steps.at(-1), /get_updates[\s\S]*new_wish[\s\S]*report_calendar[\s\S]*週對話/, 'three schedules');
+  assert.match(created.data.next_steps.at(-1), /get_updates[\s\S]*new_wish/, 'the hourly check');
+  assert.doesNotMatch(created.data.next_steps.join(' '), asksForPlans);
   const work = (await callA('create_circle', { name: '同事' })).data;
 
   const joinPage = await (await fetch(link1)).text();
@@ -205,7 +207,9 @@ try {
   assert.equal((await fetch(`${BASE}/mcp`, { method: 'POST', headers: { authorization: 'Bearer hc_wrong' } })).status, 401);
 
   const pattern = [{ weekday: 'fri', slots: ['dinner', 'night'] }, { weekday: 'sat', slots: ['lunch', 'afternoon', 'dinner'] }];
-  for (const call of [callA, callB, callC]) assert.equal((await call('set_weekly_pattern', { pattern })).error, null);
+  assert.doesNotMatch((await callB('get_my_circles')).data.next_steps.join(' '), asksForPlans, 'nor does having a friend');
+  for (const call of [callA, callB]) assert.equal((await call('set_weekly_pattern', { pattern })).error, null);
+  assert.match((await callC('set_weekly_pattern', { pattern })).data.next_steps.at(-1), /get_updates[\s\S]*report_calendar[\s\S]*週對話/, 'people who make plans get all three schedules');
   assert.doesNotMatch((await callC('get_my_settings')).data.next_steps.join(' '), /set_weekly_pattern/);
   assert.equal((await callA('set_anchors', { home: '板橋', work: '南京復興' })).error, null);
 
@@ -241,6 +245,7 @@ try {
   const direct = await callB('add_wish', { ...base, max_people: 2, text: '吃晚餐', person_ids: [alanId] });
   assert.equal(direct.error, null);
   assert.deepEqual([direct.data.wish.circles, direct.data.wish.asked], [[], ['Alan']]);
+  assert.match(direct.data.next_steps.join(' '), /report_calendar/, 'the first plan asks for what is still missing');
   assert.ok((await callA('get_updates')).data.updates.some((x: any) => x.message === 'Bella 想約你：吃晚餐' && x.wish.asked_you));
   assert.ok(!JSON.stringify((await callC('get_wish_pool')).data).includes('吃晚餐'));
   assert.ok((await callB('add_wish', { ...base, text: 'x', person_ids: ['not-a-friend'] })).error);
