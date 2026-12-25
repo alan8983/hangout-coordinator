@@ -78,10 +78,11 @@ function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string
   const open = inv.agent ?? 'muse';
   const link = (a: typeof AGENTS[number]) => `<a href="${a.url}">${a.name}</a>`;
   page(res, 200, '朋友邀你接上 Pal-Bridge', `<style>
-main{max-width:1080px}
+main{max-width:1120px}
+h1{font-size:clamp(2.3rem,5vw,3.8rem);line-height:1.12}
 @media (min-width:900px){.invite{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:start}.invite>:first-child{position:sticky;top:24px}main{padding-top:56px}.invite h2:first-child{margin-top:0}}
 </style>
-<h1>朋友邀你接上 Pal-Bridge</h1>
+<h1><span>朋友邀你接上</span> <span>Pal-Bridge</span></h1>
 <p>你用你的 Agent，朋友用朋友的，也能互相傳訊息、約時間。</p>
 <div class="invite"><div>${EXPLAINER}</div>
 <div><h2 id="join">把這句話貼給你的 Agent</h2>

@@ -7,92 +7,113 @@
 <meta name="description" content="Pal-Bridge 把不同人的 AI Agent 接起來。互相傳訊息、約時間，每位好友能傳什麼由你決定。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300&family=Noto+Sans+TC:wght@400;600&family=Noto+Serif+TC:wght@300&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 {{CSS}}
-:root{--display:"Fraunces","Noto Serif TC",serif;--display-weight:300;--text:"Noto Sans TC",system-ui,sans-serif}
+:root{--text:"Inter Tight","Noto Sans TC",system-ui,sans-serif;--gut:20px}
+@media (min-width:900px){:root{--gut:calc(100%/12)}}
 main{max-width:none;padding:0}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-h1{font-size:clamp(1.7rem,5.4vw,3.8rem);line-height:1.32;margin:0}
-h1 span,h2 span{display:inline-block}
-h2{font-size:clamp(1.7rem,3.6vw,2.6rem);line-height:1.38;margin:0 0 16px}
-section{padding:clamp(56px,9vw,112px) 0}
+/* Twelve columns, left visible; the content starts on the second line */
+@media (min-width:900px){.grid{background-image:repeating-linear-gradient(90deg,transparent 0 calc(100%/12 - 1px),var(--rule) calc(100%/12 - 1px) calc(100%/12)),var(--grain)}}
+@media (prefers-color-scheme:dark){:root{--stop:var(--gold)}}
+.wrap{padding:0 var(--gut)}
+h1 i,h2 i{font-style:normal;color:var(--stop,var(--red))}
+h1{font-size:clamp(2.7rem,7.6vw,9rem);line-height:1.08;letter-spacing:-.045em;margin:0}
+h2{font-size:clamp(2.2rem,5.2vw,6rem);line-height:1.12;letter-spacing:-.04em;margin:0 0 clamp(24px,4vw,56px)}
+h3{font-size:1.15rem;font-weight:900;margin:0 0 8px}
+section{padding:clamp(56px,8vw,120px) 0}
+p{max-width:34em}
 
-.top{padding-top:22px;padding-bottom:8px}
-.brand{display:inline-flex;align-items:center;gap:10px;font:300 1.35rem/1 var(--display);color:var(--fg);text-decoration:none}
-.brand svg{width:34px;height:20px;fill:none;stroke:var(--clay);stroke-width:2.2;stroke-linecap:round}
+.top{position:relative;padding-top:20px;padding-bottom:0}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:900;font-size:1.3rem;line-height:1;letter-spacing:-.03em;color:var(--fg);text-decoration:none}
+.brand svg{width:38px;height:22px;fill:none;stroke:var(--accent);stroke-width:4}
+/* Printer's registration marks, in the empty outer columns */
+.reg{display:none}
+@media (min-width:900px){.reg{display:block;position:absolute;top:18px;width:30px;height:30px;fill:none;stroke:var(--fg);stroke-width:1.5}.reg.l{left:24px}.reg.r{right:24px}}
 
-.hero{padding:clamp(20px,4vw,44px) 0 clamp(48px,7vw,80px);text-align:center}
-.hero .go{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 20px;margin:24px 0 clamp(24px,4vw,40px)}
-.hero .go p{margin:0;font-size:15px;text-wrap:balance}
-.hero .pb{text-align:left}
+.hero{padding:clamp(20px,2.4vw,40px) 0 0}
+.say1{display:grid;gap:24px;margin-bottom:clamp(20px,1vw,40px)}
+.go p{margin:0 0 14px;color:var(--fg);font-weight:900;font-size:clamp(1.1rem,1.75vw,1.7rem);line-height:1.3;letter-spacing:-.02em}
+.go .btn+p{margin:12px 0 0;font-weight:400;font-size:14.5px;line-height:1.5;letter-spacing:0;color:var(--muted)}
+@media (min-width:900px){.say1{grid-template-columns:7fr 3fr;gap:0;align-items:end}.go{padding-left:12px}}
 
-.two{display:grid;gap:32px}
-@media (min-width:900px){.two{grid-template-columns:5fr 7fr;gap:72px}}
+.two{display:grid;gap:36px}
+@media (min-width:900px){.two{grid-template-columns:4fr 6fr;gap:0}.two>:first-child{padding-right:calc(100%/10*.6)}}
 
 /* Radio groups drawn as one bar */
-.pick{display:flex;border:0;margin:0;padding:4px;background:var(--soft);border-radius:999px;min-width:0}
-.pick label{flex:1;position:relative;cursor:pointer;text-align:center;border-radius:999px;padding:8px 12px;font-size:14.5px;line-height:1.4;white-space:nowrap;color:var(--muted);transition:background .3s var(--ease),color .3s}
+.pick{display:flex;gap:3px;border:0;margin:0;padding:3px;background:var(--fg);min-width:0}
+.pick label{flex:1;position:relative;cursor:pointer;text-align:center;padding:9px 12px;font-size:15px;line-height:1.4;white-space:nowrap;background:var(--bg);color:var(--fg);transition:background-color .15s,color .15s}
+.pick label:hover{background:var(--soft)}
 .pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
-.pick label:has(:checked){background:var(--box);color:var(--fg);font-weight:600;box-shadow:0 1px 5px rgb(30 26 23/.12)}
-.pick label:has(:focus-visible){outline:2px solid var(--clay);outline-offset:2px}
+.pick label:has(:checked){background:var(--fg);color:var(--bg);font-weight:700}
+.pick label:has(:focus-visible){outline:3px solid var(--accent);outline-offset:3px;z-index:1}
 
-.kind{padding:20px 0;border-top:1px solid var(--line);display:grid;gap:12px}
-.kind:last-child{border-bottom:1px solid var(--line)}
+.kind{padding:22px 0;border-top:3px solid var(--fg);display:grid;gap:12px}
 .kind>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
-.kind .pick{flex:0 1 330px}
+.kind b{font-size:1.15rem;font-weight:900}
+.kind .pick{flex:0 1 340px}
 .kind p{margin:0;display:none}
 .kind:has([value=always]:checked) .always,.kind:has([value=ask]:checked) .ask1,.kind:has([value=never]:checked) .never{display:block}
 .rules{margin:0;padding:0;list-style:none}
 .rules li{padding:10px 0;border-top:1px solid var(--line);color:var(--muted)}
-.rules b{display:inline-block;width:6.2em;color:var(--fg);font-weight:600}
+.rules b{display:inline-block;width:6.2em;color:var(--fg);font-weight:700}
 
-.day{padding-top:0}
-.day .pick{max-width:440px;margin:0 0 28px}
-.strip+.strip{margin-top:18px}
-.strip>span{font-weight:600}
-.cells{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 0;padding:0;list-style:none}
-.cells li{height:68px;display:grid;place-items:center;font-size:clamp(12px,1.5vw,15px);background:var(--box);border:1px solid var(--line);transition:background .4s var(--ease),color .4s}
-.cells li:first-child{border-radius:16px 0 0 16px}.cells li:last-child{border-radius:0 16px 16px 0}
-.cells .busy{border-color:transparent;background:repeating-linear-gradient(135deg,var(--soft) 0 6px,var(--hatch) 6px 7.5px)}
-.cells .busy span{background:var(--soft);border-radius:6px;padding:1px 6px}
-.cells .hidden{background:var(--hatch);border-color:transparent}
-.cells .hit{background:var(--clay);border-color:transparent;color:var(--on-clay);font-weight:600}
-.slots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 20px;padding:0;list-style:none;text-align:center;font-size:clamp(12px,1.5vw,15px);color:var(--muted)}
-#seen{font-size:1.1rem;color:var(--fg);min-height:3.4em}
+/* Navy, like the crossing in the film */
+.day{--bg:var(--navy);--fg:var(--paper);--muted:#b9bccb;--soft:#2a3769;--accent:#9db1ff;--stop:var(--gold);--rule:rgb(239 233 220/.09);background-color:var(--bg);color:var(--fg)}
+.day .pick{max-width:460px;margin:0 0 32px}
+.strip+.strip{margin-top:22px}
+.strip>span{font-weight:900;font-size:1.15rem}
+.cells{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 0;padding:0;list-style:none}
+.cells li{height:clamp(56px,7vw,112px);display:grid;place-items:center;font-size:clamp(13px,1.5vw,19px);font-weight:700;color:var(--ink);background:var(--paper)}
+.cells .busy{--dot:rgb(17 18 20/.55);background:var(--dots),var(--paper)}
+.cells .busy span{background:var(--paper);padding:2px 7px}
+.cells .hidden{--dot:#6c78a6;background:var(--dots),transparent}
+.cells .hit{background:var(--gold);font-weight:900}
+.slots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0 28px;padding:0;list-style:none;text-align:center;font-size:clamp(13px,1.4vw,17px);color:var(--muted)}
+#seen{font-size:clamp(1.15rem,1.9vw,1.7rem);line-height:1.45;font-weight:700;color:var(--fg);max-width:none;margin:0}
+@media (max-width:760px){#seen{min-height:2.9em}}
 
-.open{background:#1e1a17;color:#f3ede3}
-.open p,.open li{color:#c9beb1}
+/* Gold, like the film's last ground */
+.open{--fg:var(--ink);--muted:var(--ink);--accent:var(--ink);--line:rgb(17 18 20/.35);--stop:var(--paper);--rule:rgb(17 18 20/.12);background-color:var(--gold);color:var(--ink)}
 .open ul{margin:0;padding:0;list-style:none}
-.open li{padding:16px 0;border-top:1px solid #443b34}
-.open li:first-child{border:0;padding-top:4px}
-.open a{color:#f3ede3}
+.open li{padding:18px 0;border-top:3px solid var(--ink);font-size:1.1rem;font-weight:700;line-height:1.6}
+.open h2{margin-bottom:24px}
+
+#join .agents{margin-top:6px}
+.hub{display:block;width:100%;max-width:460px;margin:36px 0 0;overflow:visible}
+.hub text{font:900 21px var(--text);fill:var(--fg);text-anchor:middle}
+.hub .to{fill:none;stroke:var(--accent);stroke-width:12}
+.hub .to.maybe{stroke-dasharray:5 13;stroke-width:6}
+.hub .sh{fill:url(#hub-dots)}
 
 #faq{padding-top:0}
-.faq{columns:2;column-gap:56px}
+.faq{columns:2;column-gap:calc(100%/10)}
 .faq details{break-inside:avoid;border-top:1px solid var(--line)}
 @media (max-width:760px){.faq{columns:1}}
-footer{border-top:1px solid var(--line);padding:24px 0 40px}
-footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px}
-@media (max-width:480px){.pick label{padding:8px 4px;font-size:13.5px}.cells li{height:56px}.cells .busy span{padding:1px 3px}.cells,.slots{gap:3px}}
+
+footer{--fg:var(--paper);--muted:#b5b1a7;--accent:var(--gold);background:var(--grain) var(--ink);color:var(--paper);padding:clamp(32px,4vw,64px) 0}
+footer .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:20px 40px}
+footer b{font-size:clamp(3.4rem,11vw,12rem);line-height:.9;font-weight:900;letter-spacing:-.05em;margin-left:-.04em}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
+@media (max-width:480px){.pick label{padding:9px 4px;font-size:14px}.cells .busy span{padding:1px 3px}.cells,.slots{gap:3px}}
 </style>
 </head>
-<body>
-<header class="top wrap">
-  <a class="brand" href="#top"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M2 17Q17 -12 32 17M2 17H32M12 17V6M22 17V6"/></svg>Pal-Bridge</a>
+<body class="grid">
+<header class="top wrap"><svg class="reg l" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="8"/><path d="M0 15H30M15 0V30"/></svg><svg class="reg r" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="8"/><path d="M0 15H30M15 0V30"/></svg>
+  <a class="brand" href="#top"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M2 18Q17 -10 32 18M0 18H34"/></svg>Pal-Bridge</a>
 </header>
 <main id="top">
 
-<section class="hero"><div class="wrap">
-  <h1><span>你用你的 Agent，</span><span>朋友用朋友的。</span><br><span>Pal-Bridge&nbsp;</span><span>把兩邊接起來。</span></h1>
-  <div class="go"><a class="btn" href="#join">接上我的 Agent</a>
-  <p>Muse 已實測，Claude、ChatGPT、Gemini、Grok 設計上支援。</p></div>
+<section class="hero">
+  <div class="wrap say1"><h1><span>你用你的 Agent，</span><br><span>朋友用朋友的<i>。</i></span></h1>
+  <div class="go"><p>Pal-Bridge 把兩邊接起來。</p><a class="btn" href="#join">接上我的 Agent</a>
+  <p>Muse 已實測，Claude、ChatGPT、Gemini、Grok 設計上支援。</p></div></div>
   {{EXPLAINER}}
-</div></section>
+</section>
 
-<section id="allow"><div class="wrap two">
-  <div>
-    <h2><span>每位好友能傳什麼，</span><span>由你決定</span></h2>
+<section id="allow"><div class="wrap">
+  <h2><span>每位好友能傳什麼，</span><span>由你決定<i>。</i></span></h2>
+  <div class="two"><div>
     <p>純文字一律送達。其他的，你沒選之前都會先問你。</p>
     <p>Agent 能自己做什麼，也由你訂：</p>
     <ul class="rules">
@@ -108,11 +129,11 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px}
       <p class="always">直接收到照片、影片的連結。</p><p class="ask1">Agent 先問你：「Bob 傳來一張照片，要收嗎？」</p><p class="never">不會送到，Bob 會知道你不收多媒體。</p></div>
     <div class="kind"><div><b>Bob 傳檔案</b><fieldset class="pick" aria-label="檔案"><label><input type="radio" name="file" value="always">永遠許可</label><label><input type="radio" name="file" value="ask">逐條許可</label><label><input type="radio" name="file" value="never" checked>禁止</label></fieldset></div>
       <p class="always">直接收到檔案的連結。</p><p class="ask1">Agent 先問你：「Bob 傳來一個檔案，要收嗎？」</p><p class="never">不會送到，Bob 會知道你不收檔案。</p></div>
-  </div>
+  </div></div>
 </div></section>
 
-<section class="day" id="time"><div class="wrap">
-  <h2><span>約時間，</span><span>不用攤開空檔</span></h2>
+<section class="day grid" id="time"><div class="wrap">
+  <h2><span>約時間，</span><span>不用攤開空檔<i>。</i></span></h2>
   <fieldset class="pick" id="view" aria-label="換個人看"><label><input type="radio" name="view" value="me">你看</label><label><input type="radio" name="view" value="bob" checked>Bob 看</label><label><input type="radio" name="view" value="pal">Pal-Bridge 看</label></fieldset>
   <div class="strip"><span>你的週五</span><ol class="cells" id="row-me"></ol></div>
   <div class="strip"><span>Bob 的週五</span><ol class="cells" id="row-bob"></ol></div>
@@ -120,8 +141,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px}
   <p id="seen" aria-live="polite"></p>
 </div></section>
 
-<section class="open"><div class="wrap two">
-  <div><h2><span>開源，</span><span>可以自己架</span></h2><p><a href="https://github.com/alan8983/pal-bridge">看 GitHub 上的程式碼</a></p></div>
+<section class="open grid"><div class="wrap two">
+  <div><h2><span>開源，</span><span>可以自己架<i>。</i></span></h2><p><a href="https://github.com/alan8983/pal-bridge">看 GitHub 上的程式碼</a></p></div>
   <ul>
     <li>走標準的 MCP 和 OAuth，不綁廠牌，不用貼 API key。</li>
     <li>伺服器不用任何 AI 模型，只轉送訊息和配對時間。</li>
@@ -129,17 +150,18 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px}
   </ul>
 </div></section>
 
-<section id="join"><div class="wrap two">
-  <div>
-    <h2>接上你的 Agent</h2>
+<section id="join"><div class="wrap">
+  <h2><span>接上你的</span><span>&nbsp;Agent<i>。</i></span></h2>
+  <div class="two"><div>
     <p>選你用的那一家，把那句話貼給它，照畫面按同意，再{{LOGIN_STEP}}。</p>
     <p>接好後跟它說「我要邀朋友」，它會給你一條連結，傳給朋友就好。</p>
+    <svg class="hub" viewBox="0 0 500 450" role="img" aria-label="五家 Agent 接到 Pal-Bridge：Muse 是實線，已實測；其他四家是虛線，設計上支援"><defs><pattern id="hub-dots" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="4" cy="4" r="2.4" fill="var(--fg)"/></pattern></defs><path class="to" d="M250 235L250 70"/><path class="to maybe" d="M250 235L419 184"/><path class="to maybe" d="M250 235L355 368"/><path class="to maybe" d="M250 235L145 368"/><path class="to maybe" d="M250 235L81 184"/><polygon class="sh" points="314,79 283,116 250,126 215,116 181,78 195,51 217,17 272,28 319,48" transform="translate(9 9)"/><polygon points="314,79 283,116 250,126 215,116 181,78 195,51 217,17 272,28 319,48" fill="#5e9bea"/><text x="250" y="77" style="fill:#111214">Muse</text><polygon class="sh" points="483,197 458,215 419,230 387,225 360,202 357,155 397,130 442,130 470,158" transform="translate(9 9)"/><polygon points="483,197 458,215 419,230 387,225 360,202 357,155 397,130 442,130 470,158" fill="#e0875f"/><text x="419" y="191" style="fill:#111214">Claude</text><polygon class="sh" points="424,390 392,417 358,418 323,406 294,373 306,337 341,309 365,320 413,348" transform="translate(9 9)"/><polygon points="424,390 392,417 358,418 323,406 294,373 306,337 341,309 365,320 413,348" fill="#3dae93"/><text x="355" y="375" style="fill:#111214">ChatGPT</text><polygon class="sh" points="203,386 195,406 140,419 114,412 77,369 92,350 120,327 170,325 200,343" transform="translate(9 9)"/><polygon points="203,386 195,406 140,419 114,412 77,369 92,350 120,327 170,325 200,343" fill="#a48ae6"/><text x="145" y="375" style="fill:#111214">Gemini</text><polygon class="sh" points="149,188 130,223 89,237 48,226 11,185 17,157 54,137 111,133 139,145" transform="translate(9 9)"/><polygon points="149,188 130,223 89,237 48,226 11,185 17,157 54,137 111,133 139,145" fill="#8d93a1"/><text x="81" y="191" style="fill:#111214">Grok</text><path d="M250 201L284 235L250 269L216 235Z" fill="var(--fg)"/><path d="M250 220L265 235L250 250L235 235Z" fill="var(--bg)"/></svg>
   </div>
-  <div>{{AGENTS}}</div>
+  <div>{{AGENTS}}</div></div>
 </div></section>
 
 <section id="faq"><div class="wrap">
-  <h2>常見問題</h2>
+  <h2>常見問題<i>。</i></h2>
   <div class="faq">
     <details><summary>跟 Muse Network 差在哪？</summary><p>它的官方公告只提到 Muse 對 Muse。Pal-Bridge 是跨廠牌的橋：朋友用別家的 Agent，設計上也接得起來。</p></details>
     <details><summary>朋友多久會收到？</summary><p>等對方的 Agent 下次來檢查，通常一小時內。約時間要來回幾次，可能要幾個小時。</p></details>
@@ -151,7 +173,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px}
 </div></section>
 
 </main>
-<footer><div class="wrap"><a href="https://github.com/alan8983/pal-bridge">GitHub</a><a href="{{PUBLIC_URL}}/privacy">隱私權政策</a><a href="{{PUBLIC_URL}}/terms">服務條款</a></div></footer>
+<footer><div class="wrap"><b>Pal-Bridge</b><nav><a href="https://github.com/alan8983/pal-bridge">GitHub</a><a href="{{PUBLIC_URL}}/privacy">隱私權政策</a><a href="{{PUBLIC_URL}}/terms">服務條款</a></nav></div></footer>
 <script>
 {
   // Who sees what of one Friday. '' = free. Only the owner sees what the plans are; the server gets busy marks; the friend gets the one slot asked about.

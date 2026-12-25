@@ -31,7 +31,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const COOKIE = 'hc_browser', LOGIN_COOKIE = 'hc_login';
 const googleOn = () => !!(config.googleClientId && config.googleClientSecret);
-const INPUT = 'style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg)"';
+const INPUT = 'style="font:inherit;padding:10px;border:1px solid var(--fg);background:var(--box);color:var(--fg)"';
 
 const cookie = (req: IncomingMessage, name: string) =>
   (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(name + '='))?.slice(name.length + 1);
@@ -214,7 +214,7 @@ ${form(`<p><input name="name" required maxlength="20" placeholder="朋友怎麼�
 <p><button class="btn">同意並連接</button></p>`)}</details>
 ${codeBox('已經接過別的 Agent')}</div>`;
   page(res, 200, '連接 Pal-Bridge', `<style>.picks{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:start;margin-bottom:16px}
-.pick{border:1.5px solid var(--line);border-radius:12px;background:var(--box);padding:0 14px}.pick[open]{border-color:var(--accent)}
+.pick{border:2px solid var(--line);background:var(--box);padding:0 14px}.pick[open]{border-color:var(--accent)}
 .pick summary{cursor:pointer;font-weight:700;padding:14px 0}.pick input{width:100%}</style>
 <h1>連接 Pal-Bridge</h1>
 <p>你的 AI 助理想連接 Pal-Bridge，跟朋友的 AI 助理傳訊息、約時間。行事曆只會交出你哪些時段有事，不會交出內容。</p>

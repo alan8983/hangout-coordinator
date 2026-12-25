@@ -1,31 +1,40 @@
-/* Shared by every page (web.ts puts it inline). "Quiet Daylight": paper, ink, clay, sage. No external requests here; landing.html adds the web fonts. */
-:root{color-scheme:light dark;--bg:#f7f3ec;--fg:#1e1a17;--muted:#6b6259;--line:#e0d7c6;--box:#fffdf9;--soft:#efe9df;--accent:#3f6153;--clay:#b94f29;--clay-h:#9f4120;--on-clay:#fffdf9;--hatch:#d8cfc2;--ease:cubic-bezier(.22,1,.36,1)}
-@media (prefers-color-scheme:dark){:root{--bg:#171412;--fg:#f3ede3;--muted:#ab9f93;--line:#3a332d;--box:#221e1a;--soft:#2c2622;--accent:#9cc2b1;--clay:#e58a62;--clay-h:#f09d78;--on-clay:#1e1208;--hatch:#453d36}}
+/* Shared by every page (web.ts puts it inline). The look of the launch film: Swiss grid and heavy grotesque type, halftone print, cut-paper silhouettes.
+   Each colour has one job: cobalt = Alan, the bridge, what you press. red = Bob, a message on its way, the full stop. gold = the time that fits.
+   No external requests here; landing.html adds the web fonts. */
+:root{color-scheme:light dark;--paper:#efe9dc;--ink:#111214;--cobalt:#2b50ec;--red:#c4213c;--gold:#efa418;--navy:#16224a;
+--bg:var(--paper);--fg:var(--ink);--muted:#55524b;--line:#c9c2b2;--box:#faf6ec;--soft:#e2dac9;--accent:var(--cobalt);--alan:var(--ink);--dot:var(--fg);--rule:rgb(17 18 20/.1);
+--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .09 0 0 0 0 .08 0 0 0 .34 -.12'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+--ease:cubic-bezier(.22,1,.36,1)}
+@media (prefers-color-scheme:dark){:root{--bg:var(--navy);--fg:var(--paper);--muted:#b9bccb;--line:#3b4874;--box:#1f2d5c;--soft:#263463;--accent:#9db1ff;--alan:#5f7dff;--rule:rgb(239 233 220/.09)}}
+/* Halftone. Set on the elements that use it, so each can bring its own --dot. */
+.say,.cells li{--dots:radial-gradient(circle,var(--dot) 1.7px,transparent 2.1px) 0 0/8px 8px,radial-gradient(circle,var(--dot) 1.7px,transparent 2.1px) 4px 4px/8px 8px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 var(--text,system-ui,-apple-system,"Noto Sans TC",sans-serif);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--grain) var(--bg);color:var(--fg);font:16px/1.7 var(--text,system-ui,-apple-system,"Noto Sans TC",sans-serif);-webkit-font-smoothing:antialiased}
 main{max-width:660px;margin:0 auto;padding:32px 16px 64px}
-h1,h2{font-family:var(--display,inherit);font-weight:var(--display-weight,600);text-wrap:balance}
-h1{font-size:1.9rem;line-height:1.3;margin:0 0 10px}
-h2{font-size:1.35rem;line-height:1.4;margin:32px 0 10px}
+h1,h2{font-family:var(--display,inherit);font-weight:900;letter-spacing:-.02em;text-wrap:balance}
+h1 span,h2 span{display:inline-block}
+h1{font-size:2.1rem;line-height:1.2;margin:0 0 12px}
+h2{font-size:1.35rem;line-height:1.35;margin:36px 0 10px}
 p{color:var(--muted);margin:0 0 12px}
 a{color:var(--accent);text-underline-offset:3px}
-:focus-visible{outline:2px solid var(--clay);outline-offset:3px;border-radius:6px}
-.btn{display:inline-flex;align-items:center;justify-content:center;background:var(--clay);color:var(--on-clay);border:0;border-radius:999px;padding:13px 24px;font:600 15px/1.2 inherit;font-family:inherit;text-decoration:none;cursor:pointer;transition:background .2s}
-.btn:hover{background:var(--clay-h)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;background:var(--cobalt);color:#fff;border:0;border-radius:0;padding:15px 26px;font-family:inherit;font-size:16px;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer;transition:background .15s,color .15s}
+.btn:hover{background:var(--fg);color:var(--bg)}
 
 /* The sentence to paste, and the list of Agents (invite page and landing page) */
-.say{background:var(--box);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin:0 0 12px;color:var(--fg);overflow-wrap:anywhere;user-select:all}
-.agents{margin:20px 0;border-top:1px solid var(--line)}
+.say{position:relative;z-index:0;background:var(--box);padding:18px 20px;margin:0 10px 26px 0;color:var(--fg);overflow-wrap:anywhere;user-select:all}
+.say::before{content:"";position:absolute;z-index:-1;inset:0;background:var(--box)}
+.say::after{content:"";position:absolute;z-index:-2;inset:10px -10px -10px 10px;background:var(--dots)}
+.agents{margin:20px 0;border-top:3px solid var(--fg)}
 .agents details{border-bottom:1px solid var(--line)}
 summary{cursor:pointer}
-.agents summary,.faq summary{display:flex;align-items:baseline;gap:12px;padding:14px 4px;font-weight:600;list-style:none}
+.agents summary,.faq summary{display:flex;align-items:baseline;gap:12px;padding:14px 0;font-weight:700;list-style:none}
 .agents summary::-webkit-details-marker,.faq summary::-webkit-details-marker{display:none}
-.agents summary::after,.faq summary::after{content:"+";margin-left:auto;color:var(--muted);font-weight:400;font-size:1.25rem;line-height:1}
+.agents summary::after,.faq summary::after{content:"+";margin-left:auto;font-weight:700;font-size:1.35rem;line-height:1}
 [open]>summary::after{content:"−"}
 .agents summary small{font-size:.85rem;font-weight:400;color:var(--muted)}
-.agents summary .ok{color:var(--accent);font-weight:600}
-.agents details>:not(summary){margin-left:4px;margin-right:4px}
+.agents summary .ok{color:var(--accent);font-weight:700}
 .agents details>:last-child{margin-bottom:20px}
 .agents code{overflow-wrap:anywhere;user-select:all}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
