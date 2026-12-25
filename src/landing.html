@@ -15,7 +15,6 @@
 main{max-width:none;padding:0}
 /* Twelve columns, left visible; the content starts on the second line */
 @media (min-width:900px){.grid{background-image:repeating-linear-gradient(90deg,transparent 0 calc(100%/12 - 1px),var(--rule) calc(100%/12 - 1px) calc(100%/12)),var(--grain)}}
-@media (prefers-color-scheme:dark){:root{--stop:var(--gold)}}
 .wrap{padding:0 var(--gut)}
 h1 i,h2 i{font-style:normal;color:var(--stop,var(--red))}
 h1{font-size:clamp(2.7rem,7.6vw,9rem);line-height:1.08;letter-spacing:-.045em;margin:0}
@@ -34,11 +33,13 @@ p{max-width:34em}
 .hero{padding:clamp(20px,2.4vw,40px) 0 0}
 .say1{display:grid;gap:24px;margin-bottom:clamp(20px,1vw,40px)}
 .go p{margin:0 0 14px;color:var(--fg);font-weight:900;font-size:clamp(1.1rem,1.75vw,1.7rem);line-height:1.3;letter-spacing:-.02em}
-.go .btn+p{margin:12px 0 0;font-weight:400;font-size:14.5px;line-height:1.5;letter-spacing:0;color:var(--muted)}
 @media (min-width:900px){.say1{grid-template-columns:7fr 3fr;gap:0;align-items:end}.go{padding-left:12px}}
 
 .two{display:grid;gap:36px}
-@media (min-width:900px){.two{grid-template-columns:4fr 6fr;gap:0}.two>:first-child{padding-right:calc(100%/10*.6)}}
+@media (min-width:900px){.two{grid-template-columns:4fr 6fr;gap:0}.two>:first-child,.own{padding-right:calc(100%/10*.6)}
+  /* On a phone the Agent's own rules come after the switches; here they sit under the text, level with the last switch */
+  .kinds{grid-area:1/2/3}.own{grid-area:2/1;align-self:end}}
+.two>:first-child,.two>:first-child p{font-size:1.1rem;color:var(--fg)}
 
 /* Radio groups drawn as one bar */
 .pick{display:flex;gap:3px;border:0;margin:0;padding:3px;background:var(--fg);min-width:0}
@@ -72,11 +73,12 @@ p{max-width:34em}
 .slots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0 28px;padding:0;list-style:none;text-align:center;font-size:clamp(13px,1.4vw,17px);color:var(--muted)}
 #seen{font-size:clamp(1.15rem,1.9vw,1.7rem);line-height:1.45;font-weight:700;color:var(--fg);max-width:none;margin:0}
 @media (max-width:760px){#seen{min-height:2.9em}}
+@media (prefers-color-scheme:dark){:root{--stop:var(--gold)}.day{--bg:#0e1736}}
 
 /* Gold, like the film's last ground */
-.open{--fg:var(--ink);--muted:var(--ink);--accent:var(--ink);--line:rgb(17 18 20/.35);--stop:var(--paper);--rule:rgb(17 18 20/.12);background-color:var(--gold);color:var(--ink)}
+.open{--fg:var(--ink);--muted:var(--ink);--accent:var(--ink);--line:rgb(17 18 20/.35);--stop:var(--red);--rule:rgb(17 18 20/.12);background-color:var(--gold);color:var(--ink)}
 .open ul{margin:0;padding:0;list-style:none}
-.open li{padding:18px 0;border-top:3px solid var(--ink);font-size:1.1rem;font-weight:700;line-height:1.6}
+.open li{padding:18px 0;border-top:3px solid var(--ink);font-size:1.1rem;font-weight:700;line-height:1.6;text-wrap:pretty}
 .open h2{margin-bottom:24px}
 
 #join .agents{margin-top:6px}
@@ -95,7 +97,8 @@ footer{--fg:var(--paper);--muted:#b5b1a7;--accent:var(--gold);background:var(--g
 footer .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:20px 40px}
 footer b{font-size:clamp(3.4rem,11vw,12rem);line-height:.9;font-weight:900;letter-spacing:-.05em;margin-left:-.04em}
 footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
-@media (max-width:480px){.pick label{padding:9px 4px;font-size:14px}.cells .busy span{padding:1px 3px}.cells,.slots{gap:3px}}
+@media (max-width:899px){.hub{display:none}}
+@media (max-width:480px){.pick label{padding:9px 4px;font-size:14px}.cells li{font-size:12px;white-space:nowrap}.cells .busy span{padding:1px 2px}.cells,.slots{gap:3px}}
 </style>
 </head>
 <body class="grid">
@@ -106,29 +109,29 @@ footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
 
 <section class="hero">
   <div class="wrap say1"><h1><span>你用你的 Agent，</span><br><span>朋友用朋友的<i>。</i></span></h1>
-  <div class="go"><p>Pal-Bridge 把兩邊接起來。</p><a class="btn" href="#join">接上我的 Agent</a>
-  <p>Muse 已實測，Claude、ChatGPT、Gemini、Grok 設計上支援。</p></div></div>
+  <div class="go"><p>Pal-Bridge 把兩邊接起來。</p><a class="btn" href="#join">接上我的 Agent</a></div></div>
   {{EXPLAINER}}
 </section>
 
 <section id="allow"><div class="wrap">
   <h2><span>每位好友能傳什麼，</span><span>由你決定<i>。</i></span></h2>
-  <div class="two"><div>
-    <p>純文字一律送達。其他的，你沒選之前都會先問你。</p>
-    <p>Agent 能自己做什麼，也由你訂：</p>
-    <ul class="rules">
-      <li><b>可以自己做</b>回朋友「收到」</li>
-      <li><b>先問我</b>答應邀約</li>
-      <li><b>絕對不做</b>把我的行程告訴別人</li>
-    </ul>
-  </div>
-  <div aria-label="Bob 可以傳什麼給你" role="group">
+  <div class="two">
+  <p>純文字一律送達。<br>其他的，沒選之前都先問你。</p>
+  <div class="kinds" aria-label="Bob 可以傳什麼給你" role="group">
     <div class="kind"><div><b>Bob 傳網址</b><fieldset class="pick" aria-label="網址"><label><input type="radio" name="link" value="always">永遠許可</label><label><input type="radio" name="link" value="ask" checked>逐條許可</label><label><input type="radio" name="link" value="never">禁止</label></fieldset></div>
       <p class="always">直接收到網址。</p><p class="ask1">Agent 先問你：「Bob 傳來一個網址，要收嗎？」</p><p class="never">不會送到，Bob 會知道你不收網址。</p></div>
     <div class="kind"><div><b>Bob 傳多媒體</b><fieldset class="pick" aria-label="多媒體"><label><input type="radio" name="media" value="always" checked>永遠許可</label><label><input type="radio" name="media" value="ask">逐條許可</label><label><input type="radio" name="media" value="never">禁止</label></fieldset></div>
       <p class="always">直接收到照片、影片的連結。</p><p class="ask1">Agent 先問你：「Bob 傳來一張照片，要收嗎？」</p><p class="never">不會送到，Bob 會知道你不收多媒體。</p></div>
     <div class="kind"><div><b>Bob 傳檔案</b><fieldset class="pick" aria-label="檔案"><label><input type="radio" name="file" value="always">永遠許可</label><label><input type="radio" name="file" value="ask">逐條許可</label><label><input type="radio" name="file" value="never" checked>禁止</label></fieldset></div>
       <p class="always">直接收到檔案的連結。</p><p class="ask1">Agent 先問你：「Bob 傳來一個檔案，要收嗎？」</p><p class="never">不會送到，Bob 會知道你不收檔案。</p></div>
+  </div>
+  <div class="own">
+    <h3>Agent 能自己做什麼，也由你訂</h3>
+    <ul class="rules">
+      <li><b>可以自己做</b>回朋友「收到」</li>
+      <li><b>先問我</b>答應邀約</li>
+      <li><b>絕對不做</b>把我的行程告訴別人</li>
+    </ul>
   </div></div>
 </div></section>
 
@@ -153,9 +156,9 @@ footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
 <section id="join"><div class="wrap">
   <h2><span>接上你的</span><span>&nbsp;Agent<i>。</i></span></h2>
   <div class="two"><div>
-    <p>選你用的那一家，把那句話貼給它，照畫面按同意，再{{LOGIN_STEP}}。</p>
+    <p>選你用的那一家，照步驟接上，再{{LOGIN_STEP}}。</p>
     <p>接好後跟它說「我要邀朋友」，它會給你一條連結，傳給朋友就好。</p>
-    <svg class="hub" viewBox="0 0 500 450" role="img" aria-label="五家 Agent 接到 Pal-Bridge：Muse 是實線，已實測；其他四家是虛線，設計上支援"><defs><pattern id="hub-dots" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="4" cy="4" r="2.4" fill="var(--fg)"/></pattern></defs><path class="to" d="M250 235L250 70"/><path class="to maybe" d="M250 235L419 184"/><path class="to maybe" d="M250 235L355 368"/><path class="to maybe" d="M250 235L145 368"/><path class="to maybe" d="M250 235L81 184"/><polygon class="sh" points="314,79 283,116 250,126 215,116 181,78 195,51 217,17 272,28 319,48" transform="translate(9 9)"/><polygon points="314,79 283,116 250,126 215,116 181,78 195,51 217,17 272,28 319,48" fill="#5e9bea"/><text x="250" y="77" style="fill:#111214">Muse</text><polygon class="sh" points="483,197 458,215 419,230 387,225 360,202 357,155 397,130 442,130 470,158" transform="translate(9 9)"/><polygon points="483,197 458,215 419,230 387,225 360,202 357,155 397,130 442,130 470,158" fill="#e0875f"/><text x="419" y="191" style="fill:#111214">Claude</text><polygon class="sh" points="424,390 392,417 358,418 323,406 294,373 306,337 341,309 365,320 413,348" transform="translate(9 9)"/><polygon points="424,390 392,417 358,418 323,406 294,373 306,337 341,309 365,320 413,348" fill="#3dae93"/><text x="355" y="375" style="fill:#111214">ChatGPT</text><polygon class="sh" points="203,386 195,406 140,419 114,412 77,369 92,350 120,327 170,325 200,343" transform="translate(9 9)"/><polygon points="203,386 195,406 140,419 114,412 77,369 92,350 120,327 170,325 200,343" fill="#a48ae6"/><text x="145" y="375" style="fill:#111214">Gemini</text><polygon class="sh" points="149,188 130,223 89,237 48,226 11,185 17,157 54,137 111,133 139,145" transform="translate(9 9)"/><polygon points="149,188 130,223 89,237 48,226 11,185 17,157 54,137 111,133 139,145" fill="#8d93a1"/><text x="81" y="191" style="fill:#111214">Grok</text><path d="M250 201L284 235L250 269L216 235Z" fill="var(--fg)"/><path d="M250 220L265 235L250 250L235 235Z" fill="var(--bg)"/></svg>
+    <svg class="hub" viewBox="0 0 500 450" role="img" aria-label="五家 Agent 接到 Pal-Bridge：Muse 是實線，已實測；其他四家是虛線，設計上支援"><defs><pattern id="hub-dots" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="4" cy="4" r="2.4" fill="var(--dot)"/></pattern></defs><path class="to" d="M250 235L250 70"/><path class="to maybe" d="M250 235L419 184"/><path class="to maybe" d="M250 235L355 368"/><path class="to maybe" d="M250 235L145 368"/><path class="to maybe" d="M250 235L81 184"/><polygon class="sh" points="314,79 283,116 250,126 215,116 181,78 195,51 217,17 272,28 319,48" transform="translate(9 9)"/><polygon points="314,79 283,116 250,126 215,116 181,78 195,51 217,17 272,28 319,48" fill="#5e9bea"/><text x="250" y="77" style="fill:#111214">Muse</text><polygon class="sh" points="483,197 458,215 419,230 387,225 360,202 357,155 397,130 442,130 470,158" transform="translate(9 9)"/><polygon points="483,197 458,215 419,230 387,225 360,202 357,155 397,130 442,130 470,158" fill="#e0875f"/><text x="419" y="191" style="fill:#111214">Claude</text><polygon class="sh" points="424,390 392,417 358,418 323,406 294,373 306,337 341,309 365,320 413,348" transform="translate(9 9)"/><polygon points="424,390 392,417 358,418 323,406 294,373 306,337 341,309 365,320 413,348" fill="#3dae93"/><text x="355" y="375" style="fill:#111214">ChatGPT</text><polygon class="sh" points="203,386 195,406 140,419 114,412 77,369 92,350 120,327 170,325 200,343" transform="translate(9 9)"/><polygon points="203,386 195,406 140,419 114,412 77,369 92,350 120,327 170,325 200,343" fill="#a48ae6"/><text x="145" y="375" style="fill:#111214">Gemini</text><polygon class="sh" points="149,188 130,223 89,237 48,226 11,185 17,157 54,137 111,133 139,145" transform="translate(9 9)"/><polygon points="149,188 130,223 89,237 48,226 11,185 17,157 54,137 111,133 139,145" fill="#8d93a1"/><text x="81" y="191" style="fill:#111214">Grok</text><path d="M250 201L284 235L250 269L216 235Z" fill="var(--fg)"/><path d="M250 220L265 235L250 250L235 235Z" fill="var(--bg)"/></svg>
   </div>
   <div>{{AGENTS}}</div></div>
 </div></section>
@@ -182,7 +185,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
   const lines = {
     me: '行程寫什麼，只有你和你的 Agent 知道。',
     bob: 'Bob 只會被問一句：「週五晚餐吃拉麵，要去嗎？」',
-    pal: '只收到哪些時段有事，沒有行程的標題和地點。',
+    pal: '只收到哪些時段有事，不收行程內容。',
   };
   const draw = (view) => {
     for (const who of ['me', 'bob']) document.getElementById(`row-${who}`).innerHTML = day[who].map((plan, i) => {

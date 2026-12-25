@@ -5,7 +5,7 @@
 --bg:var(--paper);--fg:var(--ink);--muted:#55524b;--line:#c9c2b2;--box:#faf6ec;--soft:#e2dac9;--accent:var(--cobalt);--alan:var(--ink);--dot:var(--fg);--rule:rgb(17 18 20/.1);
 --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .09 0 0 0 0 .08 0 0 0 .34 -.12'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
 --ease:cubic-bezier(.22,1,.36,1)}
-@media (prefers-color-scheme:dark){:root{--bg:var(--navy);--fg:var(--paper);--muted:#b9bccb;--line:#3b4874;--box:#1f2d5c;--soft:#263463;--accent:#9db1ff;--alan:#5f7dff;--rule:rgb(239 233 220/.09)}}
+@media (prefers-color-scheme:dark){:root{--bg:var(--navy);--fg:var(--paper);--muted:#b9bccb;--line:#3b4874;--box:#1f2d5c;--soft:#263463;--accent:#9db1ff;--dot:#090f24;--alan:#5f7dff;--rule:rgb(239 233 220/.09)}}
 /* Halftone. Set on the elements that use it, so each can bring its own --dot. */
 .say,.cells li{--dots:radial-gradient(circle,var(--dot) 1.7px,transparent 2.1px) 0 0/8px 8px,radial-gradient(circle,var(--dot) 1.7px,transparent 2.1px) 4px 4px/8px 8px}
 *{box-sizing:border-box}
@@ -16,7 +16,7 @@ h1,h2{font-family:var(--display,inherit);font-weight:900;letter-spacing:-.02em;t
 h1 span,h2 span{display:inline-block}
 h1{font-size:2.1rem;line-height:1.2;margin:0 0 12px}
 h2{font-size:1.35rem;line-height:1.35;margin:36px 0 10px}
-p{color:var(--muted);margin:0 0 12px}
+p{color:var(--muted);margin:0 0 12px;text-wrap:pretty}
 a{color:var(--accent);text-underline-offset:3px}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .btn{display:inline-flex;align-items:center;justify-content:center;background:var(--cobalt);color:#fff;border:0;border-radius:0;padding:15px 26px;font-family:inherit;font-size:16px;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer;transition:background .15s,color .15s}
@@ -29,12 +29,12 @@ a{color:var(--accent);text-underline-offset:3px}
 .agents{margin:20px 0;border-top:3px solid var(--fg)}
 .agents details{border-bottom:1px solid var(--line)}
 summary{cursor:pointer}
-.agents summary,.faq summary{display:flex;align-items:baseline;gap:12px;padding:14px 0;font-weight:700;list-style:none}
-.agents summary::-webkit-details-marker,.faq summary::-webkit-details-marker{display:none}
-.agents summary::after,.faq summary::after{content:"+";margin-left:auto;font-weight:700;font-size:1.35rem;line-height:1}
+.agents summary,.faq summary,.pick summary{display:flex;align-items:baseline;gap:12px;padding:14px 0;font-weight:700;list-style:none}
+.agents summary::-webkit-details-marker,.faq summary::-webkit-details-marker,.pick summary::-webkit-details-marker{display:none}
+.agents summary::after,.faq summary::after,.pick summary::after{content:"+";margin-left:auto;font-weight:700;font-size:1.35rem;line-height:1}
 [open]>summary::after{content:"−"}
 .agents summary small{font-size:.85rem;font-weight:400;color:var(--muted)}
 .agents summary .ok{color:var(--accent);font-weight:700}
 .agents details>:last-child{margin-bottom:20px}
-.agents code{overflow-wrap:anywhere;user-select:all}
+.agents code{overflow-wrap:anywhere;user-select:all;background:var(--soft);color:var(--fg);padding:2px 6px}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

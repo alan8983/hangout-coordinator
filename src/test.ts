@@ -175,12 +175,12 @@ try {
   const work = (await callA('create_circle', { name: '同事' })).data;
 
   const joinPage = await (await fetch(link1)).text();
-  assert.match(joinPage, /<details name="agent" open><summary>Claude<\/summary>[^\n]*邀請碼：<b>AB-12<\/b>/, 'the invite page opens on the inviter\'s Agent and shows their invite code');
+  assert.match(joinPage, /<details name="agent" open><summary>Claude [^\n]*邀請碼：<b>AB-12<\/b>/, 'the invite page opens on the inviter\'s Agent and shows their invite code');
   assert.match(await (await fetch(`${BASE}/join/${invite}`)).text(), /AB-12/, 'agent and code are remembered for later links');
   assert.doesNotMatch(joinPage, /大學同學/, 'the invite page shows no circle name');
   assert.doesNotMatch(joinPage, /hc_/, 'opening the link (e.g. a chat link preview) issues nothing');
-  assert.ok(joinPage.includes(`join_circle 加入這個邀請：${link1}`), 'invite page: one sentence to paste into any Agent');
-  assert.match(joinPage, /還沒有 Personal Agent？/);
+  assert.ok(joinPage.includes(`join_circle 加入這個邀請：${link1}`), 'invite page: a sentence to paste');
+  assert.equal(joinPage.split('請幫我接上「Pal-Bridge」').length, 2, 'only Muse is asked to add the connector itself');
   assert.doesNotMatch(joinPage, /<script[^>]+src=|<link[^>]+href="http|url\(http/, 'the explainer makes no external requests');
 
   const callB = await mcp(await login('Bella'));
@@ -479,7 +479,7 @@ try {
 
   // The authorize page asks first whether the user is new, and the invite page says it too.
   assert.match(consent, /<summary>第一次使用<[\s\S]*<summary>已經接過別的 Agent</);
-  assert.match(joinPage, /已經有 Agent 接上 Pal-Bridge[\s\S]*連接碼/);
+  assert.match(joinPage, /已經接過 Pal-Bridge[\s\S]*連接碼/);
 
   await googleLogin();
 

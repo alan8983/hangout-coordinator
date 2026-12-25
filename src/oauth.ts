@@ -168,7 +168,7 @@ async function checkRequest(res: ServerResponse, p: URLSearchParams) {
     return null;
   }
   return {
-    agent: `<strong>${esc(agentName(clientId, redirectUri))}</strong>(${esc(new URL(redirectUri).host)})`,
+    agent: `<strong>${esc(agentName(clientId, redirectUri))}</strong>（${esc(new URL(redirectUri).host)}）`,
     /** Sends the user back to their Agent with a code for this account. */
     grant(userId: string) {
       const code = randomBytes(24).toString('base64url');
@@ -215,10 +215,10 @@ ${form(`<p><input name="name" required maxlength="20" placeholder="朋友怎麼�
 ${codeBox('已經接過別的 Agent')}</div>`;
   page(res, 200, '連接 Pal-Bridge', `<style>.picks{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:start;margin-bottom:16px}
 .pick{border:2px solid var(--line);background:var(--box);padding:0 14px}.pick[open]{border-color:var(--accent)}
-.pick summary{cursor:pointer;font-weight:700;padding:14px 0}.pick input{width:100%}</style>
+.pick input{width:100%}</style>
 <h1>連接 Pal-Bridge</h1>
-<p>你的 AI 助理想連接 Pal-Bridge，跟朋友的 AI 助理傳訊息、約時間。行事曆只會交出你哪些時段有事，不會交出內容。</p>
-<p>正在要求授權:${agent}。不認得就別同意——同意後它就能用你的身分連上你的帳號。</p>
+<p style="color:var(--fg)">${agent}想用你的身分連上 Pal-Bridge，跟朋友傳訊息、約時間。不認得就別同意。</p>
+<p>行事曆只傳哪些時段有事，不傳內容。</p>
 ${body}
 <p style="margin-top:16px"><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a> · <a href="${esc(config.publicUrl)}/terms">服務條款</a></p>`);
 }

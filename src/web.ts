@@ -42,18 +42,23 @@ ${CSS}</style></head><body><main>${body}</main></body></html>`);
 
 const googleOn = !!(config.googleClientId && config.googleClientSecret);
 
-/** The one sentence a friend pastes into their own Agent. Without the Client ID (oauth.ts), Muse may ask the user for one. */
-const inviteSentence = (inviteUrl?: string) =>
+/** The sentence for Muse, which adds the connector by itself. Without the Client ID (oauth.ts), it may ask the user for one. */
+const museSentence = (inviteUrl?: string) =>
   inviteUrl
     ? `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp（如果你是 Muse，OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`
     : `請幫我接上「Pal-Bridge」：新增自訂 connector，網址 ${config.publicUrl}/mcp（如果你是 Muse，OAuth Client ID 用 muse，沒有 secret，直接填好不用問我）。接好後呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。`;
+/** For an Agent the connector was already added to. */
+const connectedSentence = (inviteUrl?: string) =>
+  inviteUrl
+    ? `我接好「Pal-Bridge」了，請用 join_circle 加入這個邀請：${inviteUrl}，再照它回傳的 next_steps 一步一步問我。`
+    : '我接好「Pal-Bridge」了，請呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。';
 
 const MCP = `<code>${esc(`${config.publicUrl}/mcp`)}</code>`;
 /** key: as in new_invite_link. who: who can connect (looked up 2026-12); empty for the one we tested. */
 const AGENTS = [
   { key: 'muse', name: 'Muse', url: 'https://muse.ai', who: '',
     how: '直接貼到對話裡。Muse 會自己新增 connector，跳出兩次批准時按同意。如果要你填「用戶端編號」，填 muse。' },
-  { key: 'claude', name: 'Claude', url: 'https://claude.ai', who: 'Duet 要付費方案，英國、歐洲經濟區和瑞士不能用。',
+  { key: 'claude', name: 'Claude', url: 'https://claude.ai', who: 'Claude Duet 要付費方案，英國、歐洲經濟區和瑞士不能用。',
     how: `先到「設定 → Connectors」新增自訂 connector，網址填 ${MCP}，再把這句話貼到對話裡。` },
   { key: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com', who: 'Business、Enterprise、Edu 可以用，個人方案官方沒有寫明。',
     how: `先到「設定 → Connectors」（要開開發者模式）新增，網址填 ${MCP}，再把這句話貼到對話裡。` },
@@ -74,42 +79,40 @@ async function copy(b) {
 }
 </script>`;
 
+/** One Agent in the list: what it takes, the steps, the sentence to paste. Only Muse adds the connector by itself; on the others the person does it first (how). */
+const agentRow = (a: typeof AGENTS[number], open: boolean, inviteUrl?: string, code?: string | null) =>
+  `<details name="agent"${open ? ' open' : ''}><summary>${a.name} ${a.who ? '<small>設計上支援</small>' : '<small class="ok">已實測</small>'}</summary>${
+    a.who && `<p>${a.who}</p>`}<p>${a.how}</p>${say((a.who ? connectedSentence : museSentence)(inviteUrl))}<p>還沒有 ${a.name}？<a href="${a.url}">去看看</a>${
+    code ? `，朋友的邀請碼：<b>${esc(code)}</b>` : ''}</p></details>`;
+
 function invitePage(res: ServerResponse, inviteUrl: string, inv: { agent: string | null; agent_code: string | null }) {
   const open = inv.agent ?? 'muse';
-  const link = (a: typeof AGENTS[number]) => `<a href="${a.url}">${a.name}</a>`;
   page(res, 200, '朋友邀你接上 Pal-Bridge', `<style>
 main{max-width:1120px}
 h1{font-size:clamp(2.3rem,5vw,3.8rem);line-height:1.12}
 @media (min-width:900px){.invite{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:start}.invite>:first-child{position:sticky;top:24px}main{padding-top:56px}.invite h2:first-child{margin-top:0}}
+@media (prefers-reduced-motion:reduce){.invite{display:block}.invite>:first-child{position:static}.invite h2:first-child{margin-top:48px}}
 </style>
 <h1><span>朋友邀你接上</span> <span>Pal-Bridge</span></h1>
-<p>你用你的 Agent，朋友用朋友的，也能互相傳訊息、約時間。</p>
+<p>各用各的 Agent，也能傳訊息、約時間。</p>
 <div class="invite"><div>${EXPLAINER}</div>
-<div><h2 id="join">把這句話貼給你的 Agent</h2>
-${say(inviteSentence(inviteUrl))}
+<div><h2 id="join">選你用的 Agent</h2>
 <div class="agents">
-${AGENTS.map((a) => `<details name="agent"${a.key === open ? ' open' : ''}><summary>${a.name}</summary><p>${a.how}</p>${
-    a.key === inv.agent && inv.agent_code ? `<p>朋友的 ${a.name} 邀請碼：<b>${esc(inv.agent_code)}</b></p>` : ''}</details>`).join('\n')}
-</div>
-<h2>已經有 Agent 接上 Pal-Bridge？</h2>
-<p>貼給它就好，不用再接一次。想改用另一個 Agent，${googleOn
+${AGENTS.map((a) => agentRow(a, a.key === open, inviteUrl, a.key === inv.agent ? inv.agent_code : null)).join('\n')}
+<details name="agent"><summary>已經接過 Pal-Bridge</summary>${say(connectedSentence(inviteUrl))}<p>想改用另一個 Agent，${googleOn
     ? '授權時用同一個 Google 帳號登入。'
-    : '先跟原本的說「我要接另一個 Agent」拿連接碼，授權時填上，不然你會變成兩個帳號。'}</p>
-<h2>還沒有 Personal Agent？</h2>
-<p>目前實測過的是 ${link(AGENTS[0])}。${AGENTS.slice(1).map(link).join('、')} 設計上支援，還沒實測。<a href="${esc(config.publicUrl)}/#join">看各家的條件</a></p>
+    : '先跟原本的說「我要接另一個 Agent」拿連接碼，授權時填上，不然你會變成兩個帳號。'}</p></details>
+</div>
 <p><a href="${esc(config.publicUrl)}/privacy">隱私權政策</a>　<a href="${esc(config.publicUrl)}/terms">服務條款</a></p></div></div>${COPY}`);
 }
 
-// Only Muse adds the connector by itself; on the others the person does it first (how), then pastes a shorter sentence.
 const LANDING = Object.entries({
   CSS,
   EXPLAINER,
   PUBLIC_URL: config.publicUrl,
   LOGIN_STEP: googleOn ? '用 Google 登入' : '填個暱稱',
   SAME_ACCOUNT: googleOn ? '用同一個 Google 帳號登入就好。' : '先跟原本的 Agent 要連接碼，授權時填上。',
-  AGENTS: `<div class="agents">${AGENTS.map((a, i) => `<details name="agent"${i ? '' : ' open'}><summary>${a.name} ${
-    i ? '<small>設計上支援</small>' : '<small class="ok">已實測</small>'}</summary>${a.who && `<p>${a.who}（2026-12 查）</p>`}<p>${a.how}</p>${
-    say(i ? '我接好「Pal-Bridge」了，請呼叫 get_my_circles，再照它回傳的 next_steps 一步一步幫我設定。' : inviteSentence())}<p>還沒有 ${a.name}？<a href="${a.url}">去看看</a></p></details>`).join('\n')}</div>${COPY}`,
+  AGENTS: `<div class="agents">${AGENTS.map((a, i) => agentRow(a, !i)).join('\n')}</div>${COPY}`,
 }).reduce((html, [key, value]) => html.replaceAll(`{{${key}}}`, () => value), read('./landing.html'));
 
 /** Returns true if the request was a web route. */
